@@ -19,7 +19,7 @@
  * MÃ THOÁT: 0 đạt · 1 có vi phạm · 2 lỗi cấu hình.
  */
 
-import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs'
+import { readFileSync, readdirSync, existsSync, statSync, realpathSync } from 'node:fs'
 import { join, relative, sep, extname } from 'node:path'
 
 /*
@@ -36,13 +36,17 @@ const failExit = (code) => process.exit(ARGV_EXIT_ZERO ? 0 : code)
 
 
 /*
- * Thư mục bỏ qua. Danh sách này ngắn thì không sai kết quả, nhưng nó quyết định hook có kịp chạy
- * trong vài giây hay không: một kho Rust/Java/Python có target/, obj/, .venv/ chứa hàng vạn file.
+ * Thư mục bỏ qua: CHỈ thứ không bao giờ là mã của dự án - kho quản lý phiên bản, thư mục phụ thuộc
+ * cài về, bộ nhớ đệm của công cụ.
+ *
+ * Bản trước bỏ cả `bin`, `out`, `build`, `tmp`, `target`, `obj`, `dist`, `coverage` cho nhanh. Một người
+ * kiểm độc lập đặt `eval(` vào `src/bin/cli.js`, glob `src/**` phủ nó, và luật cấm ĐẠT - thư mục bị
+ * bỏ lặng lẽ, số file in ra không để lộ. Quét thừa chỉ có thể sinh đỏ oan (khai `exclude`); bỏ sót
+ * thì sinh xanh giả. `new-rule-test.mjs` chèn đúng danh sách này vào bài kiểm nó sinh ra.
  */
-const SKIP_DIRS = new Set([
-  'node_modules', '.git', '.hg', '.svn', 'dist', 'build', 'coverage', 'tmp', '.next', 'vendor',
-  'target', 'obj', 'bin', 'out', '.venv', 'venv', '__pycache__', '.gradle', '.idea', '.vscode',
-  '.cache', '.turbo', '.pytest_cache', '.mypy_cache', 'Pods', 'DerivedData',
+export const SKIP_DIRS = new Set([
+  'node_modules', '.git', '.hg', '.svn', '.venv', 'venv', '__pycache__', '.gradle',
+  '.cache', '.turbo', '.next', '.pytest_cache', '.mypy_cache', 'Pods', 'DerivedData',
 ])
 
 /* File nhị phân: dò mẫu chuỗi trên chúng chỉ sinh ra khớp rác. */
@@ -110,7 +114,7 @@ function parseArgs(argv) {
     else if (a === '--quiet') args.quiet = true
     else if (a === '--help' || a === '-h') args.help = true
     else if (a.startsWith('--')) {
-      console.log(`Không biết cờ ${a}. Xem: node rule-lint.mjs --help`)
+      console.log(`Không biết cờ ${a}. Xem: node scripts/rule-lint.mjs --help`)
       failExit(2)
     }
   }
@@ -149,9 +153,25 @@ export function globToRegExp(pattern) {
 
 const toPosix = (p) => p.split(sep).join('/')
 
+/*
+ * Đi theo cả thư mục LIÊN KẾT (symlink, junction của Windows): bản trước coi chúng là file, đọc lỗi
+ * EISDIR rồi bỏ qua im lặng - vi phạm `forbid` trong đó cho ra ĐẠT, trong khi bài kiểm sinh ra lại đỏ
+ * (người kiểm độc lập chỉ ra). `seen` chặn vòng liên kết.
+ */
 function listFiles(root) {
   const out = []
-  const walk = (dir) => {
+  /* Chặn vòng bằng TỔ TIÊN trên đường đang duyệt, không bằng mọi thư mục đã gặp: hai đường dẫn tới
+     cùng một thư mục (`real/` và `src/lib` trỏ vào nó) là hai cái tên mà glob nhìn khác nhau - bỏ
+     cái thứ hai là bỏ đúng cái tên luật đang canh. */
+  const walk = (dir, ancestors) => {
+    let real = dir
+    try {
+      real = realpathSync(dir)
+    } catch {
+      /* giữ đường dẫn gốc */
+    }
+    if (ancestors.has(real)) return
+    const seen = new Set(ancestors).add(real)
     let entries
     try {
       entries = readdirSync(dir, { withFileTypes: true })
@@ -159,14 +179,23 @@ function listFiles(root) {
       return
     }
     for (const entry of entries) {
-      if (entry.isDirectory()) {
-        if (!SKIP_DIRS.has(entry.name)) walk(join(dir, entry.name))
+      const full = join(dir, entry.name)
+      let isDir = entry.isDirectory()
+      if (!isDir && !entry.isFile()) {
+        try {
+          isDir = statSync(full).isDirectory()
+        } catch {
+          isDir = false
+        }
+      }
+      if (isDir) {
+        if (!SKIP_DIRS.has(entry.name)) walk(full, seen)
       } else {
-        out.push(join(dir, entry.name))
+        out.push(full)
       }
     }
   }
-  walk(root)
+  walk(root, new Set())
   return out
 }
 
@@ -188,20 +217,228 @@ function selectFiles(allFiles, root, include = [], exclude = []) {
 /* --------------------------------------------------------- đọc mã nguồn */
 
 /**
- * Gỡ chú thích trước khi dò. Không gỡ thì một câu giải thích nhắc đúng tên thứ bị cấm sẽ làm luật
- * đỏ - và người ta sẽ nới luật cho khỏi phiền, đó là cách luật chết.
+ * Gỡ chú thích - CHỈ dùng cho `require`, và gỡ THỪA chứ không gỡ thiếu.
  *
- * GIỮ NGUYÊN SỐ DÒNG: chú thích khối bị thay bằng đúng số dòng trống nó chiếm. Nếu xoá hẳn, mọi số
- * dòng phía dưới lệch đúng bằng chiều dài chú thích, và người dùng nhảy tới sai chỗ - đủ vài lần là
- * họ thôi tin con số đó.
+ * VÌ SAO `forbid` KHÔNG GỠ GÌ. Gỡ chú thích cho đúng cần một bộ phân tích cú pháp cho từng ngôn ngữ.
+ * Đoán thì có lúc đoán nhầm code thành chú thích, và với `forbid` phần bị gỡ nhầm là phần KHÔNG AI
+ * DÒ NỮA - vi phạm nằm đó, luật xanh. v0.2 dùng hai regex và `"image/*"` nuốt mọi code tới khối
+ * `/** … *\/` kế tiếp. Bản "biết chuỗi" thay cho nó (v0.3.0, lượt dùng thử 5) vẫn bị phá bằng `/` sau
+ * `return`, template lồng `${…}`, `//` trong Python, `http://` trong CSS / JSX. Hội đồng soát đo bảy
+ * cách trên 69 ca phá: mọi cách còn gỡ thì còn đường lọt; chỉ "không gỡ" ra 0 xanh giả.
+ *
+ * VÌ SAO `require` GỠ THỪA, VÀ THEO ĐUÔI FILE. Với `require` hướng nguy hiểm đảo lại: gỡ THIẾU thì
+ * một mẫu chỉ nằm trong chú thích được tính là "có" - xanh giả. Bản chỉ biết `//`, `/* *\/`, `#`
+ * bị một người kiểm độc lập phá bằng `-- created_by` trong một migration SQL, `{- -}` của Haskell,
+ * `<# #>` của PowerShell, chú thích khối LỒNG NHAU của Rust / Kotlin / Swift… Nên cú pháp chú thích
+ * tra theo đuôi file; khối được đếm độ sâu ở ngôn ngữ lồng chú thích, khối chưa đóng gỡ tới hết file; dấu chú thích
+ * dòng gỡ từ chỗ nó xuất hiện tới hết dòng, kể cả khi nằm trong chuỗi. Gỡ thừa chỉ có thể làm luật
+ * bắt buộc ĐỎ oan. Đuôi lạ thì gỡ theo tập chung và đặt `info.known = false` để công cụ NÓI RA -
+ * không được im lặng tin rằng nó biết chú thích của mọi ngôn ngữ.
+ *
+ * Chuỗi nhiều dòng (docstring Python) là CHUỖI, không phải chú thích: không gỡ.
+ *
+ * GIỮ NGUYÊN SỐ DÒNG: phần gỡ được thay bằng đúng số dấu xuống dòng nó chiếm.
+ *
+ * `new-rule-test.mjs` chèn CHÍNH hàm này (qua `stripComments.toString()`) vào file kiểm nó sinh ra,
+ * nên hai công cụ không có hai bản khác nhau. Hàm phải tự chứa: không dùng gì ngoài thân nó.
  */
-export function stripComments(source) {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, (m) => '\n'.repeat((m.match(/\n/g) || []).length))
-    .replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1')
+export function stripComments(source, file = '', info = {}, joiner = ' ') {
+  let name = String(file).split(/[\\/]/).pop().toLowerCase()
+  if (name === 'cmakelists.txt') name = 'x.cmake'
+  const dot = name.lastIndexOf('.')
+  const ext = dot > 0 ? name.slice(dot + 1) : name
+  const SYNTAX = {}
+  const add = (exts, blocks, lines) => {
+    for (const e of exts.split(' ')) SYNTAX[e] = { blocks, lines }
+  }
+  /* Một mục `blocks` là [mở, đóng] hoặc [mở, đóng, true] - `true` = ngôn ngữ đó LỒNG chú thích khối,
+     phải đếm độ sâu. Đừng đếm cho ngôn ngữ không lồng: chú thích JS ghi `src/**` + `/*.js` mở một tầng
+     giả, và code thật phía sau bị gỡ. Mục là RegExp thì gỡ theo đúng biểu thức đó. */
+  const C = [['/*', '*/']]
+  add('js mjs cjs jsx ts tsx mts cts java c h cc cpp cxx hpp cs go groovy gradle', C, ['//'])
+  add('rs kt kts swift scala sc dart', [['/*', '*/', true]], ['//'])
+  /* JSON: tsconfig, eslint, VS Code… đều cho chú thích kiểu JS - xếp JSON là "không có chú thích"
+     thì `// "strict": true` được tính là đã bật. */
+  add('scss less sass styl json jsonc json5', C, ['//'])
+  add('css', C, [])
+  add('csv tsv', [], [])
+  add('php', C, ['//', '#'])
+  add('md', [['<!--', '-->']], [])
+  add('mdx', [['<!--', '-->'], ...C], ['//'])
+  add('html htm xhtml xml svg vue svelte astro', [['<!--', '-->'], ...C], ['//'])
+  add('njk twig jinja j2 jinja2', [['<!--', '-->'], ['{#', '#}'], ...C], ['//'])
+  add('hbs handlebars', [['<!--', '-->'], ['{{!--', '--}}'], ['{{!', '}}'], ...C], ['//'])
+  add('liquid', [['<!--', '-->'], [/\{%-?\s*comment\s*-?%\}[\s\S]*?(?:\{%-?\s*endcomment\s*-?%\}|$)/g], ...C], ['//'])
+  add('py pyw sh bash zsh fish ksh yml yaml toml r conf cfg env ex exs makefile dockerfile gitignore dockerignore editorconfig', [], ['#'])
+  add('tf hcl', C, ['#', '//'])
+  add('nix', C, ['#'])
+  add('coffee', [['###', '###']], ['#'])
+  add('cmake', [[/#\[(=*)\[[\s\S]*?(?:\]\1\]|$)/g]], ['#'])
+  add('rb', [['=begin', '=end'], [/^__END__\b[\s\S]*/m]], ['#'])
+  /* `.pl` là Perl HOẶC Prolog: gỡ chú thích của cả hai (gỡ thừa chỉ làm luật bắt buộc đỏ oan). */
+  add('pl pm', [[/^=[A-Za-z][\s\S]*?(?:^=cut\b[^\n]*|$(?![\s\S]))/gm], [/^__(?:END|DATA)__\b[\s\S]*/m], ...C], ['#', '%'])
+  add('ps1 psm1 psd1', [['<#', '#>']], ['#'])
+  add('sql', [['/*', '*/', true]], ['--', '#', '//'])
+  add('lua', [[/--\[(=*)\[[\s\S]*?(?:\]\1\]|$)/g]], ['--'])
+  add('hs lhs elm', [['{-', '-}', true]], ['--'])
+  add('ada adb ads', [], ['--'])
+  add('vhd vhdl', C, ['--'])
+  add('tex sty bib erl hrl', [], ['%'])
+  add('m', [['%{', '%}'], ...C], ['%', '//', '#'])
+  add('vb vbs bas frm', [], ["'"])
+  add('f f90 f95 f03 f08 for', [], ['!'])
+  add('cshtml razor', [['@*', '*@'], ['<!--', '-->'], ...C], ['//'])
+  add('bat cmd', [], ['::'])
+  add('ini', [], [';', '#'])
+  add('lisp lsp el clj cljs edn scm rkt', [['#|', '|#', true]], [';', '#'])
+  add('asm s', C, [';', '#', '//', '@'])
+  const known = Object.prototype.hasOwnProperty.call(SYNTAX, ext)
+  info.known = known
+  const syn = known ? SYNTAX[ext] : { blocks: [['/*', '*/'], ['<!--', '-->']], lines: ['//', '#', '--'] }
+
+  /* Phần gỡ thay bằng `joiner` (giữ dấu xuống dòng). Mặc định DẤU CÁCH, cho `require`: thay bằng chuỗi
+     rỗng thì `TOK<!-- x -->EN` dính thành `TOKEN` - một mẫu bắt buộc "có" mà code không hề có. `forbid`
+     gọi với chuỗi rỗng: `eval/**\/(` phải dính thành `eval(` - dính thêm chỉ có thể làm đỏ thêm. */
+  const blank = (m) => m.replace(/[^\n]+/g, joiner)
+  let s = source
+  for (const b of syn.blocks) {
+    if (b[0] instanceof RegExp) {
+      s = s.replace(b[0], blank)
+      continue
+    }
+    const [open, close, nests] = b
+    let out = ''
+    let start = 0
+    let depth = 0
+    for (let i = 0; i < s.length; ) {
+      if (depth > 0 && s.startsWith(close, i)) {
+        depth -= 1
+        i += close.length
+        if (depth === 0) {
+          out += blank(s.slice(start, i))
+          start = i
+        }
+      } else if ((depth === 0 || nests) && s.startsWith(open, i)) {
+        if (depth === 0) {
+          out += s.slice(start, i)
+          start = i
+        }
+        depth += 1
+        i += open.length
+      } else i += 1
+    }
+    s = out + (depth > 0 ? blank(s.slice(start)) : s.slice(start))
+  }
+  if (syn.lines.length > 0) {
+    const esc = syn.lines.map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, (c) => '\\' + c))
+    s = s.replace(new RegExp('(?:' + esc.join('|') + ')[^\\n]*', 'g'), joiner)
+  }
+  if (ext === 'vb' || ext === 'vbs' || ext === 'bas' || ext === 'frm' || ext === 'bat' || ext === 'cmd') {
+    s = s.replace(/(^|[&|(@:])[ \t]*rem\b[^\n]*/gim, (m, before) => before + joiner)
+  }
+  return s
 }
 
-const read = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n')
+/**
+ * Bộ đọc "biết chuỗi" của bản trước (đi từng ký tự, biết chuỗi / template / regex literal) - giữ lại
+ * làm MỘT cách đọc nữa của `forbid`, không dùng một mình.
+ *
+ * VÌ SAO GIỮ: một người kiểm so với bản cũ dựng được `const u = "http://api.test"; eval/**\/(x)` -
+ * bản thô không khớp (chú thích chèn giữa tên), bản gỡ theo đuôi file mất luôn vi phạm (`//` trong
+ * chuỗi gỡ tới hết dòng), còn bộ đọc cũ thì khớp. Có nó trong hợp các cách đọc thì `forbid` không
+ * bao giờ xanh hơn bản cũ. Một mình nó thì vẫn hở (`/` sau `return`, template lồng) - nên chỉ là
+ * một trong các cách đọc. Hàm tự chứa: bài kiểm sinh ra chèn đúng thân hàm này.
+ */
+export function stripCommentsLexed(source) {
+  let out = ''
+  let i = 0
+  const n = source.length
+  let prev = '' // ký tự có nghĩa gần nhất ngoài chú thích / khoảng trắng - để đoán `/` là regex hay phép chia
+  while (i < n) {
+    const c = source[i]
+    const d = source[i + 1]
+    if (c === '/' && d === '/') {
+      while (i < n && source[i] !== '\n') i += 1
+      continue
+    }
+    if (c === '/' && d === '*') {
+      i += 2
+      while (i < n && !(source[i] === '*' && source[i + 1] === '/')) {
+        if (source[i] === '\n') out += '\n'
+        i += 1
+      }
+      i += 2
+      continue
+    }
+    if (c === '"' || c === "'") {
+      /* Chuỗi một dòng: dừng ở dấu đóng hoặc ở cuối dòng (dấu nháy lẻ trong văn bản thường không
+         được nuốt cả file). */
+      let j = i + 1
+      while (j < n && source[j] !== c && source[j] !== '\n') j += source[j] === '\\' ? 2 : 1
+      out += source.slice(i, Math.min(j + 1, n))
+      i = j + 1
+      prev = c
+      continue
+    }
+    if (c === '`') {
+      let j = i + 1
+      while (j < n && source[j] !== '`') j += source[j] === '\\' ? 2 : 1
+      out += source.slice(i, Math.min(j + 1, n))
+      i = j + 1
+      prev = c
+      continue
+    }
+    if (c === '/' && (prev === '' || '(,=:[!&|?{};+-*%<>~^'.includes(prev))) {
+      /* Regex literal: bỏ qua tới `/` đóng, không tính `/` trong lớp ký tự `[...]`. */
+      let j = i + 1
+      let inClass = false
+      while (j < n && source[j] !== '\n') {
+        const ch = source[j]
+        if (ch === '\\') {
+          j += 2
+          continue
+        }
+        if (ch === '[') inClass = true
+        else if (ch === ']') inClass = false
+        else if (ch === '/' && !inClass) break
+        j += 1
+      }
+      if (j < n && source[j] === '/') {
+        out += source.slice(i, j + 1)
+        i = j + 1
+        prev = '/'
+        continue
+      }
+    }
+    out += c
+    if (!/\s/.test(c)) prev = c
+    i += 1
+  }
+  return out
+}
+
+/**
+ * Đọc nội dung một file thành chuỗi, biết BOM. File UTF-16 (PowerShell, file sinh từ Windows) đọc
+ * bằng utf8 ra toàn ký tự rỗng xen giữa, và mọi mẫu dò trượt - một người kiểm độc lập để `eval(`
+ * trong một `.ps1` UTF-16 và luật cấm vẫn ĐẠT. Tự chứa vì bài kiểm sinh ra chèn đúng thân hàm này.
+ */
+export function decodeSource(buf) {
+  if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) return buf.subarray(2).toString('utf16le')
+  if (buf.length >= 2 && buf[0] === 0xfe && buf[1] === 0xff) {
+    const body = Buffer.from(buf.subarray(2, 2 + ((buf.length - 2) & ~1)))
+    return body.swap16().toString('utf16le')
+  }
+  return buf.toString('utf8').replace(/^﻿/, '')
+}
+
+/**
+ * Các cách đọc một file mà `forbid` dò - đỏ khi mẫu khớp ở BẤT KỲ cách nào (xem chú thích ở
+ * `checkRule`). Tách ra hàm để bài kiểm hồi quy (`tests/regression/`) chạy ĐÚNG code này, so với bản
+ * đã phát hành gần nhất.
+ */
+export function forbidViews(raw, plain, rel) {
+  return [raw, plain, stripComments(raw, rel, {}, ''), stripComments(raw, rel, {}, ' '), stripCommentsLexed(raw)]
+}
 
 function lineOf(text, index) {
   let line = 1
@@ -214,6 +451,7 @@ function lineOf(text, index) {
 function checkRule(rule, allFiles, root) {
   const violations = []
   const skipped = []
+  const commentUnknown = new Set()
 
   const files = selectFiles(allFiles, root, rule.files ?? [], rule.exclude ?? [])
   const allow = rule.allow ?? {}
@@ -250,35 +488,64 @@ function checkRule(rule, allFiles, root) {
     }
 
     let raw
+    let plain
     try {
-      raw = read(file)
-    } catch {
+      const buf = readFileSync(file)
+      raw = decodeSource(buf).replaceAll('\r\n', '\n')
+      plain = buf.toString('utf8').replaceAll('\r\n', '\n')
+    } catch (err) {
+      /* Không đọc được thì KHÔNG kiểm được - phải nói ra, không được tính là đạt. */
+      violations.push({
+        rule: rule.id,
+        file: rel,
+        message: `không đọc được file (${err.code ?? err.message}) - luật không kiểm được nó; cố ý thì khai "exclude"`,
+      })
       continue
     }
-    const source = rule.keepComments ? raw : stripComments(raw)
+    /* `require` dò bản đã gỡ chú thích (gỡ thừa) - xem stripComments. */
+    const info = {}
+    const stripped = stripComments(raw, rel, info)
+    const required = rule.keepComments ? raw : stripped
+    if ((rule.require ?? []).length > 0 && !rule.keepComments && info.known === false) {
+      commentUnknown.add(rel.includes('.') ? rel.slice(rel.lastIndexOf('.')) : rel)
+    }
 
+    /*
+     * `forbid` ĐỎ KHI MẪU KHỚP Ở BẤT KỲ CÁCH ĐỌC NÀO: bản thô (giữ BOM, byte UTF-16 như utf8 đọc ra),
+     * bản đã giải mã, và bản đã gỡ chú thích. Mỗi cách đọc vá lỗ của cách kia:
+     *   - gỡ chú thích có lúc nuốt nhầm code (`"image/*"`) -> bản không gỡ vẫn thấy vi phạm;
+     *   - chú thích chèn GIỮA tên bị cấm (`eval/**\/("1+1")` - JS vẫn gọi eval thật) -> chỉ bản đã gỡ thấy;
+     *   - luật về chính mã hoá (cấm BOM, cấm byte rỗng) -> chỉ bản thô thấy.
+     *   - chú thích đứng thay KHOẢNG TRẮNG (`new/**\/Function(`, `DROP/**\/TABLE`) -> bản gỡ nối bằng
+     *     dấu cách thấy; bản nối liền thì dính thành `newFunction`;
+     *   - chú thích chèn giữa tên, và trước nó có thứ làm bộ gỡ theo đuôi file nuốt luôn vi phạm
+     *     (`"http://…"` cùng dòng) -> bộ đọc biết chuỗi của bản cũ (`stripCommentsLexed`) thấy.
+     * Hội đồng soát chọn "chỉ dò toàn văn" sau khi đo 69 ca phá; bộ ca đó không có ca chèn chú thích vào
+     * giữa tên, và hai lượt so với bản cũ tìm ra các ca trên. Có đủ năm cách đọc - trong đó có đúng cách
+     * đọc của bản cũ - thì luật cấm không xanh hơn bất kỳ cách nào, kể cả bản cũ.
+     * Báo MỌI khớp, nhưng mỗi dòng một lần cho mỗi mẫu.
+     */
+    const views = forbidViews(raw, plain, rel)
     for (const f of rule.forbid ?? []) {
-      /* Báo MỌI khớp trong file, không chỉ khớp đầu tiên: một file ba chỗ vi phạm mà chỉ báo một
-         chỗ thì người ta sửa xong lại đỏ, ba vòng mới sạch - và lần thứ ba thì họ bắt đầu ngờ công
-         cụ thay vì ngờ code. Cờ `g` phải tự thêm để `exec` lặp được. */
       const flags = (f.flags ?? '').includes('g') ? f.flags : `${f.flags ?? ''}g`
-      const re = new RegExp(f.pattern, flags)
-      let m
-      while ((m = re.exec(source)) !== null) {
-        violations.push({
-          rule: rule.id,
-          file: rel,
-          line: lineOf(source, m.index),
-          match: m[0].slice(0, 90).replace(/\n/g, ' '),
-          message: f.message ?? `khớp mẫu bị cấm: ${f.pattern}`,
-        })
-        if (m[0] === '') re.lastIndex += 1 // mẫu khớp rỗng: tránh lặp vô hạn
+      const byLine = new Map()
+      for (const text of views) {
+        const re = new RegExp(f.pattern, flags)
+        let m
+        while ((m = re.exec(text)) !== null) {
+          const line = lineOf(text, m.index)
+          if (!byLine.has(line)) byLine.set(line, m[0].slice(0, 90).replace(/\n/g, ' '))
+          if (m[0] === '') re.lastIndex += 1 // mẫu khớp rỗng: tránh lặp vô hạn
+        }
+      }
+      for (const [line, match] of [...byLine].sort((a, b) => a[0] - b[0])) {
+        violations.push({ rule: rule.id, file: rel, line, match, message: f.message ?? `khớp mẫu bị cấm: ${f.pattern}` })
       }
     }
 
     for (const r of rule.require ?? []) {
       const re = new RegExp(r.pattern, r.flags ?? '')
-      if (!re.test(source)) {
+      if (!re.test(required)) {
         violations.push({
           rule: rule.id,
           file: rel,
@@ -308,7 +575,11 @@ function checkRule(rule, allFiles, root) {
       })
       continue
     }
-    const contents = paths.map((p) => read(p).trimEnd())
+    /* So BYTE, chỉ bỏ qua hai thứ cố ý: CRLF / LF (Git trên Windows đổi đuôi dòng khi checkout) và
+       khoảng trắng cuối file. Đọc bằng latin1 để mỗi byte là một ký tự: đọc utf8 thì mọi byte không hợp
+       lệ thành cùng một ký tự thay thế, và hai file Latin-1 khác nhau (é / è) thành "giống hệt"; giải mã
+       trước thì một bên có BOM, một bên không, cũng thành giống (hai người kiểm độc lập chỉ ra). */
+    const contents = paths.map((p) => readFileSync(p, 'latin1').replaceAll('\r\n', '\n').trimEnd())
     if (new Set(contents).size > 1) {
       violations.push({
         rule: rule.id,
@@ -318,7 +589,7 @@ function checkRule(rule, allFiles, root) {
     }
   }
 
-  return { violations, skipped, filesChecked: files.length }
+  return { violations, skipped, filesChecked: files.length, commentUnknown: [...commentUnknown] }
 }
 
 /* ------------------------------------------------------------ chạy tất cả */
@@ -333,12 +604,82 @@ export function runRules(config, root) {
   return { results, violations, totalFiles: allFiles.length }
 }
 
+/* ------------------------------------------------------------------ hợp đồng file */
+
+export const CONTRACT = 'rules.json v1'
+
+/**
+ * Ba trường hợp, theo docs/interop.md.
+ *
+ * Trường hợp nguy hiểm là version LẠ: đọc một định dạng mới bằng luật cũ cho ra một bảng kết quả
+ * trông hoàn toàn bình thường - vài luật "đạt", vài luật "đỏ" - mà không có gì nói rằng công cụ
+ * vừa hiểu sai một nửa file. Thà dừng.
+ */
+export function checkContract(found) {
+  if (found === undefined || found === null) {
+    return {
+      ok: true,
+      level: 'nhac',
+      message:
+        `rules.json không khai "contract" - đang ĐOÁN là "${CONTRACT}". File viết trước v0.3.0 ` +
+        `không có khoá này; thêm "contract": "${CONTRACT}" ở cấp cao nhất`,
+    }
+  }
+  if (found === CONTRACT) return { ok: true, level: null, message: null }
+  return {
+    ok: false,
+    level: 'error',
+    message:
+      `rules.json khai contract "${found}", công cụ này chỉ đọc được "${CONTRACT}". ` +
+      'KHÔNG chạy luật nào - đọc định dạng lạ bằng luật cũ cho ra kết quả trông đúng mà sai. ' +
+      'Nâng plugin rules-to-tests lên bản đọc được định dạng đó, hoặc sửa khoá contract nếu file thật sự là ' +
+      `"${CONTRACT}".`,
+  }
+}
+
+/*
+ * DANH SÁCH TRẮNG KHOÁ, ở cả ba cấp. Khoá bắt đầu bằng `$` là ghi chú, luôn được phép.
+ *
+ * Bản trước chỉ kiểm khoá nó BIẾT. Khoá gõ sai thì bị bỏ qua im lặng - một người dùng thử gõ
+ * `keepComment` thay cho `keepComments`, luật thôi đọc chú thích như ý muốn, và một vi phạm cài sẵn
+ * cho ra `ĐẠT … Tất cả đạt.`, thoát 0. `docs/interop.md` hứa "kiểu sai phải ĐỎ ở bước đọc cấu
+ * hình" - khoá gõ nhầm là đúng loại sai đó. Thêm khoá mới vào công cụ thì thêm vào đây VÀ vào bảng
+ * khoá của hợp đồng trong `docs/interop.md` cùng lúc.
+ */
+export const TOP_KEYS = ['contract', 'rules']
+export const RULE_KEYS = [
+  'id', 'title', 'why', 'files', 'exclude', 'allow', 'allowEmpty',
+  'forbid', 'require', 'identical', 'maxLines', 'keepComments',
+]
+export const ITEM_KEYS = ['pattern', 'flags', 'message']
+
+function unknownKeys(obj, known) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return []
+  return Object.keys(obj).filter((k) => !k.startsWith('$') && !known.includes(k))
+}
+
 export function validateConfig(config) {
   const problems = []
+  const contract = checkContract(config.contract)
+  if (!contract.ok) return [contract.message]
   if (!Array.isArray(config.rules)) return ['rules.json phải có mảng "rules"']
+  for (const k of unknownKeys(config, TOP_KEYS)) {
+    problems.push(`khoá lạ "${k}" ở gốc rules.json - gõ nhầm? Khoá hợp lệ: ${TOP_KEYS.join(', ')}`)
+  }
   const ids = new Set()
   for (const [i, rule] of config.rules.entries()) {
     const where = rule.id ?? `rules[${i}]`
+    for (const k of unknownKeys(rule, RULE_KEYS)) {
+      problems.push(
+        `${where}: khoá lạ "${k}" - gõ nhầm? Khoá lạ bị bỏ qua thì luật chạy khác ý bạn mà vẫn xanh. ` +
+          `Khoá hợp lệ: ${RULE_KEYS.join(', ')}`
+      )
+    }
+    for (const k of ['keepComments', 'allowEmpty']) {
+      if (rule[k] !== undefined && typeof rule[k] !== 'boolean') {
+        problems.push(`${where}: "${k}" phải là true hoặc false, đang là ${JSON.stringify(rule[k])}`)
+      }
+    }
     if (!rule.id) problems.push(`${where}: thiếu id`)
     else if (ids.has(rule.id)) problems.push(`${where}: id trùng`)
     else ids.add(rule.id)
@@ -399,6 +740,9 @@ export function validateConfig(config) {
           problems.push(`${where}: ${key}[${j}] phải là một đối tượng có "pattern"`)
           continue
         }
+        for (const k of unknownKeys(f, ITEM_KEYS)) {
+          problems.push(`${where}: ${key}[${j}] có khoá lạ "${k}" - khoá hợp lệ: ${ITEM_KEYS.join(', ')}`)
+        }
         if (typeof f.pattern !== 'string' || f.pattern === '') {
           const what =
             f.pattern === ''
@@ -406,6 +750,11 @@ export function validateConfig(config) {
               : `${key}[${j}] THIẾU "pattern" (khoá có: ${Object.keys(f).join(', ') || 'không có'})`
           problems.push(`${where}: ${what} - mẫu rỗng khớp mọi vị trí và sinh ra hàng vạn vi phạm giả`)
           continue
+        }
+        if (String(f.flags ?? '').includes('y')) {
+          problems.push(
+            `${where}: ${key}[${j}] có cờ "y" (sticky) - mẫu chỉ khớp liền nhau từ đầu file, bỏ lọt mọi vi phạm sau đó`
+          )
         }
         try {
           new RegExp(f.pattern, f.flags ?? '')
@@ -438,6 +787,10 @@ function main() {
     console.log(`${args.config} không đọc được: ${err.message}`)
     return bye(2)
   }
+
+  /* Hợp đồng file (docs/interop.md): thiếu khai thì NHẮC rồi chạy tiếp, khai LẠ thì dừng hẳn. */
+  const contract = checkContract(config.contract)
+  if (contract.level === 'nhac') console.log(`  NHẮC      ${contract.message}`)
 
   const problems = validateConfig(config)
   if (problems.length > 0) {
@@ -487,6 +840,12 @@ function main() {
     )
   }
   for (const r of out.results) {
+    if (r.commentUnknown.length > 0) {
+      console.log(
+        `  NHẮC  ${r.rule.id}: không biết cú pháp chú thích của ${r.commentUnknown.join(', ')} - mẫu bắt buộc ` +
+          'nằm trong một kiểu chú thích lạ có thể bị tính là "có". Xem docs/known-issues.md'
+      )
+    }
     if (r.violations.length === 0) {
       if (!args.quiet) {
         // Con số này là thứ skill bảo người dùng nhìn trước khi mừng vì màu xanh, nên nó phải

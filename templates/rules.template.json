@@ -1,4 +1,5 @@
 {
+  "contract": "rules.json v1",
   "$comment": [
     "Mẫu cấu hình cho rule-lint.mjs. Chép ra `rules.json` ở gốc repo rồi sửa.",
     "Mỗi luật BẮT BUỘC có `why` - luật không nói vì sao sẽ bị nới ra ở lần phiền đầu tiên.",

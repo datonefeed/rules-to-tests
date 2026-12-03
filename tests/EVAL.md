@@ -164,3 +164,56 @@ chính repo của chúng. Nay:
 hỏng*, và chúng sống sót được vì bài kiểm canh chúng được viết sao cho không bao giờ bắt được. Khi
 viết một bài kiểm mới, hỏi thẳng: **"nếu tôi cố tình phá thứ này, bài kiểm có đỏ không?"** - rồi
 phá thật mà xem.
+
+---
+
+## v0.3.0 - đi hết một vòng trên dự án mẫu
+
+Ngày 2026-12-03. Một màn **chưa từng có trong repo** (đăng ký nghỉ phép), hai file: bản thiết kế
+có mã hành vi nhúng, và một bản đã chuyển cố ý thiếu hành vi. Ba plugin nạp bằng `--plugin-dir`,
+mỗi bước một phiên `claude -p` riêng.
+
+| Bước | Chạy được | Ghi chú |
+|---|---|---|
+| 1. `scan` | có | sinh bảng 33 dòng |
+| 2. điền cột "hành vi đúng phải là gì" | có | 33/33 dòng |
+| 3. `review` | có | agent soát chỉ-đọc chạy; xuất `DIFF-leave-request.md` 4 mục; bảng thành 37 dòng (7 DONE · 20 MISSING · 7 BLOCKED · 3 TODO) |
+| 4. `new` | có | `rules.json` + hồ sơ luật + workflow CI; kiểm ngược 3 lần, lần 3 thử 7 biến thể lách luật |
+| 5. `memory` | có | dựng kho ghi nhớ + mục lục; script kiểm Đạt |
+
+### Ba thứ chỉ lộ ra khi CHẠY THẬT
+
+1. **Bộ sinh không khai hợp đồng, bộ đọc lại đòi nó.** Mọi bảng vừa sinh ra đã bị chính
+   `check-parity` nhắc "thiếu khai hợp đồng" - công cụ tự mắng sản phẩm của mình. Đọc code không
+   thấy, vì hai bên nằm ở hai file và mỗi bên tự nó đều đúng. **Đã sửa**, kèm hai bài kiểm hồi quy
+   và một lần đột biến chứng minh chúng đỏ được.
+2. **Gợi ý chéo không bao giờ hiện.** Bản đầu để nó là một lệnh Bash do mô hình tự gọi ở CUỐI
+   skill, và lớp quyền chặn chạy script nằm ngoài thư mục làm việc - nên nó im lặng không chạy.
+   **Đã đổi sang lệnh chèn ở đầu skill** (cách mà `scan` đang dùng và vẫn chạy được). Lần chạy sau
+   đó gợi ý hiện đúng nguyên văn ở cuối bước 4.
+3. **Chốt chống ghi đè bảng đã điền tay đã nổ thật.** Một lượt chạy lại `scan` vô tình trúng bảng
+   đã điền 33/33 dòng; script dừng và đòi `--force`. Đây là ca thật, không phải ca dựng.
+
+### Công cụ bắt được lỗi trong chính kết quả của mô hình
+
+`check-parity` báo `M37` đánh `BLOCKED` nhưng không có mặt ở Danh sách lệch - tức là một chỗ bị
+cắt mà không ai biết. Mô hình vừa tự tạo ra dòng đó ở bước 3.
+
+### Đã kiểm riêng
+
+- **Mỗi plugin cài một mình**: nạp riêng `rules-to-tests`, rồi riêng `ai-rules-setup` (chạy trọn
+  một skill). Không lỗi, **không cảnh báo nào** về việc thiếu plugin khác.
+- **Công tắc tắt gợi ý**: `PLUGIN_TRIO_HINTS` nhận `0` / `false` / `no` / `off`, chạy trên đúng
+  lệnh mà skill chèn - im hoàn toàn, vẫn thoát 0.
+- **Hợp đồng sai version**: bảng khai `parity-table v7` → công cụ **DỪNG**, in cả version đọc được
+  lẫn version hỗ trợ được, không đọc tiếp. Khai đúng → im.
+
+### Chưa làm được, nói thẳng
+
+- **Pha 4 chưa chạy trong vòng thử.** Phiên `claude -p` không xin được quyền chạy `node` trên
+  đường dẫn ngoài thư mục làm việc. Pha 4 là pha duy nhất bắt được lớp lỗi "trạng thái mồ côi"
+  bằng cách nhìn thấy, nên vòng thử này thiếu đúng phần đặc trưng nhất.
+- **CI thật chưa chạy** cho v0.3: máy không có `act` cũng không có `docker`, và nhánh v0.3 chưa
+  đẩy. Đã chạy tay toàn bộ 13 bước của ba workflow trên Windows - xanh hết - và file workflow khác
+  bản đã chạy xanh trên `main` đúng một chỗ (đặt `CLAUDE_PLUGIN_DATA` cho bước hook).
+- **`claude plugin eval` vẫn chưa chạy lần nào.**

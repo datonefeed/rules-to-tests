@@ -23,6 +23,7 @@
 import { writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
+import { stripComments, stripCommentsLexed, decodeSource, forbidViews, SKIP_DIRS } from './rule-lint.mjs'
 
 /*
  * `--exit-zero` phải được tôn trọng KỂ CẢ ở nhánh lỗi đối số.
@@ -131,7 +132,7 @@ export function renderTest(args) {
 
   return `import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync, realpathSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -165,7 +166,8 @@ const ALLOW = {
   // 'src/legacy/thing.js': 'mã cũ, gỡ khi bỏ nhánh legacy - ${today()}',
 }
 
-const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', 'tmp'])
+/* Đúng danh sách của rule-lint.mjs, chèn lúc sinh file: chỉ bỏ thứ không bao giờ là mã của dự án. */
+const SKIP_DIRS = new Set(${JSON.stringify([...SKIP_DIRS])})
 
 function globToRegExp(pattern) {
   let out = ''
@@ -188,19 +190,36 @@ function globToRegExp(pattern) {
   return new RegExp(\`^\${out}$\`)
 }
 
-function listFiles(dir, out = []) {
+/* Đi theo cả thư mục liên kết (symlink, junction) như rule-lint.mjs. Chặn vòng bằng TỔ TIÊN trên
+   đường đang duyệt: hai đường dẫn tới cùng một thư mục là hai cái tên glob nhìn khác nhau. */
+function listFiles(dir, out = [], ancestors = new Set()) {
+  const real = realpathSync(dir)
+  if (ancestors.has(real)) return out
+  const seen = new Set(ancestors).add(real)
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.isDirectory()) {
-      if (!SKIP_DIRS.has(entry.name)) listFiles(join(dir, entry.name), out)
-    } else out.push(join(dir, entry.name))
+    const full = join(dir, entry.name)
+    const isDir = entry.isDirectory() || (!entry.isFile() && statSync(full).isDirectory())
+    if (isDir) {
+      if (!SKIP_DIRS.has(entry.name)) listFiles(full, out, seen)
+    } else out.push(full)
   }
   return out
 }
 
-/** Gỡ chú thích: một câu giải thích nhắc tên thứ bị cấm không được làm luật đỏ. */
-function stripComments(source) {
-  return source.replace(/\\/\\*[\\s\\S]*?\\*\\//g, '').replace(/(^|[^:'"\`\\\\])\\/\\/[^\\n]*/g, '$1')
-}
+/** Gỡ chú thích - CHỈ cho mẫu bắt buộc, và gỡ THỪA: mẫu chỉ nằm trong chú thích không được tính
+    là "có". Mẫu cấm dò TOÀN VĂN: đoán nhầm code thành chú thích thì vi phạm đó không ai dò nữa.
+    Cú pháp chú thích tra theo đuôi file; đuôi lạ thì in cảnh báo. Đây là ĐÚNG hàm của rule-lint.mjs,
+    chèn vào lúc sinh file - hai công cụ dùng một bản. */
+${stripComments.toString()}
+
+/** Đọc file biết BOM (UTF-16 từ Windows). Đúng hàm của rule-lint.mjs. */
+${decodeSource.toString()}
+
+/** Bộ đọc "biết chuỗi" của bản cũ - một cách đọc nữa của mẫu cấm. Đúng hàm của rule-lint.mjs. */
+${stripCommentsLexed.toString()}
+
+/** Các cách đọc của mẫu cấm - đúng hàm của rule-lint.mjs. */
+${forbidViews.toString()}
 
 function targetFiles() {
   const inc = INCLUDE.map(globToRegExp)
@@ -212,19 +231,32 @@ function targetFiles() {
 
 test(${jsString(args.id + ': ' + args.title)}, () => {
   const found = []
+  const unknownSyntax = new Set()
 
   for (const { abs, rel } of targetFiles()) {
     if (ALLOW[rel]) continue
-    const source = stripComments(readFileSync(abs, 'utf8').replaceAll('\\r\\n', '\\n'))
+    const buf = readFileSync(abs)
+    const raw = decodeSource(buf).replaceAll('\\r\\n', '\\n')
+    const info = {}
+    const required = stripComments(raw, rel, info)
+    if (REQUIRE.length > 0 && info.known === false) unknownSyntax.add(rel)
 
+    /* Mẫu cấm đỏ khi khớp ở BẤT KỲ cách đọc nào - đúng các cách đọc của rule-lint.mjs (forbidViews). */
+    const views = forbidViews(raw, buf.toString('utf8').replaceAll('\\r\\n', '\\n'), rel)
     for (const pattern of FORBID) {
-      if (new RegExp(pattern, FLAGS).test(source)) found.push(\`\${rel} ~ cấm /\${pattern}/\${FLAGS}\`)
+      if (views.some((t) => new RegExp(pattern, FLAGS).test(t))) found.push(\`\${rel} ~ cấm /\${pattern}/\${FLAGS}\`)
     }
     for (const pattern of REQUIRE) {
-      if (!new RegExp(pattern, FLAGS).test(source)) found.push(\`\${rel} ~ thiếu /\${pattern}/\${FLAGS}\`)
+      if (!new RegExp(pattern, FLAGS).test(required)) found.push(\`\${rel} ~ thiếu /\${pattern}/\${FLAGS}\`)
     }
   }
 
+  if (unknownSyntax.size > 0) {
+    console.warn(
+      'Không biết cú pháp chú thích của: ' + [...unknownSyntax].join(', ') +
+        ' - mẫu bắt buộc nằm trong một kiểu chú thích lạ có thể bị tính là "có".'
+    )
+  }
   assert.deepEqual(found, [], ${jsString(message)})
 })
 
@@ -281,6 +313,10 @@ function main() {
   }
   if (args.flags && !/^[dgimsuvy]*$/.test(args.flags)) {
     console.error(`--flags "${args.flags}" không phải cờ regex hợp lệ.`)
+    return bye(2)
+  }
+  if (args.flags.includes('y')) {
+    console.error('--flags có "y" (sticky): mẫu chỉ khớp liền nhau từ đầu file, bỏ lọt mọi vi phạm sau đó.')
     return bye(2)
   }
 

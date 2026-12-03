@@ -1,0 +1,70 @@
+# Lỗi đã biết - rules-to-tests
+
+Những chỗ đã biết là chưa đúng ở v0.3.0, tìm ra bằng các lượt dùng thử độc lập và hội đồng soát.
+Không chỗ nào thuộc loại **nặng** - báo xanh trên thứ hỏng, mất hoặc ghi đè dữ liệu người dùng, hay
+lệnh chính không chạy được. Lỗi nặng thì được sửa trước khi phát hành, không ghi vào đây.
+
+## Phạm vi chống - đọc trước mọi mục dưới
+
+`rule-lint` và bài kiểm do `new-rule-test` sinh ra **chống vi phạm vô tình, không chống cố tình lách**.
+Một ca lách CỐ Ý - chèn chú thích vào giữa tên bị cấm, ghép tên từ nhiều chuỗi, gọi gián tiếp, dựng tên
+lúc chạy - mà lọt là **giới hạn đã khai, không phải lỗi nặng**. Vài cách lách tình cờ vẫn bị bắt (ví dụ
+chú thích chèn giữa tên, nhờ luật cấm dò cả bản đã gỡ chú thích), nhưng đó không phải lời hứa.
+
+"Xanh giả" - lỗi nặng của bộ này - là báo đạt trên vi phạm **vô tình**: đoạn code bình thường, viết bình
+thường, mà công cụ không thấy. Từ v0.3.1, bài kiểm `tests/forbid-regression.test.mjs` là điều kiện phát
+hành: luật cấm của bản mới không được xanh hơn bản đã phát hành gần nhất trên bộ ca lưu trong repo.
+
+## Dự kiến sửa ở 0.3.1
+
+- **K1 (nhẹ).** `/rules-to-tests:new` dặn "thiếu `id` thì hỏi người dùng, đừng tự điền", nhưng dưới
+  `claude -p` không hỏi được, nên model tự đặt mã (có nói ra). Skill cần một nhánh cho chế độ không
+  tương tác. *Cách tránh:* truyền mã luật ngay trong lời gọi.
+- **K2 (nhẹ).** Mẫu dò model sinh ra có thể rất khó đọc bằng mắt (một lượt thử ra một regex hơn 200
+  ký tự với lookbehind lồng nhau). Kiểm ngược vẫn chạy thật và `RULES.md` có giải thích, nhưng người
+  sau muốn sửa luật thì gần như phải viết lại. *Cách tránh:* tách thành nhiều mục `forbid` đơn giản.
+- **K3 (nhẹ).** Mẫu viết tay `templates/architecture-rules.test.template.mjs` còn bỏ qua `dist/`,
+  `build/`, `coverage/`, `tmp/` và so ARCH-02 trên bản đã giải mã - lệch với `rule-lint`. *Cách tránh:*
+  sửa danh sách `SKIP_DIRS` trong bản chép về dự án.
+- **K4 (nhẹ).** File UTF-16 KHÔNG có BOM vẫn được đọc như utf8, nên mẫu dò trượt. *Cách tránh:* lưu
+  UTF-8, hoặc UTF-16 có BOM.
+
+## Giới hạn có chủ ý
+
+- **Mẫu cấm (`forbid`) dò cả chú thích** (và dò thêm bản đã gỡ chú thích, để chú thích chèn giữa tên
+  bị cấm không lọt). Một câu chú thích chép nguyên văn thứ bị cấm làm luật đỏ. Đó là giá có chủ ý: mọi
+  cách gỡ chú thích đã thử đều có lúc nuốt nhầm code, và vi phạm nằm trong phần bị nuốt thì luật xanh -
+  nên toàn văn luôn được dò. Viết lại câu chú thích, hoặc làm mẫu hẹp hơn. Xem
+  [decisions/0002](decisions/0002-chu-thich-forbid-require.md).
+- **Mẫu bắt buộc (`require`) gỡ chú thích THỪA.** `//` trong chuỗi (`"http://…"`), `#` trong chuỗi
+  (`"#fff"`), `--` trong code SQL… cũng bị gỡ tới hết dòng, nên luật bắt buộc có thể đỏ oan ở đó -
+  không bao giờ xanh giả. Mẫu bắt buộc nằm đúng trên dòng như vậy thì đổi mẫu, hoặc khai
+  `keepComments: true` nếu luật nói về chính chú thích.
+- **Gỡ thừa ở `require` có thể đi xa.** Một chuỗi chứa dấu mở chú thích khối (`accept="image/*"` trong
+  JSX, `"files": ["dist/*"]` trong `package.json`) mở một "khối" tới dấu đóng kế tiếp - hoặc tới hết
+  file - và mọi mẫu bắt buộc phía sau thành "thiếu". Đỏ oan, không xanh giả. Gặp thì tách luật bắt buộc
+  ra khỏi file đó, hoặc khai `keepComments: true` nếu file không có chú thích nào đáng kể.
+- **Đuôi dùng chung cho nhiều ngôn ngữ gỡ theo hợp của chúng**: `.m` (MATLAB và Objective-C) gỡ cả `%`,
+  `#`, `//` - nên `#import` của Objective-C bị gỡ; `.pl` (Perl và Prolog) gỡ cả `%`. Ở PHP 8, `#[Route]`
+  bị gỡ như chú thích. Đỏ oan theo dòng; mẫu bắt buộc trên các dòng đó nên viết khác.
+- **Cú pháp chú thích tra theo đuôi file.** Đuôi `rule-lint` không biết thì gỡ theo tập chung
+  (`/* */`, `<!-- -->`, `//`, `#`, `--`) và in `NHẮC … không biết cú pháp chú thích của .xyz`: ở đuôi đó,
+  một mẫu bắt buộc nằm trong một kiểu chú thích lạ có thể bị tính là "có". Bài kiểm do `new-rule-test`
+  sinh ra in cùng cảnh báo đó.
+- **Chuỗi nhiều dòng là chuỗi.** Docstring Python (`"""…"""`) không bị gỡ: mẫu bắt buộc chỉ nằm trong
+  docstring được tính là "có". Gỡ nó thì SQL viết trong chuỗi của code thật thành "thiếu".
+- **`require` CÓ THỂ xanh giả với "chú thích" ngoài bảng cú pháp.** Đoán chú thích không có bộ phân tích
+  cú pháp của từng ngôn ngữ thì không khép kín - ba vòng kiểm độc lập liên tiếp, vòng nào cũng tìm thêm
+  một kiểu, và mỗi kiểu tìm được đã được thêm vào bảng. Còn biết: code bị vô hiệu bằng ngữ nghĩa ngôn
+  ngữ - `#if 0 … #endif` của C, `(comment …)` của Clojure. Đuôi lạ thì có NHẮC; đuôi đã biết mà dùng
+  một cú pháp hiếm thì không. *Cách tránh:* viết mẫu bắt buộc là cú pháp code (`created_by\s*:`,
+  `table\.integer\(\s*['"]created_by`) thay vì một tên trần - chú thích hiếm khi chép đúng cú pháp đó.
+  Đóng hẳn cần bộ phân tích cú pháp, tức thêm phụ thuộc - xem `docs/decisions/0003`.
+  **Nhãn: `help wanted`.** Chủ dự án chấp nhận giới hạn này cho v0.3.0 và mời cộng đồng - việc cụ thể ở
+  `docs/issues-draft.md`, mục "help wanted". Cũng thuộc lớp này: chú thích kiểu link của Markdown
+  (`[//]: # (…)`), chú thích cột 1 của Fortran dạng cố định (`C` / `*` trong `.f`, `.for`), văn xuôi
+  của Haskell dạng literate (`.lhs`).
+- **Giá của "dò cả chú thích" tuỳ kho mã.** Trên 8 luật thật của hai dự án: 0 chỗ đỏ thêm. Nhưng trên
+  một kho TypeScript thật khoảng 1400 file, một mẫu là tên trần làm đỏ 3-4 file chỉ vì chú thích nhắc
+  tên đó; và trên 43 file `.mjs` của chính bộ này, 18/66 chỗ khớp `process.exit(` nằm ở dòng chú thích.
+  Kho nào hay giải thích thứ bị cấm bằng chú thích thì sẽ phải viết lại các câu đó khi bật luật.

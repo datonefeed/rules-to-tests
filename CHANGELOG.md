@@ -2,6 +2,266 @@
 
 Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.3.0] - 2026-12-03
+
+Ba plugin thành một bộ: vẫn chạy riêng được, nhưng nối nhau bằng **file có version**, và gợi ý
+nhau bằng **một dòng chữ** thay vì gọi nhau.
+
+### Bộ ba nối nhau bằng file, không gọi nhau
+
+- **`docs/interop.md`** - đặc tả ba hợp đồng file, **giống hệt nhau ở cả ba repo**:
+  `parity-table v1` · `rules.json v1` · `lessons v1`. Mỗi hợp đồng có dấu version, và mỗi bên
+  đọc xử lý đúng ba trường hợp: đúng version thì im · **thiếu** khai thì NHẮC rồi chạy tiếp (file
+  viết trước v0.3.0 không có khoá này) · **khác** version thì **DỪNG**, in cả hai số, không đoán.
+  Trường hợp thứ ba là lý do cả mục này tồn tại: đọc định dạng mới bằng luật cũ cho ra kết quả
+  trông hợp lý mà sai, và đó là loại sai không ai kiểm.
+- **`scripts/trio-hint.mjs`** - gợi ý bước tiếp theo: **một lời, hai dòng** - việc nên làm, rồi lệnh cài và cách tắt trong ngoặc.
+  Tắt bằng `PLUGIN_TRIO_HINTS=0`. Luôn thoát 0 kể cả khi gõ sai cờ: script này chạy ở cuối một
+  việc đã xong, làm hỏng lượt trả lời vì một lời gợi ý là đánh đổi tệ nhất có thể. **Không** dò
+  xem plugin kia đã cài chưa - dò sai thì in ra một câu sai, mà một dòng vẫn đủ ngắn để luôn kèm
+  lệnh cài.
+- **Mỗi plugin vẫn chạy đủ một mình.** Không cài hai cái kia thì không lỗi, không cảnh báo, không
+  mất chức năng nào.
+- **`docs/roadmap.md`** - mười thứ cố ý chưa làm, mỗi thứ kèm lý do hoãn và dấu hiệu đã tới lúc làm.
+- **Repo marketplace chung** `datonefeed/claude-plugins` - liệt kê cả ba, mỗi cái trỏ về repo
+  riêng bằng `source: github` có ghim thẻ. Đã cài thử thật từ đó, không chỉ `validate`.
+  **Không có lệnh nào cài cả bộ bằng một lệnh** - tài liệu chính thức nói rõ
+  `claude plugin install` nhận một plugin mỗi lần, nên README ghi ba dòng thay vì bịa một lệnh.
+
+### Tài liệu và đóng gói
+
+- **README tiếng Anh là bản chính**, `README.vi.md` là bản tiếng Việt, hai bản trỏ qua lại ở dòng đầu.
+- **`docs/demo-script.md`** - kịch bản quay ảnh động 15-20 giây, kèm chỗ đặt sẵn ở đầu README.
+- **`docs/issues-draft.md`** - năm việc "good first issue" đã soạn sẵn: sửa file nào, đạt khi nào.
+  Chưa tạo trên GitHub.
+- **Phép kiểm: một số version, khai ở đâu cũng phải khớp.** Bản 0.2.0 khai số version ở **bốn**
+  chỗ chép tay - `plugin.json`, `package.json`, frontmatter bản portable, tiêu đề mục đầu
+  CHANGELOG - và không có gì canh chúng khớp nhau.
+- Gộp 10 dòng chú thích bị lặp trong `tests/skill-meta.test.mjs`.
+- **Bước CI chạy hook không còn phụ thuộc trạng thái máy.** Hook cố ý không nhắc lại khi chữ
+  ký không đổi, và nó lưu chữ ký NGOÀI kho mã - nên bước `grep -q systemMessage` ngầm dựa vào
+  việc runner luôn sạch. Trên GitHub thì đúng, nhưng chạy tay lần thứ hai ở cùng thư mục là đỏ mà
+  không ai hiểu vì sao. Nay bước đó trỏ `CLAUDE_PLUGIN_DATA` vào một thư mục mới mỗi lượt.
+
+### Hợp đồng `rules.json v1`
+
+- `rules.json` nhận khoá `"contract"` ở cấp cao nhất. Version lạ thì `rule-lint` **không chạy
+  luật nào** - chạy tiếp rồi báo "thiếu title" trên một file định dạng khác sẽ đẩy người đọc đi
+  sửa cái sai, trong khi cái sai thật (công cụ đã cũ) vẫn nằm im.
+- `rules.json` của chính repo và `templates/rules.template.json` đều đã khai.
+
+### Sửa sau vòng duyệt độc lập (cùng ngày)
+
+Một người duyệt chưa từng thấy bộ này đã chạy thật, cố ý phá code **14 lần** để xem bài kiểm có
+đỏ không, và tìm ra **sáu đường cho ra kết quả xanh trên thứ đang hỏng**. Sáu đường đó nay đều đỏ,
+và mỗi đường có một bài kiểm riêng.
+
+- **Năm file chép tay giữa ba repo, chỉ MỘT được canh.** `sharedSha` nay băm **cả sáu**
+  (`skill-suite.mjs`, `feature-usage.mjs`, `trio-hint.test.mjs`, `interop.md`, `roadmap.md`,
+  `trio-hint.mjs`). Trước đó: sửa `interop.md`, `roadmap.md`, `trio-hint.mjs` hay
+  `feature-usage.mjs` - cả bộ vẫn xanh.
+- **`scripts:` là danh sách chép tay, không ai soát nó phủ hết thư mục.** Thêm một script mới mà
+  quên khai = không phép kiểm nào chạm tới nó. Nay có bài kiểm so danh sách với `readdirSync`.
+- **`AGENTS.md` khai sai hai lần** ở chính mục "nói thẳng chỗ chưa canh được": nó liệt kê hai
+  file trong khi có năm, và khai `feature-usage.mjs` được `suiteSha` canh - không hề. Mục đó là
+  tài sản lớn nhất của bộ và mất giá ngay khi liệt kê thiếu, nên nay nó ghi cả hai lỗi cũ.
+- **`scripts/trio-hint.mjs` không có một bài kiểm nào**, trong khi chú thích đầu file tự khai
+  *"cái 'không in gì' kiểm được bằng bài kiểm"*. Nay có `tests/trio-hint.test.mjs` (9 ca).
+- **Khoá `statusMessage` trong `hooks.json` không có trong bảng tính năng đã kiểm chứng** - vi
+  phạm chính luật số 1 phần plugin của repo. Đã gỡ, và thêm danh sách trắng khoá hook để không tái.
+- **Danh sách khoá hợp lệ của mục `plugins[]` đã lỗi thời** so với `marketplace-reference.md`:
+  thiếu `tags`, `relevance`, `dependencies`, `engines`, `defaultEnabled`, `displayName`,
+  `metadata`, `headers`, `headersHelper`. `tags` đang được dùng thật, nên bài kiểm sẽ ĐỎ OAN -
+  đúng lớp lỗi nó được viết ra để chống.
+- **Bài kiểm "con số trong tài liệu khớp số thật" không quét `README.vi.md`**, nên sau khi README
+  chuyển sang tiếng Anh thì một nửa tài liệu nằm ngoài tầm. Đã thêm vào danh sách quét.
+- **Job CI tên "claude plugin validate" không bao giờ đỏ được** - runner mặc định không có lệnh
+  `claude` nên nó luôn rơi vào nhánh bỏ qua. Tên bước nay nói đúng điều đó, và câu in ra nói rõ
+  **"KHÔNG kiểm gì cả"**. Bỏ luôn mấy dòng `echo "exit=$?"` là code chết dưới `bash -e`.
+- **Số phiên bản tối thiểu cho lệnh cài một bước sai ở bản tiếng Anh**: ghi 2.1.292, tài liệu
+  chính thức và bảng tự khai của repo đều ghi **2.1.275**.
+- `docs/interop.md` khai *"thiếu dấu version thì NHẮC"* trong khi `check-memory-links` im lặng
+  (có lý do: một kho ghi nhớ có hàng chục file). Nay có bảng nói rõ bên nào nói, bên nào im, vì sao.
+- `docs/roadmap.md` khai "giống hệt ba repo" nhưng trỏ tới hai file chỉ tồn tại ở 1/3 repo.
+- Công tắc `PLUGIN_TRIO_HINTS=0` tắt **dòng gợi ý**, không tắt được phần văn trong skill - README
+  nay nói rõ, và nói đặt biến ở đâu. Thêm cảnh báo đừng đăng ký hai marketplace cho một plugin.
+- `trio-hint.mjs`: `calledDirectly` so **đường dẫn đầy đủ** thay vì đuôi tên file (một file
+  khởi chạy tên `hint.mjs` làm module tự chạy khi chỉ được import).
+
+- **Hook im lặng khi `rules.json` khai version LẠ.** Cấu hình hỏng thì im là đúng (việc của
+  `rule-lint` lúc người ta chạy nó), nhưng cấu hình đúng mà công cụ quá cũ thì im là sai - người
+  dùng tưởng mọi luật vẫn đang được canh. Nay hook nói.
+
+### Sửa sau lượt dùng thử độc lập (cùng ngày)
+
+Một agent chưa từng thấy gói cài cả ba bằng `--plugin-dir` rồi đi hết vòng quét -> dựng -> chấm ->
+luật mới -> ghi nhớ. Lượt đó chạy trên một bản chép cũ, nên một phần lỗi nó báo đã sửa từ trước;
+phần dưới đây là những lỗi kiểm lại trên code hiện tại thì **vẫn còn**.
+
+- **`/rules-to-tests:lint` không đối số từng hỏng hẳn** - đúng cách gọi mặc định, trong khi
+  `argument-hint` ghi "bỏ trống thì chạy hết". Dòng chèn nay luôn chạy hết; lọc theo mã luật ở
+  thân skill. Tái hiện bằng `claude -p` trước khi sửa, chạy lại sau khi sửa.
+- Skill `new`: không chạy được `rule-lint.mjs` thì nói thẳng là chưa kiểm ngược - không được
+  thay bằng một script dò tự chế, không đưa lệnh trỏ vào thư mục tạm của phiên.
+- **Bài kiểm mới cho cả bộ (bộ kiểm dùng chung v9):** mọi lệnh `node "${CLAUDE_PLUGIN_ROOT}/scripts/…"`
+  trong THÂN skill phải được `allowed-tools` phủ - không chỉ dòng chèn `!`. Nó tìm ra ba chỗ ngoài
+  chỗ người dùng thử gặp. Và: skill có đối số **tuỳ chọn** không được dùng biến đối số trong dòng
+  chèn `!` - bỏ trống thì biến còn nguyên và Claude Code từ chối chạy cả dòng.
+- Tài liệu khai gợi ý chéo là "một dòng"; thực tế luôn là **một lời, hai dòng** (việc nên làm; lệnh
+  cài và cách tắt). Sửa chữ ở `interop.md`, CHANGELOG và README hai thứ tiếng.
+- README thêm một đoạn ở mục Giới hạn: chạy `claude -p` thì skill ghi file bị từ chối ghi; dùng
+  `--permission-mode acceptEdits`. Gói **cố ý không** khai sẵn `Write`/`Edit` - lý do ghi ở đó.
+- **`scripts/read-doc.mjs` - mở được tài liệu của chính plugin khi chạy `claude -p`.** Thư mục plugin
+  nằm ngoài thư mục làm việc, nên lệnh đọc các liên kết `references/` trong skill bị từ chối khi không
+  ai duyệt - lượt dùng thử lần hai gặp ở bước `scan`. Script chỉ đọc trong `references/`, `templates/`,
+  `docs/` của plugin, không ra ngoài được; mọi skill có liên kết tài liệu đều chỉ cách dùng nó. Không
+  khai `Read` trần vì đó là cho đọc mọi file trên máy. Thành file chép tay thứ bảy giữa ba repo.
+
+### Sửa sau lượt dùng thử lần 2 (cùng ngày, chạy mù bằng `claude -p`)
+
+- **Hook chống nhắc lặp theo phiên** (`session_id` từ stdin), cùng lý do với hook anh em.
+- Câu báo version lạ của `rule-lint` nói phải nâng gì. Gợi ý chéo hết lặp chữ "giữa các phiên".
+- **Skill gọi script bằng Bash, MỘT lệnh đơn.** Quyền miễn hỏi chỉ khai được cho luật `Bash(...)`
+  (chỗ duy nhất tài liệu chính thức xác nhận `${CLAUDE_PLUGIN_ROOT}` được thay). Trên Windows model
+  từng gọi đúng script đó qua PowerShell và mất trắng bước kiểm ngược. Cả 10 skill dặn rõ; bộ kiểm
+  dùng chung v11 canh câu dặn đó.
+- **README, đoạn "chạy không tương tác"**: viết lại theo điều đã đo - ghi file bị từ chối, lệnh kiểm
+  của dự án bị từ chối (cấp bằng `--allowedTools "Bash(npm test *)"`), script của plugin được khai
+  sẵn. Câu cũ "mọi bước chỉ đọc chạy trong `-p` như tương tác" là sai.
+- `trio-hint.mjs`: chú thích còn ghi "một dòng" - sửa thành một lời hai dòng.
+
+### Sửa sau lượt dùng thử lần 4 (cùng ngày, chạy mù bằng `claude -p`)
+
+- **Khoá gõ sai trong `rules.json` nay là LỖI CẤU HÌNH, ở cả ba cấp.** Lượt thử gõ `keepComment`
+  (thiếu s): luật thôi đọc chú thích, một vi phạm cài sẵn cho ra "ĐẠT", thoát 0 - trái với lời hứa
+  "kiểu sai phải ĐỎ ở bước đọc cấu hình" trong `docs/interop.md`. `keepComments` và khoá ghi chú
+  `$…` nay có trong bảng khoá của hợp đồng.
+- `lint` dặn: trích mẫu dò ra đối chiếu trước khi nói luật bỏ lọt gì; chưa đối chiếu thì ghi là
+  nghi ngờ. Lượt thử thấy nó khẳng định sai về chính luật nó vừa đọc.
+- **Gọi agent ở TIỀN CẢNH.** Quyền miễn hỏi của skill chỉ có hiệu lực trong lượt đã gọi skill;
+  agent chạy nền trả kết quả ở lượt sau, và script ở bước cuối bị từ chối khi chạy `claude -p` -
+  lượt thử gặp ở `check-parity` cuối Pha 3 và `rule-lint` sau `rule-breaker`. Năm skill giao việc
+  cho agent đều dặn; bộ kiểm dùng chung v12 canh.
+- Gợi ý chéo: "(nếu chưa cài: …)" thay cho "(chưa cài: …)" - lệnh cài chỉ dành cho ai chưa cài.
+  Phần chèn "không có lời gợi ý nào" mới là đã tắt (Claude Code có thể nối thêm dòng hệ thống).
+
+### Sửa lỗi nặng của lượt dùng thử 5 (cùng ngày)
+
+- **Gỡ chú thích bằng một bộ đọc tuần tự, không bằng regex - hết XANH GIẢ.** Hai regex cũ không biết
+  chuỗi là gì: `"image/*"` (hay `"**/*.js"`) mở một "chú thích" kéo tới khối `/** … */` gần nhất, và
+  mọi code ở giữa bị gỡ khỏi phép dò. Lượt thử dựng lại được: hai file vi phạm y hệt, chỉ một file bị
+  báo. Bộ đọc mới biết chuỗi `'…'` / `"…"` / template literal / regex literal, chỉ gỡ thứ chắc chắn là
+  chú thích, và giữ nguyên số dòng. *(Khẳng định "đọc nhầm chỉ làm đỏ oan, không xanh giả" của bản
+  này hoá ra SAI - xem mục hội đồng soát ngay dưới, bộ đọc này đã bị thay.)*
+- **`new-rule-test.mjs` chèn CHÍNH hàm đó** (`stripComments.toString()`) vào file kiểm nó sinh ra, thay
+  cho một bản chép tay của hai regex cũ - bản chép đó mắc cùng lỗi, cộng lệch số dòng. Hai công cụ nay
+  dùng một bản.
+
+### Sửa sau hội đồng soát trước phát hành (cùng ngày)
+
+- **Bản sửa "biết chuỗi" ở mục trên vẫn XANH GIẢ - thay hẳn cách làm (lỗi NẶNG).** QA đối kháng phá
+  được bộ đọc đó bằng `/` sau `return`, template lồng `${…}`, `//` trong Python, `http://` trong CSS /
+  JSX. Hội đồng đo bảy cách trên 69 ca phá: mọi cách còn gỡ chú thích ở luật cấm đều còn đường lọt.
+  Nay **`forbid` dò toàn văn** (kể cả chú thích) và **`require` gỡ chú thích theo hướng gỡ thừa** - 0/54
+  và 0/30 xanh giả; trên 8 luật thật không đỏ thêm chỗ nào. Giá phải trả: câu chú thích chép nguyên văn
+  thứ bị cấm làm luật cấm đỏ. Áp cho `rule-lint`, bài kiểm `new-rule-test` sinh ra, mẫu viết tay
+  `templates/architecture-rules.test.template.mjs` và `references/writing-source-reading-tests.md`.
+  `keepComments` nay chỉ tác động `require`. Xem `docs/decisions/0002-chu-thich-forbid-require.md`.
+- **Bài kiểm nội dung hợp đồng:** mọi khoá `rule-lint` nhận phải có dòng trong bảng `rules.json v1` của
+  `docs/interop.md` - dòng khoá `$` đã mất mà không bài nào đỏ.
+- **`docs/interop.md` được khôi phục (file dùng chung).** Một lần đồng bộ bằng `String.replace` đã chèn
+  7909 ký tự đầu file vào giữa bảng khoá `rules.json v1`: 180 dòng lặp, một dòng bảng gãy, mất luật
+  "khoá `$` là ghi chú" - trong khi cả ba bộ kiểm vẫn xanh vì mã băm được khai lại theo bản hỏng.
+  Khôi phục bằng máy (bốn lần độc lập ra cùng một mã băm). Hai phép canh mới: `markdownIntegrity`
+  trong bộ kiểm dùng chung (đầu / đuôi file không lặp, bảng đủ ô - trên mọi `.md`), và luật đồng bộ
+  bằng chép nguyên file trong `AGENTS.md`. Xem `docs/decisions/0001-dong-bo-file-dung-chung.md`.
+- **Phép canh hook của bộ kiểm dùng chung dò toàn văn**, không gỡ chú thích trước - cùng lý do với
+  `rules-to-tests` (gỡ chú thích bằng regex có lúc nuốt nhầm code).
+- **`docs/known-issues.md`** (lỗi vừa / nhẹ còn mở, kèm cách tránh) và **`docs/decisions/`** (ADR:
+  bối cảnh, phương án, số đo, ý kiến bất đồng). README có mục trỏ tới cả hai.
+
+### Sửa sau lượt kiểm độc lập (cùng ngày)
+
+Một agent mới, không biết quá trình trước, thử phá phần vừa sửa và dựng lại được bốn đường xanh giả -
+ba có từ v0.2.0. Xem `docs/decisions/0003-cu-phap-chu-thich-theo-duoi-file.md`.
+
+- **`require`: cú pháp chú thích tra theo đuôi file** (lỗi NẶNG). 12 file, mỗi file chỉ có mẫu trong
+  chú thích - SQL `--`, Lua `--[[ ]]`, Haskell `{- -}`, PowerShell `<# #>`, Jinja `{# #}`, Ruby
+  `=begin`, VB `'`, LaTeX `%`, batch `REM`, khối lồng nhau của Rust… - trước đều ĐẠT. Khối đếm độ sâu ở ngôn ngữ lồng chú thích (không ở JS / C - nơi một glob `/*` trong
+  chú thích sẽ mở tầng giả).
+  Đuôi lạ thì gỡ theo tập chung và **in NHẮC**, không im lặng.
+- **`forbid` không còn bỏ qua `bin/`, `out/`, `build/`, `tmp/`, `target/`, `obj/`, `dist/`,
+  `coverage/`** (lỗi NẶNG, có từ v0.2.0) - chỉ bỏ thứ không bao giờ là mã của dự án. Hai công cụ dùng
+  chung một danh sách.
+- File UTF-16 (có BOM) được đọc đúng ở cả hai công cụ - trước đó mọi mẫu trượt.
+- Cờ `y` (sticky) là lỗi cấu hình / lỗi đối số.
+- Mẫu viết tay chép đúng `stripComments` và `decodeSource`, có bài kiểm canh; trang tham khảo thôi chép
+  bản rút gọn.
+- Bảng ở `AGENTS.md` nói đúng phép canh `.md` bắt được gì: chèn nhầm ≥ 120 ký tự đầu / cuối file hoặc
+  làm gãy dòng bảng - **có**; `$&`, `$$`, đoạn ngắn giữa đoạn văn - **không**.
+
+### Sửa sau lượt kiểm độc lập lần 2 (cùng ngày)
+
+Một agent kiểm mới khác phá được phần vừa sửa; hai lỗ do chính lần sửa trước sinh ra. Xem phần bổ sung
+của `docs/decisions/0003-cu-phap-chu-thich-theo-duoi-file.md`.
+
+- **JSON gỡ như JSONC, `.txt` là đuôi lạ** (lỗi NẶNG, mới ở lần sửa trước): `// "strict": true` trong
+  `tsconfig.json` từng được tính là đã bật.
+- **Chỉ ngôn ngữ lồng chú thích mới đếm độ sâu khối**: một glob có `/*` trong chú thích JS từng nuốt
+  code thật - chính luật thật của repo này đỏ oan.
+- Thêm cú pháp còn thiếu: Handlebars `{{! }}`, Liquid `{% comment %}`, `@REM` / `& REM` / `: REM`,
+  CoffeeScript `###`, CMake `#[[ ]]`, Lua `--[==[`, SQL lồng, Lisp `#| |#`, POD của Perl, Fortran `!`,
+  Razor `@* *@`, `__END__`; Terraform / HCL / Nix có `//`, `/* */`. Markdown chỉ gỡ `<!-- -->` (gỡ
+  `/* */` ở Markdown làm 44/168 file `.md` của ba repo mất 1364 dòng).
+- Đi theo thư mục liên kết (symlink, junction) ở cả hai công cụ; file không đọc được là ĐỎ, không bỏ
+  qua im lặng.
+- **Giới hạn nói thẳng** (`docs/known-issues.md`): đoán chú thích không có bộ phân tích cú pháp thì không
+  khép kín; `#if 0` của C, `(comment …)` của Clojure vẫn lọt.
+
+### Sửa sau lượt so sánh với bản cũ (cùng ngày)
+
+Một agent kiểm mới so bản mới với v0.2 trên 3726 ca, chỉ tìm chỗ bản mới XANH hơn. Xem phần bổ sung của
+`docs/decisions/0002-chu-thich-forbid-require.md`.
+
+- **`forbid` đỏ khi mẫu khớp ở BẤT KỲ cách đọc nào** - toàn văn, bản thô (BOM, UTF-16), bản đã gỡ chú
+  thích nối liền (lỗi NẶNG): "chỉ dò toàn văn" để lọt chú thích chèn giữa tên bị cấm (`eval` + chú thích
+  + `(` vẫn gọi eval thật), mẫu có lookahead / neo cuối dòng, và luật cấm BOM / byte rỗng.
+- `identical` so byte (một bản có BOM, một bản không, là khác nhau).
+- `require`: phần gỡ thay bằng dấu cách - `TOK<!-- x -->EN` không còn dính thành `TOKEN`. `.mdx` có chú
+  thích kiểu JS; Prolog, asm, VHDL, SQL `//` được thêm vào bảng cú pháp.
+- `.vscode/`, `.idea/` được quét (hai thư mục này thường được commit).
+- Chạy lại bộ so sánh: không còn ca `forbid` nào bản mới xanh hơn bản cũ; các ca `require` còn xanh hơn
+  đều là bản cũ gỡ nhầm (`//` không phải chú thích trong Python, CSS…) hoặc thay đổi cố ý ở Markdown.
+
+### Sửa sau lượt kiểm cuối trước phát hành (2026-12-04)
+
+Một agent kiểm mới so cả khoảng sửa với bản đầu khoảng (3969 ca). Xem bổ sung 2 của
+`docs/decisions/0002-chu-thich-forbid-require.md`.
+
+- **`forbid` không còn xanh hơn bản cũ** (lỗi NẶNG, hồi quy của lần sửa trước): chú thích chèn giữa tên
+  bị cấm cùng một `"http://…"` trên dòng làm mọi cách đọc mới trượt - nay giữ thêm bộ đọc biết chuỗi
+  của bản cũ làm một cách đọc. Thêm cách đọc nối bằng dấu cách (`new` + chú thích + `Function(`).
+- **`identical` so byte thật** (đọc latin1), chỉ bỏ qua CRLF / LF và khoảng trắng cuối file.
+- Giới hạn `#if 0` / `(comment …)` được chấp nhận cho v0.3.0, gắn nhãn `help wanted`
+  (`docs/issues-draft.md`).
+
+### Kèm đợt phát hành (2026-12-04)
+
+- **Bài kiểm hồi quy cố định: luật cấm không được xanh hơn bản đã phát hành gần nhất**
+  (`tests/forbid-regression.test.mjs`). Chạy luật cấm của bản này và của `v0.2.0` (chép nguyên văn ở
+  `tests/regression/forbid-baseline.mjs`, đối chiếu với thẻ thật khi kho có thẻ) trên 2052 ca lưu trong
+  repo; ca cố ý xanh hơn khai ở `forbid-exceptions.json` kèm lý do và ngày (hiện có 1). Chạy dưới 1 giây,
+  nằm trong CI. **Từ v0.3.1, bài này xanh là điều kiện phát hành**; sau mỗi lần gắn thẻ, mốc được nâng
+  lên bản vừa phát hành. CI lấy đủ lịch sử (`fetch-depth: 0`) để phép đối chiếu thẻ chạy được.
+- `forbidViews` tách ra khỏi `rule-lint` (bài kiểm hồi quy và bài kiểm sinh ra dùng đúng hàm đó).
+- **Phạm vi chống** ghi rõ ở README và `docs/known-issues.md`: chống vi phạm vô tình, không chống cố tình
+  lách (chèn chú thích, ghép chuỗi…). Ca lách cố ý là giới hạn đã khai, không phải lỗi nặng.
+
+### Đã biết, dự kiến sửa ở 0.3.1
+
+Không lỗi nặng nào còn mở. Hai chỗ nhẹ (`new` dưới `-p` tự đặt mã luật; mẫu dò sinh ra khó đọc) và
+các giới hạn có chủ ý của cách xử lý chú thích: `docs/known-issues.md`.
+
 ## [0.2.0] - 2026-12-02
 
 Đóng gói lại thành **plugin Claude Code**. Mỗi chức năng thành một lệnh riêng, thay cho một file

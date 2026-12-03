@@ -24,6 +24,20 @@ import { tmpdir } from 'node:os'
 
 const MAX_SHOWN = 4
 
+/**
+ * `session_id` từ dữ liệu Claude Code gửi vào stdin (trường chung của mọi hook). Không có, là bàn
+ * phím, hay JSON hỏng thì trả null - hook không bao giờ được chết vì đầu vào.
+ */
+function sessionIdFromStdin() {
+  try {
+    if (process.stdin.isTTY) return null
+    const id = JSON.parse(readFileSync(0, 'utf8'))?.session_id
+    return typeof id === 'string' && id.length > 0 ? id : null
+  } catch {
+    return null
+  }
+}
+
 function quiet() {
   process.exit(0)
 }
@@ -33,7 +47,7 @@ try {
   const configPath = join(cwd, 'rules.json')
   if (!existsSync(configPath)) quiet()
 
-  const { runRules, validateConfig } = await import(
+  const { runRules, validateConfig, checkContract } = await import(
     new URL('../scripts/rule-lint.mjs', import.meta.url).href
   )
 
@@ -42,6 +56,19 @@ try {
     config = JSON.parse(readFileSync(configPath, 'utf8'))
   } catch {
     quiet() // rules.json hỏng là việc của rule-lint khi người ta chạy nó, không phải của hook
+  }
+  /*
+   * Version LẠ thì PHẢI NÓI, không được im.
+   *
+   * `validateConfig` trả lỗi cho cả hai trường hợp, và bản đầu gộp chúng vào một nhánh `quiet()`.
+   * Hệ quả: người dùng nâng định dạng `rules.json` lên v2, hook im hoàn toàn, và họ tưởng mọi luật
+   * vẫn đang được canh. Cấu hình HỎNG thì im là đúng (việc của `rule-lint` lúc họ chạy nó); cấu
+   * hình đúng mà công cụ quá cũ thì im là sai.
+   */
+  const contract = checkContract(config?.contract)
+  if (!contract.ok) {
+    console.log(JSON.stringify({ systemMessage: `[rules-to-tests] ${contract.message}` }))
+    process.exit(0)
   }
   if (validateConfig(config).length > 0) quiet()
 
@@ -66,10 +93,17 @@ try {
   } catch {
     seen = {}
   }
-  if (seen[cwd] === signature) quiet()
+  /* Chống lặp theo chữ ký + PHIÊN: trong `claude -p` câu nhắc không tới người dùng mà chữ ký vẫn bị
+     ghi là "đã nói", nên phiên tương tác sau im - một người dùng thử độc lập thấy ở hook anh em
+     `parity-reminder`. Mỗi phiên được nghe một lần; trong một phiên chỉ nói khi tập vi phạm đổi. */
+  const sessionId = sessionIdFromStdin()
+  const prev = seen[cwd]
+  const prevSig = typeof prev === 'string' ? prev : prev?.sig
+  const prevSession = typeof prev === 'string' ? null : prev?.session ?? null
+  if (prevSig === signature && (sessionId === null || prevSession === sessionId)) quiet()
   try {
     mkdirSync(dirname(store), { recursive: true })
-    const entries = Object.entries({ ...seen, [cwd]: signature }).slice(-50)
+    const entries = Object.entries({ ...seen, [cwd]: { sig: signature, session: sessionId } }).slice(-50)
     writeFileSync(store, JSON.stringify({ byCwd: Object.fromEntries(entries) }), 'utf8')
   } catch {
     /* không ghi được thì thôi, vẫn nói */

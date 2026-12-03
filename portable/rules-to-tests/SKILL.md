@@ -4,7 +4,7 @@ description: Biến những luật hay bị quên thành bài kiểm tự độn
 license: SEE LICENSE IN LICENSE
 compatibility: Bản rút gọn, một file, không cần công cụ gì. Bản đầy đủ (hai công cụ Node - một trình chạy luật khai báo và một trình sinh bài kiểm, 6 trang tham khảo, 5 mẫu, một dự án mẫu đã cài sẵn vi phạm) cần Node 18 trở lên và nằm trong repo gốc.
 metadata:
-  package-version: "0.2.0"
+  package-version: "0.3.0"
   full-package: rules-to-tests (repo gốc có scripts/, references/, templates/, examples/)
   rule-kinds: "4"
 ---
@@ -54,9 +54,11 @@ quả đắt hoặc khó sửa · có mẫu nhận dạng được trong mã ngu
 Hãy làm **vì sao** thành một trường bắt buộc của công cụ, không phải một khuyến nghị. Đó là cách
 biến một lời khuyên về văn hoá thành một thứ không bỏ qua được.
 
-Một bài kiểm đọc mã nguồn nên có sẵn: **gỡ chú thích** (thay bằng đúng số dòng trống để số dòng báo
-ra không lệch) · danh sách ngoại lệ · câu báo lỗi **mang theo lý do của luật** · và hai ca canh
-chính nó (xem mục 5).
+Một bài kiểm đọc mã nguồn nên có sẵn: **mẫu cấm đỏ khi khớp ở toàn văn HOẶC ở bản đã gỡ chú thích**
+(gỡ chú thích bằng regex có lúc nuốt nhầm code - `"image/*"` mở một "chú thích" tới khối `/**` kế tiếp -
+nên phải dò cả toàn văn; còn chú thích chèn giữa tên bị cấm thì chỉ bản đã gỡ mới thấy) · **mẫu bắt
+buộc dò sau khi gỡ thừa chú thích** (giữ đúng số dòng) ·
+danh sách ngoại lệ · câu báo lỗi **mang theo lý do của luật** · và hai ca canh chính nó (xem mục 5).
 
 ---
 

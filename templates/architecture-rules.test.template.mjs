@@ -23,7 +23,7 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', 'tmp'])
 
 const rel = (file) => relative(ROOT, file).split(sep).join('/')
-const read = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n')
+const read = (file) => decodeSource(readFileSync(file)).replaceAll('\r\n', '\n')
 
 function listFiles(dir, ext = /\.(js|mjs|ts)$/, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -34,18 +34,218 @@ function listFiles(dir, ext = /\.(js|mjs|ts)$/, out = []) {
   return out
 }
 
-/** Gỡ chú thích: một câu giải thích nhắc tên thứ bị cấm KHÔNG được làm luật đỏ. */
-function stripComments(source) {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1')
-}
-
+/**
+ * Mẫu CẤM dò TOÀN VĂN, kể cả chú thích - KHÔNG gỡ chú thích trước.
+ *
+ * Gỡ chú thích bằng regex có lúc nuốt nhầm code: chuỗi `"image/*"` mở một "chú thích" kéo tới khối
+ * `/**` kế tiếp, và vi phạm nằm trong phần bị nuốt thì luật XANH. Một câu chú thích chép nguyên văn
+ * thứ bị cấm sẽ làm luật đỏ - viết lại câu đó; đỏ oan thì thấy được, xanh giả thì không.
+ */
 function violations(files, patterns, allow = {}) {
   const found = []
   for (const file of files) {
     if (allow[rel(file)]) continue
-    const source = stripComments(read(file))
+    /* Đỏ khi khớp ở BẤT KỲ cách đọc nào: toàn văn (gỡ chú thích có lúc nuốt nhầm code), và bản đã gỡ
+       chú thích nối liền (chú thích chèn giữa tên bị cấm: `eval` + chú thích + `(` vẫn gọi eval thật). */
+    const source = read(file)
+    const views = [source, readFileSync(file, 'utf8'), stripComments(source, rel(file), {}, ''), stripComments(source, rel(file), {}, ' '), stripCommentsLexed(source)]
     for (const pattern of patterns) {
-      if (pattern.test(source)) found.push(`${rel(file)}  ~  ${pattern}`)
+      if (views.some((t) => pattern.test(t))) found.push(`${rel(file)}  ~  ${pattern}`)
+    }
+  }
+  return found
+}
+
+/**
+ * Mẫu BẮT BUỘC thì ngược lại: phải gỡ chú thích, và gỡ THỪA - nếu không, mẫu chỉ nằm trong một câu
+ * chú thích được tính là "có". Cú pháp chú thích tra theo đuôi file (`-- …` của SQL, `{- -}` của
+ * Haskell, khối lồng nhau của Rust…); đuôi lạ thì `info.known = false`.
+ * Hai hàm dưới là bản chép ĐÚNG từ `scripts/rule-lint.mjs` của rules-to-tests - đừng sửa ở đây,
+ * lấy bản mới từ đó. Bản chép tay tự viết lại là bản sẽ có lỗ.
+ */
+function stripComments(source, file = '', info = {}, joiner = ' ') {
+  let name = String(file).split(/[\\/]/).pop().toLowerCase()
+  if (name === 'cmakelists.txt') name = 'x.cmake'
+  const dot = name.lastIndexOf('.')
+  const ext = dot > 0 ? name.slice(dot + 1) : name
+  const SYNTAX = {}
+  const add = (exts, blocks, lines) => {
+    for (const e of exts.split(' ')) SYNTAX[e] = { blocks, lines }
+  }
+  /* Một mục `blocks` là [mở, đóng] hoặc [mở, đóng, true] - `true` = ngôn ngữ đó LỒNG chú thích khối,
+     phải đếm độ sâu. Đừng đếm cho ngôn ngữ không lồng: chú thích JS ghi `src/**` + `/*.js` mở một tầng
+     giả, và code thật phía sau bị gỡ. Mục là RegExp thì gỡ theo đúng biểu thức đó. */
+  const C = [['/*', '*/']]
+  add('js mjs cjs jsx ts tsx mts cts java c h cc cpp cxx hpp cs go groovy gradle', C, ['//'])
+  add('rs kt kts swift scala sc dart', [['/*', '*/', true]], ['//'])
+  /* JSON: tsconfig, eslint, VS Code… đều cho chú thích kiểu JS - xếp JSON là "không có chú thích"
+     thì `// "strict": true` được tính là đã bật. */
+  add('scss less sass styl json jsonc json5', C, ['//'])
+  add('css', C, [])
+  add('csv tsv', [], [])
+  add('php', C, ['//', '#'])
+  add('md', [['<!--', '-->']], [])
+  add('mdx', [['<!--', '-->'], ...C], ['//'])
+  add('html htm xhtml xml svg vue svelte astro', [['<!--', '-->'], ...C], ['//'])
+  add('njk twig jinja j2 jinja2', [['<!--', '-->'], ['{#', '#}'], ...C], ['//'])
+  add('hbs handlebars', [['<!--', '-->'], ['{{!--', '--}}'], ['{{!', '}}'], ...C], ['//'])
+  add('liquid', [['<!--', '-->'], [/\{%-?\s*comment\s*-?%\}[\s\S]*?(?:\{%-?\s*endcomment\s*-?%\}|$)/g], ...C], ['//'])
+  add('py pyw sh bash zsh fish ksh yml yaml toml r conf cfg env ex exs makefile dockerfile gitignore dockerignore editorconfig', [], ['#'])
+  add('tf hcl', C, ['#', '//'])
+  add('nix', C, ['#'])
+  add('coffee', [['###', '###']], ['#'])
+  add('cmake', [[/#\[(=*)\[[\s\S]*?(?:\]\1\]|$)/g]], ['#'])
+  add('rb', [['=begin', '=end'], [/^__END__\b[\s\S]*/m]], ['#'])
+  /* `.pl` là Perl HOẶC Prolog: gỡ chú thích của cả hai (gỡ thừa chỉ làm luật bắt buộc đỏ oan). */
+  add('pl pm', [[/^=[A-Za-z][\s\S]*?(?:^=cut\b[^\n]*|$(?![\s\S]))/gm], [/^__(?:END|DATA)__\b[\s\S]*/m], ...C], ['#', '%'])
+  add('ps1 psm1 psd1', [['<#', '#>']], ['#'])
+  add('sql', [['/*', '*/', true]], ['--', '#', '//'])
+  add('lua', [[/--\[(=*)\[[\s\S]*?(?:\]\1\]|$)/g]], ['--'])
+  add('hs lhs elm', [['{-', '-}', true]], ['--'])
+  add('ada adb ads', [], ['--'])
+  add('vhd vhdl', C, ['--'])
+  add('tex sty bib erl hrl', [], ['%'])
+  add('m', [['%{', '%}'], ...C], ['%', '//', '#'])
+  add('vb vbs bas frm', [], ["'"])
+  add('f f90 f95 f03 f08 for', [], ['!'])
+  add('cshtml razor', [['@*', '*@'], ['<!--', '-->'], ...C], ['//'])
+  add('bat cmd', [], ['::'])
+  add('ini', [], [';', '#'])
+  add('lisp lsp el clj cljs edn scm rkt', [['#|', '|#', true]], [';', '#'])
+  add('asm s', C, [';', '#', '//', '@'])
+  const known = Object.prototype.hasOwnProperty.call(SYNTAX, ext)
+  info.known = known
+  const syn = known ? SYNTAX[ext] : { blocks: [['/*', '*/'], ['<!--', '-->']], lines: ['//', '#', '--'] }
+
+  /* Phần gỡ thay bằng `joiner` (giữ dấu xuống dòng). Mặc định DẤU CÁCH, cho `require`: thay bằng chuỗi
+     rỗng thì `TOK<!-- x -->EN` dính thành `TOKEN` - một mẫu bắt buộc "có" mà code không hề có. `forbid`
+     gọi với chuỗi rỗng: `eval/**\/(` phải dính thành `eval(` - dính thêm chỉ có thể làm đỏ thêm. */
+  const blank = (m) => m.replace(/[^\n]+/g, joiner)
+  let s = source
+  for (const b of syn.blocks) {
+    if (b[0] instanceof RegExp) {
+      s = s.replace(b[0], blank)
+      continue
+    }
+    const [open, close, nests] = b
+    let out = ''
+    let start = 0
+    let depth = 0
+    for (let i = 0; i < s.length; ) {
+      if (depth > 0 && s.startsWith(close, i)) {
+        depth -= 1
+        i += close.length
+        if (depth === 0) {
+          out += blank(s.slice(start, i))
+          start = i
+        }
+      } else if ((depth === 0 || nests) && s.startsWith(open, i)) {
+        if (depth === 0) {
+          out += s.slice(start, i)
+          start = i
+        }
+        depth += 1
+        i += open.length
+      } else i += 1
+    }
+    s = out + (depth > 0 ? blank(s.slice(start)) : s.slice(start))
+  }
+  if (syn.lines.length > 0) {
+    const esc = syn.lines.map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, (c) => '\\' + c))
+    s = s.replace(new RegExp('(?:' + esc.join('|') + ')[^\\n]*', 'g'), joiner)
+  }
+  if (ext === 'vb' || ext === 'vbs' || ext === 'bas' || ext === 'frm' || ext === 'bat' || ext === 'cmd') {
+    s = s.replace(/(^|[&|(@:])[ \t]*rem\b[^\n]*/gim, (m, before) => before + joiner)
+  }
+  return s
+}
+
+function decodeSource(buf) {
+  if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) return buf.subarray(2).toString('utf16le')
+  if (buf.length >= 2 && buf[0] === 0xfe && buf[1] === 0xff) {
+    const body = Buffer.from(buf.subarray(2, 2 + ((buf.length - 2) & ~1)))
+    return body.swap16().toString('utf16le')
+  }
+  return buf.toString('utf8').replace(/^﻿/, '')
+}
+
+function stripCommentsLexed(source) {
+  let out = ''
+  let i = 0
+  const n = source.length
+  let prev = '' // ký tự có nghĩa gần nhất ngoài chú thích / khoảng trắng - để đoán `/` là regex hay phép chia
+  while (i < n) {
+    const c = source[i]
+    const d = source[i + 1]
+    if (c === '/' && d === '/') {
+      while (i < n && source[i] !== '\n') i += 1
+      continue
+    }
+    if (c === '/' && d === '*') {
+      i += 2
+      while (i < n && !(source[i] === '*' && source[i + 1] === '/')) {
+        if (source[i] === '\n') out += '\n'
+        i += 1
+      }
+      i += 2
+      continue
+    }
+    if (c === '"' || c === "'") {
+      /* Chuỗi một dòng: dừng ở dấu đóng hoặc ở cuối dòng (dấu nháy lẻ trong văn bản thường không
+         được nuốt cả file). */
+      let j = i + 1
+      while (j < n && source[j] !== c && source[j] !== '\n') j += source[j] === '\\' ? 2 : 1
+      out += source.slice(i, Math.min(j + 1, n))
+      i = j + 1
+      prev = c
+      continue
+    }
+    if (c === '`') {
+      let j = i + 1
+      while (j < n && source[j] !== '`') j += source[j] === '\\' ? 2 : 1
+      out += source.slice(i, Math.min(j + 1, n))
+      i = j + 1
+      prev = c
+      continue
+    }
+    if (c === '/' && (prev === '' || '(,=:[!&|?{};+-*%<>~^'.includes(prev))) {
+      /* Regex literal: bỏ qua tới `/` đóng, không tính `/` trong lớp ký tự `[...]`. */
+      let j = i + 1
+      let inClass = false
+      while (j < n && source[j] !== '\n') {
+        const ch = source[j]
+        if (ch === '\\') {
+          j += 2
+          continue
+        }
+        if (ch === '[') inClass = true
+        else if (ch === ']') inClass = false
+        else if (ch === '/' && !inClass) break
+        j += 1
+      }
+      if (j < n && source[j] === '/') {
+        out += source.slice(i, j + 1)
+        i = j + 1
+        prev = '/'
+        continue
+      }
+    }
+    out += c
+    if (!/\s/.test(c)) prev = c
+    i += 1
+  }
+  return out
+}
+
+function missing(files, patterns, allow = {}) {
+  const found = []
+  for (const file of files) {
+    if (allow[rel(file)]) continue
+    const info = {}
+    const source = stripComments(read(file), rel(file), info)
+    if (info.known === false) console.warn(`không biết cú pháp chú thích của ${rel(file)}`)
+    for (const pattern of patterns) {
+      if (!pattern.test(source)) found.push(`${rel(file)}  ~ thiếu ${pattern}`)
     }
   }
   return found
@@ -85,6 +285,13 @@ test('ARCH-02: hai bản khung hạ tầng phải GIỐNG HỆT', () => {
     assert.ok(existsSync(pa) && existsSync(pb), `thiếu một trong hai: ${a} / ${b}`)
     assert.equal(read(pa).trimEnd(), read(pb).trimEnd(), `${a} và ${b} phải giống hệt nhau`)
   }
+})
+
+test('ARCH-03: mọi migration phải có cột <người tạo>', () => {
+  /* Vì sao: <thiếu cột đó thì không truy được ai tạo dòng nào - chuyện đã xảy ra>. Mẫu bắt buộc dò
+     sau khi gỡ chú thích: một dòng `// created_by` không phải là cột. */
+  const found = missing(listFiles(join(ROOT, 'migrations')), [/created_by/])
+  assert.deepEqual(found, [], 'migration thiếu cột người tạo')
 })
 
 /* ------------------------------------------- bài kiểm canh chính bài kiểm */

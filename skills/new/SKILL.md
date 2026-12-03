@@ -4,11 +4,14 @@ description: Biến một luật mô tả bằng lời thành thứ chạy đư�
 when_to_use: Gõ tay khi đã chốt là luật này đáng dựng. Skill này GHI FILE vào dự án nên không tự kích hoạt.
 argument-hint: "<câu luật, viết bằng lời của bạn>"
 disable-model-invocation: true
-allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-lint.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/new-rule-test.mjs" *)
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-lint.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/new-rule-test.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/trio-hint.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/read-doc.mjs" *)
 effort: high
 ---
 
 # Dựng một luật chạy được
+
+<!-- Gợi ý bước tiếp theo, tính sẵn lúc nạp skill. Không có lời gợi ý nào = người dùng đã tắt. -->
+!`node "${CLAUDE_PLUGIN_ROOT}/scripts/trio-hint.mjs" --next ai-rules-setup --why "một bài học đáng giữ lại" --exit-zero`
 
 Luật cần dựng: **$ARGUMENTS**
 
@@ -83,9 +86,15 @@ bẫy mà bước 3 ngay dưới đây tồn tại để bắt.
 Luật cần phân biệt hoa thường thì thêm `--flags i`. `rules.json` có trường `flags`, và chuyển một
 luật từ Cách A sang Cách B mà quên cờ đó thì mẫu âm thầm siết lại, không có gì báo.
 
-File sinh ra chạy bằng `node --test`, không phụ thuộc gì, đã có sẵn: gỡ chú thích (giữ đúng số
-dòng), danh sách ngoại lệ, câu báo lỗi mang theo `why`, và **hai ca canh chính nó** - ngoại lệ phải
-có ngày, và phạm vi quét không được rỗng. **Đừng xoá hai ca đó khi dọn code.**
+File sinh ra chạy bằng `node --test`, không phụ thuộc gì, đã có sẵn: mẫu cấm đỏ khi khớp ở toàn văn
+(kể cả chú thích) hoặc ở bản đã gỡ chú thích, mẫu bắt buộc dò sau khi gỡ chú thích, danh sách ngoại
+lệ, câu báo lỗi mang theo `why`,
+và **hai ca canh chính nó** - ngoại lệ phải có ngày, và phạm vi quét không được rỗng. **Đừng xoá hai
+ca đó khi dọn code.**
+
+Mẫu cấm đỏ vì một câu chú thích chép nguyên văn thứ bị cấm: viết lại câu đó (tả thứ bị cấm thay vì
+chép nó), đừng thêm bước gỡ chú thích - gỡ đoán bằng regex có lúc nuốt cả code, và vi phạm nằm trong
+phần bị nuốt thì luật xanh.
 
 Gốc dự án suy từ độ sâu của `--out`. Đặt chỗ khác thì truyền `--root` (tính từ thư mục chứa file
 bài kiểm). Công cụ tự chạy `node --check` trên file vừa ghi; file không biên dịch được thì nó
@@ -93,7 +102,7 @@ thoát 2 thay vì báo thành công.
 
 Luật phức tạp hơn nữa thì viết tay từ
 [architecture-rules.test.template.mjs](../../templates/architecture-rules.test.template.mjs). Cách
-viết cho đúng - gỡ chú thích, mẫu hẹp, câu báo nói vì sao:
+viết cho đúng - chú thích xử lý thế nào, mẫu hẹp, câu báo nói vì sao:
 [writing-source-reading-tests.md](../../references/writing-source-reading-tests.md).
 
 ---
@@ -119,11 +128,23 @@ chứng minh nó là một cái lưới.
 Chưa làm bước này thì bạn chưa biết mình vừa dựng cái gì: **một bài kiểm luôn xanh trông giống hệt
 một bài kiểm đang bảo vệ bạn.**
 
+**Không chạy được `rule-lint.mjs` thì NÓI THẲNG là chưa kiểm ngược, rồi dừng bước này.** Đừng viết
+một script dò thay thế rồi lấy kết quả của nó làm bằng chứng: phép kiểm ngược chứng minh **luật
+trong `rules.json` chạy bằng đúng công cụ CI sẽ chạy**, và một script tự chế không chứng minh được
+điều đó. Càng đừng đưa người dùng một lệnh trỏ vào thư mục tạm của phiên này - nó biến mất khi máy
+dọn dẹp. Báo "chưa kiểm ngược, vì sao, và lệnh nào người dùng tự chạy để kiểm" là một báo cáo đúng;
+báo bằng một công cụ khác là một báo cáo trông đúng.
+
 ### Tấn công mẫu dò của chính mình
 
 Muốn biết luật bỏ lọt gì, đừng đoán. Giao cho agent `rules-to-tests:rule-breaker`: nó đi tìm những
 cách vi phạm mà mẫu dò **không bắt được**, và chỉ đọc, không sửa gì. Nhiều luật thì mở song song,
 mỗi luật một agent.
+
+**Gọi agent ở TIỀN CẢNH** - chờ nó trả lời ngay trong lượt này, đừng cho chạy nền. Quyền miễn hỏi của
+skill chỉ có hiệu lực trong lượt đã gọi skill; agent chạy nền trả kết quả ở lượt SAU, và lúc đó
+lệnh script ở bước cuối bị từ chối khi không ai duyệt (`claude -p`, CI). Một người dùng thử gặp
+đúng chuyện đó: bước `check-parity` cuối Pha 3 và lần `rule-lint` chạy lại đều không chạy được.
 
 Chỗ nó tìm ra mà bạn không bịt được thì **ghi vào hồ sơ luật** ở bước 5, đừng im.
 
@@ -163,3 +184,32 @@ nó thật sự canh, trừ khi bạn viết ra.
 
 Để hồ sơ cạnh luật - cùng thư mục với `rules.json`, hoặc trong tài liệu kiến trúc của dự án. Đừng
 tạo một thư mục mới chỉ để chứa nó.
+
+---
+
+## Nếu luật này đến từ một bài học đáng giữ
+
+Luật vừa dựng xong canh được **code**. Nó không canh được điều người ta cần nhớ khi quyết định lần
+sau - vì sao luật này có, nó đã hỏng thế nào. Chỗ đó thuộc về kho ghi nhớ:
+
+Dòng gợi ý đã được tính sẵn ở đầu skill này. In nó ra **khi luật vừa dựng đến từ một bài học
+đáng nhớ giữa các phiên**. Phần chèn không có lời gợi ý nào (có khi chỉ còn một dòng hệ thống kiểu `Shell cwd was reset`) thì
+người dùng đã tắt gợi ý: đừng in, và cũng **đừng nói** là đã tắt.
+
+---
+
+## Khi chạy không tương tác (`claude -p`, CI)
+
+**Gọi mọi script của plugin bằng công cụ Bash, mỗi lần MỘT lệnh đơn** - không ghép bằng `&&`, `;`,
+`|`, không `cd` trước, không gọi qua PowerShell. Quyền miễn hỏi của skill này chỉ khai cho lệnh Bash
+đơn dạng `node "${CLAUDE_PLUGIN_ROOT}/scripts/…"`; dạng khác bị từ chối khi không ai duyệt. Một người
+dùng thử trên Windows mất trắng bước kiểm ngược vì model gọi đúng script đó qua PowerShell.
+
+Thư mục plugin nằm ngoài thư mục làm việc, nên lệnh đọc các liên kết `references/`, `templates/`,
+`docs/` ở trên cũng bị từ chối. Khi đó in file ra bằng:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/read-doc.mjs" references/<tên-file>.md
+```
+
+Không bỏ qua hướng dẫn rồi đoán - một bước làm thiếu hướng dẫn trông y hệt một bước làm đúng.

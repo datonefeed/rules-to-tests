@@ -1,4 +1,5 @@
 {
+  "contract": "rules.json v1",
   "$comment": [
     "Luật của CHÍNH repo này, chạy bằng chính công cụ repo này bán.",
     "",

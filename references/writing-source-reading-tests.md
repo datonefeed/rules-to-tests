@@ -8,30 +8,62 @@ mọi lượt kiểm được.
 
 ```
 1. Liệt kê file trong phạm vi      → bỏ node_modules, bản dựng, thư mục tạm
-2. Gỡ chú thích                    → một câu giải thích không được làm luật đỏ
+2. Chú thích: cấm thì KHÔNG gỡ     → bắt buộc thì gỡ THỪA
 3. Dò mẫu                          → forbid / require
 4. Trừ danh sách ngoại lệ          → mỗi ngoại lệ có lý do VÀ ngày
 5. So sánh với mảng rỗng           → câu báo lỗi nói VÌ SAO luật tồn tại
 6. Hai bài kiểm canh chính nó      → phạm vi không rỗng; ngoại lệ có ngày
 ```
 
-Bước 2 và bước 6 là hai bước hay bị bỏ, và cả hai đều từng gây hỏng thật.
+Bước 2 và bước 6 là hai bước hay làm sai, và cả hai đều từng gây hỏng thật.
 
-## Bước 2 - gỡ chú thích, không thì luật sẽ bị nới
+## Bước 2 - chú thích: mẫu cấm không gỡ, mẫu bắt buộc gỡ thừa
 
-Nếu không gỡ chú thích, một dòng giải thích như `// không được gọi ledger.write() ở đây` sẽ làm luật
-đỏ. Người gặp cảnh đó hai lần sẽ làm một trong hai việc: thêm ngoại lệ bừa, hoặc sửa mẫu dò lỏng ra.
-Cả hai đều giết luật.
+Hai kiểu luật nguy hiểm theo hai hướng ngược nhau, nên xử lý chú thích ngược nhau.
+
+**Mẫu cấm (`forbid`): đỏ khi khớp ở BẤT KỲ cách đọc nào - toàn văn, và bản đã gỡ chú thích nối
+liền.** Gỡ chú thích cho đúng cần một bộ phân tích cú pháp cho từng ngôn ngữ. Đoán bằng regex thì có
+lúc đoán nhầm code thành chú thích, và nếu CHỈ dò bản đã gỡ thì phần bị gỡ nhầm là phần không ai dò
+nữa:
 
 ```js
-function stripComments(source) {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1')
-}
+const accept = "image/*"          // regex gỡ chú thích tưởng đây là chỗ mở /* ...
+export const bad = () => ledger.write(x)   // ... nên dòng này bị gỡ - vi phạm không ai thấy
+/** tài liệu */                   // ... tới dấu đóng của khối này
 ```
 
-Phần `[^:'"`\\]` ở trước `//` để không cắt nhầm `https://` trong một chuỗi.
+Bộ gỡ "biết chuỗi" vẫn bị phá theo cách khác (`/` sau `return`, template lồng nhau, `//` trong
+Python, `http://` trong CSS). Một luật cấm xanh vì công cụ nuốt mất vi phạm là đúng loại hỏng tệ nhất.
+
+Nhưng CHỈ dò toàn văn cũng hở theo chiều ngược lại: chú thích chèn giữa tên bị cấm - `eval`, một chú
+thích khối, rồi `("1+1")` - vẫn là lời gọi `eval` thật, mà toàn văn không khớp `eval\(`. Bản đã gỡ chú
+thích, nối liền không chừa dấu cách, thì khớp. Nên dò CẢ HAI và đỏ khi một trong hai khớp: hai cách
+đọc vá lỗ của nhau, hợp của chúng không xanh hơn cách nào.
+
+Giá phải trả: dòng giải thích `// không được gọi ledger.write() ở đây` làm luật đỏ. Cách xử lý: viết
+lại câu đó - tả thứ bị cấm thay vì chép nó ("không ghi thẳng vào sổ cái ở đây"), hoặc làm mẫu hẹp hơn
+(dò lời gọi `ledger\.write\(` thay vì tên trần). Đỏ oan thì người ta thấy và sửa được.
+
+**Mẫu bắt buộc (`require`): gỡ chú thích trước, và gỡ THỪA.** Không gỡ thì một dòng `// created_by`
+được tính là đã có cột. Gỡ THIẾU là xanh giả; gỡ thừa chỉ là đỏ oan - nên nghiêng về gỡ thừa:
+
+- cú pháp chú thích **tra theo đuôi file**, không đoán một bộ chung cho mọi ngôn ngữ: `-- …` của
+  SQL / Lua / Haskell, `{- -}`, `<# #>` của PowerShell, `{# #}` của Jinja, `=begin` của Ruby, `'` của
+  VB, `%` của LaTeX… - một bộ chỉ biết `//`, `/* */`, `#` để lọt `-- TODO created_by` trong migration;
+- chú thích khối **đếm độ sâu chỉ ở ngôn ngữ lồng** (Rust, Kotlin, Swift…; JS và C không lồng, đếm ở
+  đó thì một glob `/*` trong chú thích nuốt code thật) và khối chưa đóng gỡ tới hết file;
+- dấu chú thích dòng gỡ từ chỗ nó xuất hiện tới hết dòng, kể cả khi nằm trong chuỗi;
+- đuôi lạ thì gỡ theo tập chung **và nói ra** - không im lặng tin rằng mình biết mọi ngôn ngữ;
+- giữ đúng số dòng.
+
+Không có bộ phân tích cú pháp thì việc này **không khép kín được**: `#if 0` của C, `(comment …)` của
+Clojure, một cú pháp hiếm của một ngôn ngữ đã biết - mẫu nằm trong đó vẫn bị tính là "có". Ba vòng
+kiểm độc lập liên tiếp, vòng nào cũng tìm thêm một kiểu. Luật bắt buộc mà sai thì nguy hiểm, nên mẫu
+nên là cú pháp code chứ không phải một tên trần (`created_by\s*:` thay vì `created_by`).
+
+Đừng viết lại hàm này. Lấy nguyên `stripComments` (và `decodeSource`, để đọc được file UTF-16) từ
+`scripts/rule-lint.mjs` - mẫu `templates/architecture-rules.test.template.mjs` đã chép sẵn đúng hai
+hàm đó, và có bài kiểm canh hai bản không lệch nhau.
 
 ## Bước 5 - câu báo lỗi phải nói vì sao
 

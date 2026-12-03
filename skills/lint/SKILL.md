@@ -8,7 +8,7 @@ effort: high
 paths: rules.json, **/rules.json
 argument-hint: "[mã luật, ví dụ ARCH-01 - bỏ trống thì chạy hết]"
 arguments: ruleId
-allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-lint.mjs" *)
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-lint.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/read-doc.mjs" *)
 ---
 
 # Chạy bộ luật của dự án
@@ -17,9 +17,19 @@ allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-lint.mjs" *)
 > của bạn, nên nó không bị dẫn dắt bởi đoạn code bạn vừa viết. Nó chỉ đọc và báo cáo; việc sửa là
 > của bạn, ở phiên chính.
 
-Kết quả (`$0` bỏ trống thì chạy hết mọi luật):
+Kết quả của **mọi** luật:
 
-!`node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-lint.mjs" --only "$0" --exit-zero`
+!`node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-lint.mjs" --exit-zero`
+
+Mã luật người dùng gõ: `$0` - trống nghĩa là xem hết. Có mã thì chỉ báo cáo luật đó trong kết quả
+trên. **Không thấy mã đó trong kết quả thì nói thẳng là không có luật nào mang mã đó** - đừng báo
+"đạt" cho một luật không tồn tại. Cần chạy riêng một luật thì
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-lint.mjs" --only <mã>`.
+
+> Vì sao dòng chèn không lọc theo `$0`: đối số này là **tuỳ chọn**. Bỏ trống thì `$0` còn nguyên là
+> một biến shell, và Claude Code từ chối chạy lệnh chèn có biến chưa xét được - skill dừng ngay ở
+> dòng đầu với câu *"A variable in this command can't be checked before it runs"*. Cách gọi mặc
+> định - không đối số - từng là cách duy nhất hỏng. Một người dùng thử độc lập chỉ ra.
 
 ---
 
@@ -67,9 +77,20 @@ Chi tiết + cách rà định kỳ: [allow-list.md](../../references/allow-list
 Đây là câu hay bị bỏ. Công cụ dò **mẫu chuỗi**, không phân tích cú pháp - nó không bắt được tên dựng
 lúc chạy, gọi gián tiếp qua nhiều lớp, hay luật phụ thuộc kiểu dữ liệu.
 
+**Trước khi nói luật bỏ lọt một cách viết cụ thể, trích đúng mẫu dò từ `rules.json` ra và đối chiếu
+từng mục.** Skill này chỉ đọc, không tự chạy thử được, nên điều gì chưa đối chiếu thì ghi là *nghi ngờ,
+chưa kiểm*, không ghi như sự thật. Một người dùng thử thấy skill này khẳng định luật bỏ lọt
+`console["log"](…)`, trong khi `rules.json` có hẳn một mục cho đúng cách viết đó - một câu báo đoán ra
+về chính luật nó vừa đọc.
+
 Muốn biết thật thì đừng đoán, hãy **tấn công nó**: giao cho agent `rules-to-tests:rule-breaker` một
 luật, nó đi tìm những cách vi phạm mà mẫu dò **bỏ lọt**. Nó chỉ đọc, không sửa gì. Nhiều luật thì mở
 song song, mỗi luật một agent - các luật độc lập nhau.
+
+**Gọi agent ở TIỀN CẢNH** - chờ nó trả lời ngay trong lượt này, đừng cho chạy nền. Quyền miễn hỏi của
+skill chỉ có hiệu lực trong lượt đã gọi skill; agent chạy nền trả kết quả ở lượt SAU, và lúc đó
+lệnh script ở bước cuối bị từ chối khi không ai duyệt (`claude -p`, CI). Một người dùng thử gặp
+đúng chuyện đó: bước `check-parity` cuối Pha 3 và lần `rule-lint` chạy lại đều không chạy được.
 
 Khi nào nên nâng lên phân tích cú pháp thật: [beyond-grep.md](../../references/beyond-grep.md).
 
@@ -112,3 +133,21 @@ vào một skill như ở trên.
 
 Mẫu đầy đủ: [ci.template.yml](../../templates/ci.template.yml) ·
 [ci-without-db.md](../../references/ci-without-db.md).
+
+---
+
+## Khi chạy không tương tác (`claude -p`, CI)
+
+**Gọi mọi script của plugin bằng công cụ Bash, mỗi lần MỘT lệnh đơn** - không ghép bằng `&&`, `;`,
+`|`, không `cd` trước, không gọi qua PowerShell. Quyền miễn hỏi của skill này chỉ khai cho lệnh Bash
+đơn dạng `node "${CLAUDE_PLUGIN_ROOT}/scripts/…"`; dạng khác bị từ chối khi không ai duyệt. Một người
+dùng thử trên Windows mất trắng bước kiểm ngược vì model gọi đúng script đó qua PowerShell.
+
+Thư mục plugin nằm ngoài thư mục làm việc, nên lệnh đọc các liên kết `references/`, `templates/`,
+`docs/` ở trên cũng bị từ chối. Khi đó in file ra bằng:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/read-doc.mjs" references/<tên-file>.md
+```
+
+Không bỏ qua hướng dẫn rồi đoán - một bước làm thiếu hướng dẫn trông y hệt một bước làm đúng.

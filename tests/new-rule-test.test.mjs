@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -71,12 +71,32 @@ test('bài kiểm sinh ra ĐỎ khi có vi phạm, và nói đúng file', () => 
   assert.ok(!out.includes('src/ledger.js ~'), 'file trong danh sách loại trừ không được báo')
 })
 
-test('bài kiểm sinh ra gỡ chú thích - câu giải thích không làm nó đỏ', () => {
-  const { code } = runGeneratedTest({
+test('bài kiểm sinh ra: mẫu CẤM dò toàn văn - code sau một "chú thích" đoán nhầm vẫn bị bắt', () => {
+  /* Cùng hợp đồng với rule-lint (hội đồng soát m1, P3): đoán nhầm code thành chú thích thì vi phạm
+     không ai dò nữa. Chuỗi "image/*" từng nuốt code phía sau tới khối /** kế tiếp. */
+  const hidden = runGeneratedTest({
+    'src/ledger.js': "export const w = (db) => db.table('points_ledger').insert({})\n",
+    'src/bad.js': 'const a = "image/*"\nexport const b = (db) => db.table(\'points_ledger\').insert({})\n/** x */\n',
+  })
+  assert.equal(hidden.code, 1, 'vi phạm sau "image/*" phải bị bắt')
+  assert.match(hidden.out, /src\/bad\.js/)
+
+  /* Giá có chủ ý: chép nguyên văn mẫu cấm vào chú thích thì cũng đỏ. */
+  const inComment = runGeneratedTest({
     'src/ledger.js': "export const w = (db) => db.table('points_ledger').insert({})\n",
     'src/ok.js': "// đừng gọi db.table('points_ledger') ở đây\nexport const a = 1\n",
   })
-  assert.equal(code, 0)
+  assert.equal(inComment.code, 1)
+})
+
+test('bài kiểm sinh ra: mẫu BẮT BUỘC chỉ nằm trong chú thích là THIẾU', () => {
+  const args = {
+    ...BASE, id: 'DATA-02', title: 't', why: 'w - 2026-12-03', files: ['m/**/*.js'], exclude: [],
+    forbid: [], require: ['created_by'],
+  }
+  assert.equal(runGeneratedTest({ 'm/1.js': '// created_by\ntable.timestamp("x")\n' }, args).code, 1)
+  assert.equal(runGeneratedTest({ 'm/1.js': 'table.timestamp("x")\n/* created_by\n' }, args).code, 1)
+  assert.equal(runGeneratedTest({ 'm/1.js': 'table.integer("created_by")\n' }, args).code, 0)
 })
 
 test('bài kiểm sinh ra ĐỎ khi phạm vi quét rỗng - lưới không được biến mất trong im lặng', () => {
@@ -269,4 +289,59 @@ test('HỒI QUY: --flags đi vào file sinh ra và thật sự đổi hành vi l
   assert.equal(gen([...args, '--flags', 'i', '--force']).status, 0)
   assert.match(readFileSync(out, 'utf8'), /const FLAGS = "i"/, 'cờ phải nằm trong file sinh ra')
   assert.notEqual(runNodeTest(out).code, 0, 'có cờ i thì phải bắt được')
+})
+
+test('bài kiểm sinh ra: dò cả bin/ out/ build/, và đọc được file UTF-16 - cùng chuẩn với rule-lint', () => {
+  /* Hai công cụ từng lệch: bài sinh ra bỏ ít thư mục hơn rule-lint, và cả hai đọc UTF-16 bằng utf8. */
+  const args = { ...BASE, files: ['src/**'], exclude: [] }
+  for (const d of ['bin', 'out', 'build']) {
+    /* Có một file sạch để phạm vi không rỗng - nếu không, bài "phạm vi rỗng" làm nó đỏ nhầm lý do. */
+    const r = runGeneratedTest({
+      'src/ok.js': 'export const a = 1\n',
+      [`src/${d}/x.js`]: "export const b = (db) => db.table('points_ledger').insert({})\n",
+    }, args)
+    assert.equal(r.code, 1, `vi phạm trong src/${d}/ phải bị bắt`)
+    assert.ok(r.out.includes(`src/${d}/x.js ~ cấm`), `câu báo phải nêu src/${d}/x.js`)
+  }
+  const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("$x = db.table('points_ledger')\r\n", 'utf16le')])
+  const u = runGeneratedTest({ 'src/ok.js': 'export const a = 1\n', 'src/a.ps1': utf16 }, args)
+  assert.ok(u.out.includes('src/a.ps1 ~ cấm'), 'file UTF-16 phải được dò')
+})
+
+test('bài kiểm sinh ra: đi theo thư mục LIÊN KẾT như rule-lint, kể cả khi đích đã có tên khác', () => {
+  /* Hai đường dẫn tới cùng một thư mục (`real/` và `src/lib`) là hai cái tên mà glob nhìn khác nhau. */
+  const dir = mkdtempSync(join(tmpdir(), 'gen-link-'))
+  mkdirSync(join(dir, 'real'), { recursive: true })
+  mkdirSync(join(dir, 'src'), { recursive: true })
+  writeFileSync(join(dir, 'real', 'bad.js'), "export const b = (db) => db.table('points_ledger').insert({})\n")
+  writeFileSync(join(dir, 'src', 'ok.js'), 'export const a = 1\n')
+  symlinkSync(join(dir, 'real'), join(dir, 'src', 'lib'), 'junction')
+  mkdirSync(join(dir, 'tests'), { recursive: true })
+  const testFile = join(dir, 'tests', 'rule.test.mjs')
+  writeFileSync(testFile, renderTest({ ...BASE, files: ['src/**'], exclude: [] }), 'utf8')
+  const r = runNodeTest(testFile)
+  assert.equal(r.code, 1)
+  assert.ok(r.out.includes('src/lib/bad.js ~ cấm'), 'vi phạm trong thư mục liên kết phải bị bắt')
+})
+
+test('bài kiểm sinh ra: chú thích chèn giữa tên bị cấm vẫn bị bắt, như rule-lint', () => {
+  const o = String.fromCharCode(47, 42)
+  const c = String.fromCharCode(42, 47)
+  const r = runGeneratedTest(
+    { 'src/a.js': 'export const w = (db) => db.table' + o + ' x ' + c + "('points_ledger').insert({})\n" },
+    { ...BASE, files: ['src/**/*.js'], exclude: [] }
+  )
+  assert.equal(r.code, 1)
+  assert.ok(r.out.includes('src/a.js ~ cấm'), 'chú thích chèn giữa tên bị cấm mà bài sinh ra vẫn xanh')
+})
+
+test('bài kiểm sinh ra N1: chuỗi có // cùng dòng + chú thích chèn giữa tên - vẫn ĐỎ, như rule-lint', () => {
+  const o = String.fromCharCode(47, 42)
+  const c = String.fromCharCode(42, 47)
+  const r = runGeneratedTest(
+    { 'src/a.js': 'const u = "http://x"; db.table' + o + c + "('points_ledger').insert({})\n" },
+    { ...BASE, files: ['src/**/*.js'], exclude: [] }
+  )
+  assert.equal(r.code, 1)
+  assert.ok(r.out.includes('src/a.js ~ cấm'))
 })

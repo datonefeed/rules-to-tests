@@ -13,17 +13,18 @@ import { registerSkillMetaTests } from './lib/skill-suite.mjs'
 registerSkillMetaTests({
   root: fileURLToPath(new URL('..', import.meta.url)),
   // Bump SUITE_VERSION trong skill-suite.mjs rồi khai lại sha ở đây - xem AGENTS.md.
-  // Bump SUITE_VERSION trong skill-suite.mjs rồi khai lại sha ở đây - xem AGENTS.md.
-  // Bump SUITE_VERSION trong skill-suite.mjs rồi khai lại sha ở đây - xem AGENTS.md.
-  // Bump SUITE_VERSION trong skill-suite.mjs rồi khai lại sha ở đây - xem AGENTS.md.
-  // Bump SUITE_VERSION trong skill-suite.mjs rồi khai lại sha ở đây - xem AGENTS.md.
-  // Bump SUITE_VERSION trong skill-suite.mjs rồi khai lại sha ở đây - xem AGENTS.md.
-  // Bump SUITE_VERSION trong skill-suite.mjs rồi khai lại sha ở đây - xem AGENTS.md.
-  // Bump SUITE_VERSION trong skill-suite.mjs rồi khai lại sha ở đây - xem AGENTS.md.
-  // Bump SUITE_VERSION trong skill-suite.mjs rồi khai lại sha ở đây - xem AGENTS.md.
-  // Bump SUITE_VERSION trong skill-suite.mjs rồi khai lại sha ở đây - xem AGENTS.md.
-  suiteVersion: '2',
-  suiteSha: 'c9c8513a0635259a',
+  suiteVersion: '13',
+  suiteSha: '44667dd34f8aefc6',
+  sharedSha: {
+    'tests/lib/skill-suite.mjs': '44667dd34f8aefc6',
+    'tests/lib/feature-usage.mjs': '688af047aafbed8e',
+    'tests/trio-hint.test.mjs': 'c3ec49dd8ef581e6',
+    'docs/interop.md': 'c07ef2ee01ffd59d',
+    'docs/roadmap.md': 'dd19777fe6623eeb',
+    'scripts/trio-hint.mjs': '73c68845d0293c84',
+    'scripts/read-doc.mjs': '6b3e4513be9683f9',
+    'docs/decisions/0001-dong-bo-file-dung-chung.md': 'b73ab123631b6605',
+  },
   pluginName: 'rules-to-tests',
   marketplace: 'rule-tests-marketplace',
   skills: ['choose', 'lint', 'new'],
@@ -36,6 +37,20 @@ registerSkillMetaTests({
     ['scripts/rule-lint.mjs', ['allowEmpty']],
   ],
   hookFixtures: [
+    {
+      /* Hook NÓI khi `rules.json` khai version LẠ.
+       *
+       * Thay đổi riêng của repo này trong vòng sửa v0.3.0 ban đầu KHÔNG có bài kiểm nào: một
+       * người duyệt vô hiệu hoá cả nhánh đó và 88/88 vẫn xanh. Repo nghiêm nhất của bộ vừa vi
+       * phạm luật số 2 của chính nó, ở đúng dòng code nó vừa thêm.
+       *
+       * Cấu hình HỎNG thì hook im là đúng (việc của `rule-lint` lúc người ta chạy nó). Cấu hình
+       * ĐÚNG mà công cụ quá cũ thì im là sai - người dùng tưởng mọi luật vẫn đang được canh.
+       */
+      name: 'rules.json khai version LẠ - hook phải NÓI',
+      files: { 'rules.json': JSON.stringify({ contract: 'rules.json v9', rules: [] }) },
+      mustSpeak: true,
+    },
     { name: 'không có rules.json - hook phải IM', files: { 'README.md': '# trống\n' }, mustBeQuiet: true },
     {
       name: 'có vi phạm thật - hook phải NÓI',
@@ -68,5 +83,13 @@ registerSkillMetaTests({
       mustBeQuiet: true,
     },
   ],
-  scripts: ['rule-lint.mjs', 'new-rule-test.mjs'],
+  scripts: ['read-doc.mjs', 'rule-lint.mjs', 'new-rule-test.mjs'],
+  // trio-hint.mjs in RỖNG với --exit-zero (đó là cách nó im khi người dùng tắt gợi ý),
+  // nên phép kiểm "mọi script in gì đó" không áp được. Nó có bài kiểm riêng:
+  // tests/trio-hint.test.mjs.
+  scriptsNotChecked: {
+    'trio-hint.mjs':
+      'in RỖNG với --exit-zero (đó là cách nó im khi người dùng tắt gợi ý) nên phép kiểm ' +
+      '"mọi script in gì đó" không áp được; có bài kiểm riêng tests/trio-hint.test.mjs - 2026-12-03',
+  },
 })

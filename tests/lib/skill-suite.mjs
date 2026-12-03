@@ -21,9 +21,21 @@ import { join, dirname, resolve, relative, basename } from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
-export const SUITE_VERSION = '2'
+export const SUITE_VERSION = '13'
+
+/** TÁM file GIỐNG HỆT NHAU ở cả ba repo của bộ. Xem AGENTS.md mục "Một chỗ chưa canh được". */
+export const SHARED_FILES = [
+  'tests/lib/skill-suite.mjs',
+  'tests/lib/feature-usage.mjs',
+  'tests/trio-hint.test.mjs',
+  'docs/interop.md',
+  'docs/roadmap.md',
+  'scripts/trio-hint.mjs',
+  'scripts/read-doc.mjs',
+  'docs/decisions/0001-dong-bo-file-dung-chung.md',
+]
 
 /* ---------------------------------------------------------------- dùng chung */
 
@@ -119,18 +131,50 @@ export function parseAllowedTools(value) {
 }
 
 /**
- * Gỡ chú thích trước khi dò mã nguồn, GIỮ NGUYÊN SỐ DÒNG.
+ * Tài liệu `.md` không mang dấu vết của một lần thay chuỗi hỏng.
  *
- * Không gỡ thì một câu chú thích giải thích đúng thứ bị cấm (*"hook không được `process.exit(2)`"*)
- * làm phép kiểm đỏ - và người ta sẽ nới phép kiểm cho khỏi phiền. Đó là cách một luật chết.
- * Giữ số dòng vì câu báo lỗi có in số dòng; xoá hẳn thì mọi số dòng phía dưới lệch.
+ * VÌ SAO (v0.3.0, hội đồng soát m1, V2): đồng bộ một file dùng chung bằng `String.replace` với nội
+ * dung chứa `` $` `` đã chèn 7909 ký tự ĐẦU FILE vào giữa bảng khoá của `docs/interop.md` - 180 dòng
+ * lặp, một dòng bảng gãy, một luật biến mất. Cả ba bộ kiểm vẫn xanh vì mã băm được khai lại theo
+ * bản hỏng. `$'` chèn phần SAU, `$&` chèn lại chỗ khớp. Hai phép đo dưới bắt đúng dấu vết đó và
+ * không báo nhầm trên mọi `.md` của ba repo lúc viết (157 file):
+ *   - 120 ký tự đầu (hoặc cuối) file xuất hiện lần thứ hai;
+ *   - một dòng bảng ngoài khối code có số ô khác hàng tiêu đề, hoặc không đóng bằng `|`.
  */
-export function stripComments(source) {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, (m) => '\n'.repeat((m.match(/\n/g) || []).length))
-    .replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1')
+export function markdownIntegrity(text) {
+  const problems = []
+  const t = text.replaceAll('\r\n', '\n')
+  if (t.length >= 240) {
+    const head = t.slice(0, 120)
+    const again = t.indexOf(head, 1)
+    if (again !== -1) problems.push(`120 ký tự đầu file lặp lại ở ký tự ${again}`)
+    const tail = t.slice(-120)
+    const before = t.lastIndexOf(tail, t.length - 121)
+    if (before !== -1) problems.push(`120 ký tự cuối file đã có ở ký tự ${before}`)
+  }
+  const cells = (l) => l.trim().replace(/\\\|/g, '').replace(/`[^`]*`/g, 'x').split('|').length
+  let fence = false
+  let want = 0
+  t.split('\n').forEach((line, i) => {
+    if (/^\s*(```|~~~)/.test(line)) {
+      fence = !fence
+      want = 0
+      return
+    }
+    if (fence) return
+    if (!/^\s*\|/.test(line)) {
+      want = 0
+      return
+    }
+    if (!/\|\s*$/.test(line)) problems.push(`dòng ${i + 1}: dòng bảng không đóng bằng |`)
+    if (!want) {
+      want = cells(line)
+      return
+    }
+    if (cells(line) !== want) problems.push(`dòng ${i + 1}: ${cells(line) - 1} ô, hàng tiêu đề có ${want - 1}`)
+  })
+  return problems
 }
-
 
 /** Đối số đầu tiên của một lời gọi, cắt theo dấu phẩy ở ĐỘ SÂU 0 (không cắt giữa `dirname(store)`). */
 function firstArg(text, from) {
@@ -239,6 +283,123 @@ export function registerSkillMetaTests(cfg) {
   const { root, pluginName, marketplace, skills, agents, scripts, readOnlyAgents } = cfg
   const at = (...p) => join(root, ...p)
 
+  /* ------------------------------------------- năm file chép tay, một phép canh (v0.3.0)
+   *
+   * Tới v0.3.0 bộ này có NĂM file giống hệt nhau ở ba repo, và đúng MỘT file có mã băm canh:
+   * `skill-suite.mjs`. Một người duyệt độc lập sửa từng file còn lại rồi chạy - xanh hết.
+   * Tệ hơn: AGENTS.md khai rằng `feature-usage.mjs` cũng được `suiteSha` canh. Không hề.
+   *
+   * Phép kiểm này băm CẢ SÁU. Nó vẫn KHÔNG bắt được "sửa ở một repo rồi quên chép sang hai repo
+   * kia" - ba repo nằm rời nhau, không có vùng quét chung. Đó là giới hạn thật, và AGENTS.md
+   * phải nói đúng như vậy.
+   */
+  test('mọi file chép tay giữa ba repo đều được khai mã băm', () => {
+    const declared = cfg.sharedSha ?? {}
+    const actual = {}
+    for (const rel of SHARED_FILES) {
+      actual[rel] = createHash('sha256').update(readFileSync(at(...rel.split('/')))).digest('hex').slice(0, 16)
+    }
+    assert.deepEqual(
+      actual,
+      declared,
+      'file dùng chung đã đổi mà chưa khai lại sharedSha trong tests/skill-meta.test.mjs.\n' +
+        '  Sửa file dùng chung thì phải CHÉP SANG CẢ BA REPO rồi khai lại ở từng repo.\n' +
+        '  Giá trị hiện tại:\n' +
+        Object.entries(actual)
+          .map(([k, v]) => `    '${k}': '${v}',`)
+          .join('\n')
+    )
+  })
+
+  /* ------------------------------------------- danh sách scripts phải phủ hết (v0.3.0)
+   *
+   * `scripts:` là danh sách chép tay. Thêm một script mới mà quên khai = nó không được phép
+   * kiểm nào chạm tới, im lặng. Người duyệt thêm `scripts/vo-canh.mjs` có `process.exit(7)`
+   * và không có `--exit-zero` - cả bộ vẫn xanh.
+   */
+  test('danh sách scripts phủ HẾT thư mục scripts/', () => {
+    let onDisk = []
+    try {
+      onDisk = readdirSync(at('scripts')).filter((f) => f.endsWith('.mjs')).sort()
+    } catch {
+      onDisk = []
+    }
+    /* `scriptsNotChecked` là CỬA THOÁT. Cửa thoát không ai canh thì sớm muộn thành chỗ gỡ
+       bất kỳ script nào khỏi phép kiểm mà không ai biết - một người duyệt chuyển `check-parity.mjs`
+       sang danh sách này và cả bộ vẫn xanh. Chuẩn của chính gói (`rules.json` khoá `allow`,
+       `references/allow-list.md`) đòi "lý do - ngày"; cửa thoát của bộ kiểm phải theo cùng chuẩn. */
+    const skipped = cfg.scriptsNotChecked ?? {}
+    assert.ok(
+      !Array.isArray(skipped) && typeof skipped === 'object',
+      'scriptsNotChecked phải là đối tượng { "tên.mjs": "lý do - YYYY-MM-DD" }, không phải mảng'
+    )
+    for (const [name, reason] of Object.entries(skipped)) {
+      assert.ok(
+        typeof reason === 'string' && reason.trim().length >= 10,
+        `scriptsNotChecked["${name}"] phải ghi LÝ DO, không để trống`
+      )
+      assert.match(
+        reason,
+        /\d{4}-\d{2}-\d{2}/,
+        `scriptsNotChecked["${name}"] phải kèm NGÀY (YYYY-MM-DD) - ngoại lệ không có ngày thì không ai rà lại`
+      )
+    }
+    const declared = [...(cfg.scripts ?? []), ...Object.keys(skipped)].sort()
+    assert.deepEqual(
+      onDisk,
+      declared,
+      'thư mục scripts/ và danh sách khai trong tests/skill-meta.test.mjs lệch nhau.\n' +
+        '  Script không khai = không phép kiểm nào chạm tới nó.\n' +
+        '  Script cố ý không kiểm thì khai vào scriptsNotChecked kèm lý do ở chú thích.'
+    )
+  })
+
+
+  /* ------------------------------------------------- một số version, bốn nơi khai (v0.3.0)
+   *
+   * Bản 0.2.0 khai số version ở BỐN chỗ chép tay: plugin.json, package.json, frontmatter của bản
+   * portable, và tiêu đề mục đầu trong CHANGELOG. Không có gì canh chúng khớp nhau. Lệch một chỗ
+   * thì người cài nhận một con số, trang phát hành ghi một con số khác, và không ai biết cái nào
+   * đúng - đúng lớp lỗi "xanh giả" mà cả gói này viết ra để chống.
+   */
+  test('một số version, khai ở đâu cũng phải khớp', () => {
+    const semver = /^\d+\.\d+\.\d+$/
+
+    const plugin = JSON.parse(readFileSync(at('.claude-plugin', 'plugin.json'), 'utf8')).version
+    const pkg = JSON.parse(readFileSync(at('package.json'), 'utf8')).version
+
+    const portable = readFileSync(at('portable', cfg.pluginName, 'SKILL.md'), 'utf8')
+    const portableVersion = portable.match(/package-version:\s*"?([^"\n]+)"?/)?.[1]?.trim()
+
+    const changelog = readFileSync(at('CHANGELOG.md'), 'utf8')
+    const firstHeading = changelog.match(/^##\s*\[([^\]]+)\]/m)?.[1]?.trim()
+
+    assert.match(plugin, semver, 'plugin.json: version phải là x.y.z')
+    assert.notEqual(
+      firstHeading,
+      'Unreleased',
+      'mục đầu CHANGELOG còn là [Unreleased] - chưa chốt số thì chưa gắn thẻ được'
+    )
+
+    const where = {
+      '.claude-plugin/plugin.json': plugin,
+      'package.json': pkg,
+      [`portable/${cfg.pluginName}/SKILL.md`]: portableVersion,
+      'CHANGELOG.md (mục đầu)': firstHeading,
+    }
+    const distinct = [...new Set(Object.values(where))]
+    assert.equal(
+      distinct.length,
+      1,
+      'số version lệch nhau giữa các nơi khai:\n' +
+        Object.entries(where)
+          .map(([k, v]) => `  ${k}: ${v ?? '(không đọc được)'}`)
+          .join('\n') +
+        '\n  Thẻ dự kiến sẽ là: v' + plugin
+    )
+  })
+
+
   /* ----------------------------------------------- bản thân bộ kiểm dùng chung */
 
   test('bộ kiểm dùng chung khớp với bản được khai trong repo này', () => {
@@ -314,9 +475,17 @@ export function registerSkillMetaTests(cfg) {
       'mcpServers', 'lspServers', 'outputStyles', 'workflows', 'experimental',
     ])
     const MARKET_KEYS = new Set(['$schema', 'name', 'description', 'owner', 'plugins', 'metadata'])
+    /* Đối chiếu code.claude.com/docs/en/plugins/marketplace-reference.md, mục "Plugin entries"
+       (bắt buộc: name, source) và mục "Display fields". Thiếu khoá có thật ở đây thì bài kiểm
+       ĐỎ OAN - đúng lớp lỗi mà chính nó được viết ra để chống. */
     const ENTRY_KEYS = new Set([
-      'name', 'source', 'description', 'version', 'author', 'keywords', 'license', 'homepage',
-      'repository', 'category', 'strict', 'icon',
+      // bắt buộc
+      'name', 'source',
+      // bảng "Plugin entries"
+      'description', 'version', 'category', 'tags', 'strict', 'relevance', 'dependencies',
+      'engines', 'defaultEnabled', 'displayName', 'metadata', 'headers', 'headersHelper',
+      // "Display fields" - đặt được ở cả entry lẫn plugin.json
+      'author', 'homepage', 'repository', 'license', 'keywords',
     ])
 
     const p = JSON.parse(read(at('.claude-plugin', 'plugin.json')))
@@ -473,6 +642,139 @@ export function registerSkillMetaTests(cfg) {
     }
   })
 
+  /* ------------------------------------------ tài liệu của plugin đọc được khi chạy không tương tác
+   *
+   * Thư mục plugin luôn nằm ngoài thư mục làm việc, và đọc ngoài thư mục làm việc phải được duyệt.
+   * Với `claude -p` không ai duyệt, nên mọi liên kết `references/…` trong skill bị từ chối đọc - một
+   * người dùng thử độc lập gặp: skill `scan` chạy tiếp mà không có hướng dẫn của chính nó. Cách sửa
+   * là `scripts/read-doc.mjs`, chạy bằng luật `Bash(node "${CLAUDE_PLUGIN_ROOT}/…")` - luật Bash là chỗ
+   * DUY NHẤT tài liệu chính thức xác nhận biến được thay - và chỉ đọc trong thư mục tài liệu.
+   */
+  test('read-doc chỉ đọc trong thư mục tài liệu của plugin, không ra ngoài được', async () => {
+    const { resolveDoc } = await import(pathToFileURL(at('scripts', 'read-doc.mjs')).href)
+    for (const bad of ['../AGENTS.md', 'references/../AGENTS.md', 'AGENTS.md', 'scripts/read-doc.mjs',
+      '/etc/passwd', 'C:/Windows/win.ini', '', 'references']) {
+      assert.ok(resolveDoc(bad, root).error, `read-doc phải từ chối "${bad}"`)
+    }
+    const anyDoc = readdirSync(at('references')).find((f) => f.endsWith('.md'))
+    assert.ok(resolveDoc(`references/${anyDoc}`, root).path, 'file tham khảo thật phải đọc được')
+  })
+
+  test('skill nào trỏ tới tài liệu thì phải có đường in tài liệu khi lệnh đọc bị từ chối', async () => {
+    const { resolveDoc } = await import(pathToFileURL(at('scripts', 'read-doc.mjs')).href)
+    const missing = []
+    const unreadable = []
+    for (const name of skills) {
+      const text = read(at('skills', name, 'SKILL.md'))
+      const links = [...text.matchAll(/\]\(\.\.\/\.\.\/([^)#\s]+)/g)].map((m) => m[1])
+      if (links.length === 0) continue
+      /* Tìm dòng LỆNH trong THÂN skill, không phải một chữ ở đâu cũng được: dòng `allowed-tools` trong
+         frontmatter cũng chứa 'scripts/read-doc.mjs', nên bản đầu của bài kiểm này vẫn xanh khi gỡ cả
+         mục hướng dẫn khỏi thân skill - lộ ra lúc làm sai thử. */
+      const body = text.replace(/^---[\s\S]*?\n---/, '')
+      if (!/^\s*node "\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/read-doc\.mjs"/m.test(body)) missing.push(`skills/${name}`)
+      /* Liên kết trỏ vào chỗ read-doc không đọc được thì trong `claude -p` nó là liên kết chết. */
+      for (const l of links) if (resolveDoc(l, root).error) unreadable.push(`skills/${name} -> ${l}`)
+    }
+    assert.deepEqual(missing, [], 'skill có liên kết tài liệu mà không chỉ cách in nó qua read-doc.mjs')
+    assert.deepEqual(unreadable, [], 'skill trỏ tới file mà read-doc.mjs không in được')
+  })
+
+  test('skill nào bảo model chạy script của plugin thì phải dặn: Bash, MỘT lệnh đơn', () => {
+    /*
+     * Quyền miễn hỏi chỉ khai được cho luật `Bash(...)` - đó là chỗ duy nhất tài liệu chính thức xác
+     * nhận `${CLAUDE_PLUGIN_ROOT}` được thay. Model gọi đúng script đó qua PowerShell, hay ghép thêm
+     * `cd … &&`, thì lệnh không khớp luật và bị từ chối khi chạy `claude -p`. Một người dùng thử trên
+     * Windows mất trắng bước kiểm ngược đúng vì vậy: cùng lệnh, cùng plugin, một lượt xong trọn, một
+     * lượt không kiểm được gì - chỉ tuỳ model chọn công cụ shell nào.
+     */
+    const missing = []
+    for (const name of skills) {
+      const text = read(at('skills', name, 'SKILL.md'))
+      const body = text.replace(/^---[\s\S]*?\n---/, '')
+      if (!body.includes('${CLAUDE_PLUGIN_ROOT}/scripts/')) continue
+      if (!/MỘT lệnh đơn/.test(body) || !/PowerShell/.test(body)) missing.push(`skills/${name}`)
+    }
+    assert.deepEqual(missing, [], 'skill gọi script của plugin mà không dặn gọi bằng Bash, một lệnh đơn')
+  })
+
+  test('skill nào giao việc cho agent của plugin thì phải dặn gọi agent ở TIỀN CẢNH', () => {
+    /*
+     * Quyền miễn hỏi của skill chỉ có hiệu lực trong lượt đã gọi skill. Agent chạy nền trả kết quả ở
+     * lượt sau, và lúc đó script ở bước cuối bị từ chối khi chạy `claude -p`. Một người dùng thử gặp
+     * ở cả `review` (check-parity cuối Pha 3) lẫn `new` (rule-lint sau khi rule-breaker xong).
+     */
+    const missing = []
+    for (const name of skills) {
+      const body = read(at('skills', name, 'SKILL.md')).replace(/^---[\s\S]*?\n---/, '')
+      if (!agents.some((a) => body.includes(`\`${a}\``) || body.includes(`:${a}\``))) continue
+      if (!body.includes('TIỀN CẢNH')) missing.push(`skills/${name}`)
+    }
+    assert.deepEqual(missing, [], 'skill giao việc cho agent mà không dặn gọi ở tiền cảnh')
+  })
+
+  test('đối số TUỲ CHỌN không được nằm trong dòng chèn `!`', () => {
+    /*
+     * Bỏ trống đối số thì `$0` còn nguyên là một biến shell, và Claude Code từ chối chạy dòng chèn
+     * có biến chưa xét được: skill dừng ngay ở dòng đầu với "A variable in this command can't be
+     * checked before it runs". `/rules-to-tests:lint` từng hỏng đúng ở cách gọi mặc định - không
+     * đối số - trong khi `argument-hint` của nó ghi "bỏ trống thì chạy hết". Một người dùng thử độc
+     * lập gặp, và một lượt `claude -p` tái hiện được.
+     *
+     * Đối số tuỳ chọn = `argument-hint` mở bằng `[`. Đối số bắt buộc (`<...>`) thì được dùng: gõ
+     * thiếu thì skill không có gì để làm, và câu lỗi đó tự nói được nguyên nhân.
+     */
+    const bad = []
+    for (const name of skills) {
+      const text = read(at('skills', name, 'SKILL.md'))
+      const fm = parseFrontmatter(text)
+      const hint = String(fm.fields['argument-hint'] ?? '').replace(/^["']|["']$/g, '').trim()
+      if (!hint.startsWith('[')) continue
+      const names = String(fm.fields.arguments ?? '')
+        .split(/[\s,]+/)
+        .filter(Boolean)
+      const vars = ['\\$\\d+', '\\$ARGUMENTS', ...names.map((n) => `\\$${n}\\b`)]
+      const re = new RegExp(vars.join('|'))
+      for (const cmd of injectedCommands(text)) {
+        if (re.test(cmd)) bad.push(`skills/${name}: ${cmd}`)
+      }
+    }
+    assert.deepEqual(bad, [], 'đối số tuỳ chọn trong dòng chèn - bỏ trống thì skill hỏng ngay dòng đầu')
+  })
+
+  test('lệnh plugin trong THÂN skill cũng phải được allowed-tools phủ', () => {
+    /*
+     * Phép kiểm ngay trên chỉ soi dòng chèn `!`. Nhưng thân skill còn bảo model tự chạy script ở
+     * các bước sau - và lệnh nào không được `allowed-tools` phủ thì trong phiên không tương tác
+     * (`claude -p`, CI, agent gọi agent) bị từ chối, bước đó mất trắng. Một người dùng thử độc lập
+     * gặp đúng chuyện này: skill `review` dặn chạy `check-parity.mjs` ở bước cuối, mà chỉ khai quyền
+     * cho `trio-hint.mjs`, nên bước cuối của Pha 3 không bao giờ chạy.
+     *
+     * Dòng nào gọi `${CLAUDE_PLUGIN_ROOT}/scripts/...` là dòng model tự chạy (khối CI mẫu cho người
+     * dùng chép thì dùng đường dẫn tương đối - có bài kiểm riêng canh), nên đó là phạm vi đúng.
+     */
+    const missing = []
+    for (const name of skills) {
+      const text = read(at('skills', name, 'SKILL.md'))
+      const rules = parseAllowedTools(parseFrontmatter(text).fields['allowed-tools'])
+      const prefixes = rules
+        .map((r) => r.match(/^Bash\((.*)\)$/s))
+        .filter(Boolean)
+        .map((m) => m[1].replace(/\s*\*\s*$/, '').trim())
+      for (const raw of text.split(/\r?\n/)) {
+        const m = raw.match(/^\s*(?:[A-Z_]+=\S*\s+)*(node "\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/[^"]+".*)$/)
+        if (!m) continue
+        const cmd = m[1]
+        if (!prefixes.some((p) => cmd.startsWith(p))) missing.push(`skills/${name}: ${cmd.trim()}`)
+      }
+    }
+    assert.deepEqual(
+      missing,
+      [],
+      'skill bảo model chạy lệnh mà allowed-tools không phủ - trong phiên không tương tác lệnh đó bị từ chối'
+    )
+  })
+
   test('lệnh trong skills/ và hooks/ không được gọi script bằng đường dẫn tương đối', () => {
     /*
      * Cài plugin rồi thì thư mục làm việc là DỰ ÁN CỦA NGƯỜI DÙNG - ở đó không có `scripts/`.
@@ -572,6 +874,27 @@ export function registerSkillMetaTests(cfg) {
 
   /* ---------------------------------------------------------------------- hook */
 
+  test('mục hook chỉ dùng khoá đã kiểm chứng trong tài liệu', () => {
+    /* Khoá lạ trong hook bị Claude Code bỏ qua IM LẶNG, y như khoá lạ trong frontmatter. Một
+       khoá gõ sai tên trông hệt một tính năng đang chạy. Bản v0.3.0 có `statusMessage` lọt vào
+       mà bảng tính năng không có dòng nào về nó - một người duyệt độc lập tìm ra. */
+    const HOOK_KEYS = new Set(['type', 'command', 'timeout'])
+    const cfgHooks = JSON.parse(read(at('hooks', 'hooks.json')))
+    for (const [event, groups] of Object.entries(cfgHooks.hooks ?? {})) {
+      for (const g of groups) {
+        for (const h of g.hooks ?? []) {
+          for (const k of Object.keys(h)) {
+            assert.ok(
+              HOOK_KEYS.has(k),
+              `hooks.json (${event}): khoá "${k}" chưa có trong docs/claude-code-features.md. ` +
+                'Luật của repo: khoá không xác nhận được thì KHÔNG dùng.'
+            )
+          }
+        }
+      }
+    }
+  })
+
   test('hook không chặn, không ghi vào dự án, không gọi mạng', () => {
     const file = at('hooks', 'hooks.json')
     if (!existsSync(file)) return
@@ -601,8 +924,11 @@ export function registerSkillMetaTests(cfg) {
             const rel = join('hooks', m2[1]).replace(/\\/g, '/')
             if (existsSync(at(rel))) files.push(rel)
           }
-          checkHookSource(ref[1], stripComments(read(at(ref[1]))))
-          for (const f of files.slice(1)) checkHookDependency(f, stripComments(read(at(f))))
+          /* Dò TOÀN VĂN, kể cả chú thích (hội đồng soát m1, P3): gỡ chú thích bằng regex có lúc nuốt
+             nhầm code, và phần bị nuốt là phần không ai dò. Chú thích chép nguyên văn thứ bị cấm thì
+             viết lại câu đó. */
+          checkHookSource(ref[1], read(at(ref[1])))
+          for (const f of files.slice(1)) checkHookDependency(f, read(at(f)))
           assert.ok(
             /systemMessage/.test(read(at(ref[1]))),
             `${ref[1]}: hook cảnh báo phải nói qua systemMessage`
@@ -718,6 +1044,31 @@ export function registerSkillMetaTests(cfg) {
     assert.deepEqual(broken, [], 'liên kết chết trong tài liệu skill')
   })
 
+  test('markdownIntegrity bắt đúng dấu vết của một lần thay chuỗi hỏng', () => {
+    const body = ['# Tiêu đề', '', 'Đoạn mở đầu đủ dài để làm mốc so khớp cho phép đo đầu file. '.repeat(3),
+      '', '| Khoá | Bắt buộc | Kiểu |', '|---|---|---|', '| `a` | có | chuỗi |', '| `b|c` | không | số \\| chữ |',
+      '', 'Đoạn kết nói một điều chỉ có ở đây: bảng trên liệt kê các khoá mà công cụ đọc, mỗi khoá một dòng.',
+      'Câu cuối cũng không lặp lại ở bất kỳ chỗ nào khác của văn bản mẫu này.'].join('\n')
+    assert.deepEqual(markdownIntegrity(body), [], 'bản lành phải sạch - kể cả | trong code nội dòng và \\|')
+    const at$ = body.indexOf('`a`')
+    const dollarBacktick = body.slice(0, at$) + body.slice(0, at$) + body.slice(at$)
+    assert.ok(markdownIntegrity(dollarBacktick).some((p) => /đầu file lặp/.test(p)), '$` (chèn phần trước) phải đỏ')
+    const dollarQuote = body.slice(0, at$) + body.slice(at$) + body.slice(at$)
+    assert.ok(markdownIntegrity(dollarQuote).some((p) => /cuối file/.test(p)), "$' (chèn phần sau) phải đỏ")
+    const broken = body.replace('| `a` | có | chuỗi |', '| `a` | có |')
+    assert.ok(markdownIntegrity(broken).some((p) => /ô, hàng tiêu đề/.test(p)), 'dòng bảng thiếu ô phải đỏ')
+    const unclosed = body.replace('| `a` | có | chuỗi |', '| `a` | có | chuỗi')
+    assert.ok(markdownIntegrity(unclosed).some((p) => /không đóng/.test(p)), 'dòng bảng không đóng phải đỏ')
+  })
+
+  test('mọi tài liệu .md: không lặp đầu / đuôi file, bảng đủ ô', () => {
+    const bad = []
+    for (const file of markdownFiles(root)) {
+      for (const p of markdownIntegrity(read(file))) bad.push(`${relative(root, file)}: ${p}`)
+    }
+    assert.deepEqual(bad, [], 'tài liệu mang dấu vết thay chuỗi hỏng hoặc bảng gãy - xem markdownIntegrity')
+  })
+
   test('mọi ảnh được nhắc tới đều tồn tại và không rỗng', () => {
     const missing = []
     for (const file of markdownFiles(root)) {
@@ -813,10 +1164,59 @@ export function registerSkillMetaTests(cfg) {
      * "biến luật hay quên thành bài kiểm", nên nó phải tự áp cho chính mình.
      */
     const rows = read(at('docs', 'claude-code-features.md')).split('\n').filter((l) => /^\| F\d+ \|/.test(l)).length
-    for (const file of ['CHANGELOG.md', 'README.md', 'CONTRIBUTING.md', 'AGENTS.md']) {
+    for (const file of ['CHANGELOG.md', 'README.md', 'README.vi.md', 'CONTRIBUTING.md', 'AGENTS.md']) {
+      if (!existsSync(at(file))) continue
       const text = read(at(file))
-      for (const m of text.matchAll(/(\d+)\s+tính năng/g)) {
+      /* Bắt CẢ hai thứ tiếng. Sau khi README chính chuyển sang tiếng Anh ở v0.3.0, mẫu chỉ
+         bắt "tính năng" đã làm bản nhiều người đọc nhất nằm ngoài tầm: chèn "120 verified Claude
+         Code features" vào README.md mà cả bộ vẫn xanh. */
+      for (const m of text.matchAll(/(\d+)\s+(?:tính năng|(?:verified\s+)?(?:Claude Code\s+)?features?)/gi)) {
         assert.equal(Number(m[1]), rows, `${file}: nói "${m[0]}" nhưng bảng có ${rows} dòng`)
+      }
+    }
+  })
+
+  test('con số về roadmap khớp số mục roadmap - kể cả khi viết bằng chữ', () => {
+    /*
+     * Vì sao có bài kiểm này, kể riêng: ở vòng sửa trước, chính bản vá thêm một mục vào
+     * `roadmap.md` đã làm SÁU câu trong tài liệu nói sai - ba README tiếng Anh ("eight things")
+     * và ba CHANGELOG tiếng Việt ("tám thứ"). Bài kiểm con số đang có không bắt được, vì nó dò
+     * `(\d+) tính năng|features` - không bắt số viết bằng CHỮ, và không bắt danh từ khác.
+     *
+     * Một con số sai do chính bản sửa đẻ ra, lọt qua đúng vòng vừa siết, là bằng chứng rằng vòng
+     * ấy chưa tự áp luật của nó. Nên phép kiểm dò theo LIÊN KẾT, không theo danh từ: bất kỳ dòng
+     * nào trỏ tới `docs/roadmap.md` và có kèm một lượng đếm thì lượng đó phải đúng.
+     */
+    const WORDS = {
+      one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+      ten: 10, eleven: 11, twelve: 12,
+      một: 1, hai: 2, ba: 3, bốn: 4, năm: 5, sáu: 6, bảy: 7, tám: 8, chín: 9, mười: 10,
+    }
+    const roadmap = at('docs', 'roadmap.md')
+    if (!existsSync(roadmap)) return
+    const items = read(roadmap).split('\n').filter((l) => /^\| \d+ \|/.test(l)).length
+    assert.ok(items > 0, 'roadmap.md phải có ít nhất một mục đánh số')
+
+    /*
+     * KHÔNG dùng `\b`. Trong JavaScript `\b` dựng trên `\w`, tức chỉ [A-Za-z0-9_] - chữ có dấu
+     * không phải ký tự từ, nên `thứ,` KHÔNG tạo ranh giới và `\btám\s+thứ\b` không khớp gì cả.
+     * Bản đầu của chính bài kiểm này mắc đúng lỗi đó: nó bắt được "eight things" mà để lọt
+     * "tám thứ" - một phép kiểm nửa mù, đúng loại sai nó sinh ra để chặn. Lộ ra lúc tạm làm sai
+     * cả hai vế rồi xem vế nào đỏ.
+     */
+    const COUNT = new RegExp(
+      `(?<![\\p{L}\\d])(\\d+|${Object.keys(WORDS).join('|')})\\s+` +
+        `(?:things?|items?|entries|mục|thứ|việc)(?![\\p{L}])`,
+      'iu'
+    )
+    for (const file of ['README.md', 'README.vi.md', 'CHANGELOG.md', 'AGENTS.md', 'CONTRIBUTING.md']) {
+      if (!existsSync(at(file))) continue
+      for (const line of read(at(file)).split('\n')) {
+        if (!line.includes('docs/roadmap.md')) continue
+        const m = line.match(COUNT)
+        if (!m) continue
+        const said = WORDS[m[1].toLowerCase()] ?? Number(m[1])
+        assert.equal(said, items, `${file}: nói "${m[0]}" nhưng roadmap.md có ${items} mục`)
       }
     }
   })

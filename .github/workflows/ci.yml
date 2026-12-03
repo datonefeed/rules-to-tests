@@ -22,7 +22,11 @@ jobs:
         # Git Bash trên windows-latest - để `grep`, `cp`, `rm` chạy được như nhau ở cả hai.
         shell: bash
     steps:
+      # Lấy đủ lịch sử và thẻ: bài kiểm hồi quy luật cấm đối chiếu mốc so sánh với thẻ phát hành thật.
+      # Bản sao nông thì phép đối chiếu đó bị bỏ qua (có ghi lý do), không đỏ, không im.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}
@@ -72,15 +76,18 @@ jobs:
 
       # Hook là thứ chạy trên máy người dùng, mỗi lượt. Nó phải chạy được, và phải thoát 0.
       # File tạm nằm trong kho, không dùng `/tmp`: trên Windows, Node hiểu `/tmp/x` là `C:\tmp\x`.
+      # CLAUDE_PLUGIN_DATA trỏ vào thư mục MỚI mỗi lượt. Hook cố ý không nhắc lại khi chữ ký
+      # không đổi, và nó lưu chữ ký NGOÀI kho mã - không đặt biến này thì bước kiểm ngầm dựa vào
+      # việc runner luôn sạch, và chạy tay lần thứ hai sẽ đỏ mà không ai hiểu vì sao.
       - name: Hook chạy được và không bao giờ chặn
+        env:
+          CLAUDE_PLUGIN_DATA: ${{ runner.temp }}/plugin-data-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           mkdir -p tmp-ci
           node hooks/rule-lint-warning.mjs > tmp-ci/hook-home.json
-          echo "tại kho của chính nó: exit=$?"
           cd examples/loyalty-service
           cp ../../rules.json .
           node ../../hooks/rule-lint-warning.mjs > hook-ex.json
-          echo "trên ví dụ đang có vi phạm: exit=$?"
           grep -q systemMessage hook-ex.json
           rm -f rules.json hook-ex.json
 
@@ -92,11 +99,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # `claude plugin validate` chỉ ĐỌC file trên đĩa - không gọi model, không cần dự án mở. Tài
+      # liệu chính thức nói thẳng rằng lệnh này dành cho CI: *"Pass `--strict` to turn warnings
+      # into failures in CI"* (code.claude.com/docs/en/plugins-reference, mục "Validate the
+      # manifest"). Không dùng `--strict` ở đây vì repo có một cảnh báo đã chấp nhận, lý do ghi
+      # trong AGENTS.md.
+      #
+      # CHƯA XÁC NHẬN TẠI CHỖ: máy soạn bước này không có `claude`, nên chưa ai chạy thử xem bản
+      # npm có đòi đăng nhập trên một runner sạch không. Bước này CỐ Ý không có `|| true` và
+      # không có nhánh "bỏ qua": lượt chạy CI đầu tiên CHÍNH LÀ phép thử. Nếu nó đòi đăng nhập
+      # thì XOÁ hẳn job này - đừng cho nó luôn xanh. Một bước luôn xanh và một bước không tồn tại
+      # bảo vệ như nhau, nhưng bước luôn xanh còn làm người đọc tưởng đã có.
+      #
+      # Cố ý dùng @latest, không ghim: AGENTS.md đòi rà lại ngoại lệ cảnh báo mỗi khi nâng Claude
+      # Code, và cách rẻ nhất để biết có cảnh báo MỚI là để CI gặp bản mới trước người dùng.
       - name: claude plugin validate
-        run: |
-          if command -v claude >/dev/null 2>&1; then
-            claude plugin validate . --profile directory
-          else
-            echo "Không có lệnh claude trên runner - bỏ qua bước này."
-            echo "Chạy tay trước khi gửi: claude plugin validate . --profile directory"
-          fi
+        run: npx -y @anthropic-ai/claude-code@latest plugin validate . --profile directory
