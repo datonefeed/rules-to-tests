@@ -15,7 +15,7 @@ nhau bằng **một dòng chữ** thay vì gọi nhau.
   viết trước v0.3.0 không có khoá này) · **khác** version thì **DỪNG**, in cả hai số, không đoán.
   Trường hợp thứ ba là lý do cả mục này tồn tại: đọc định dạng mới bằng luật cũ cho ra kết quả
   trông hợp lý mà sai, và đó là loại sai không ai kiểm.
-- **`scripts/trio-hint.mjs`** - gợi ý bước tiếp theo, **một dòng**, kèm lệnh cài trong ngoặc.
+- **`scripts/trio-hint.mjs`** - gợi ý bước tiếp theo: **một lời, hai dòng** - việc nên làm, rồi lệnh cài và cách tắt trong ngoặc.
   Tắt bằng `PLUGIN_TRIO_HINTS=0`. Luôn thoát 0 kể cả khi gõ sai cờ: script này chạy ở cuối một
   việc đã xong, làm hỏng lượt trả lời vì một lời gợi ý là đánh đổi tệ nhất có thể. **Không** dò
   xem plugin kia đã cài chưa - dò sai thì in ra một câu sai, mà một dòng vẫn đủ ngắn để luôn kèm
@@ -91,6 +91,26 @@ và mỗi đường có một bài kiểm riêng.
 - **Hook im lặng khi `rules.json` khai version LẠ.** Cấu hình hỏng thì im là đúng (việc của
   `rule-lint` lúc người ta chạy nó), nhưng cấu hình đúng mà công cụ quá cũ thì im là sai - người
   dùng tưởng mọi luật vẫn đang được canh. Nay hook nói.
+
+### Sửa sau lượt dùng thử độc lập (cùng ngày)
+
+Một agent chưa từng thấy gói cài cả ba bằng `--plugin-dir` rồi đi hết vòng quét -> dựng -> chấm ->
+luật mới -> ghi nhớ. Lượt đó chạy trên một bản chép cũ, nên một phần lỗi nó báo đã sửa từ trước;
+phần dưới đây là những lỗi kiểm lại trên code hiện tại thì **vẫn còn**.
+
+- **`/rules-to-tests:lint` không đối số từng hỏng hẳn** - đúng cách gọi mặc định, trong khi
+  `argument-hint` ghi "bỏ trống thì chạy hết". Dòng chèn nay luôn chạy hết; lọc theo mã luật ở
+  thân skill. Tái hiện bằng `claude -p` trước khi sửa, chạy lại sau khi sửa.
+- Skill `new`: không chạy được `rule-lint.mjs` thì nói thẳng là chưa kiểm ngược - không được
+  thay bằng một script dò tự chế, không đưa lệnh trỏ vào thư mục tạm của phiên.
+- **Bài kiểm mới cho cả bộ (bộ kiểm dùng chung v9):** mọi lệnh `node "${CLAUDE_PLUGIN_ROOT}/scripts/…"`
+  trong THÂN skill phải được `allowed-tools` phủ - không chỉ dòng chèn `!`. Nó tìm ra ba chỗ ngoài
+  chỗ người dùng thử gặp. Và: skill có đối số **tuỳ chọn** không được dùng biến đối số trong dòng
+  chèn `!` - bỏ trống thì biến còn nguyên và Claude Code từ chối chạy cả dòng.
+- Tài liệu khai gợi ý chéo là "một dòng"; thực tế luôn là **một lời, hai dòng** (việc nên làm; lệnh
+  cài và cách tắt). Sửa chữ ở `interop.md`, CHANGELOG và README hai thứ tiếng.
+- README thêm một đoạn ở mục Giới hạn: chạy `claude -p` thì skill ghi file bị từ chối ghi; dùng
+  `--permission-mode acceptEdits`. Gói **cố ý không** khai sẵn `Write`/`Edit` - lý do ghi ở đó.
 
 ## [0.2.0] - 2026-12-02
 

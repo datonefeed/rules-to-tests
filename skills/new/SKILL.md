@@ -122,6 +122,13 @@ chứng minh nó là một cái lưới.
 Chưa làm bước này thì bạn chưa biết mình vừa dựng cái gì: **một bài kiểm luôn xanh trông giống hệt
 một bài kiểm đang bảo vệ bạn.**
 
+**Không chạy được `rule-lint.mjs` thì NÓI THẲNG là chưa kiểm ngược, rồi dừng bước này.** Đừng viết
+một script dò thay thế rồi lấy kết quả của nó làm bằng chứng: phép kiểm ngược chứng minh **luật
+trong `rules.json` chạy bằng đúng công cụ CI sẽ chạy**, và một script tự chế không chứng minh được
+điều đó. Càng đừng đưa người dùng một lệnh trỏ vào thư mục tạm của phiên này - nó biến mất khi máy
+dọn dẹp. Báo "chưa kiểm ngược, vì sao, và lệnh nào người dùng tự chạy để kiểm" là một báo cáo đúng;
+báo bằng một công cụ khác là một báo cáo trông đúng.
+
 ### Tấn công mẫu dò của chính mình
 
 Muốn biết luật bỏ lọt gì, đừng đoán. Giao cho agent `rules-to-tests:rule-breaker`: nó đi tìm những

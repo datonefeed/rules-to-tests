@@ -148,7 +148,7 @@ other:
 | **rules-to-tests** (this one) | The same mistake keeps coming back and writing it down again has stopped working |
 | [ai-rules-setup](https://github.com/datonefeed/ai-rules-setup) | Agent rules have sprawled, or two rule files have drifted apart |
 
-Each arrow is **one line of suggested text**, never an automatic call. Turn the suggestions off
+Each arrow is **one two-line suggestion** (what to do next; how to install it and how to turn hints off), never an automatic call. Turn the suggestions off
 with `PLUGIN_TRIO_HINTS=0`. File formats: [docs/interop.md](docs/interop.md) — identical in all
 three repos. Install all three: [datonefeed/claude-plugins](https://github.com/datonefeed/claude-plugins).
 
@@ -194,6 +194,14 @@ Turn it off: `/plugin disable rules-to-tests`, or delete `hooks/hooks.json` from
 - **An exception is a feature, not a defeat** — but it must carry a reason and a date. See
   [references/allow-list.md](references/allow-list.md).
 - `claude plugin eval` ships with 5 cases but **has never been run**; see `CHANGELOG.md`.
+
+**Non-interactive runs (`claude -p`, CI, one agent calling another) cannot write files by default.**
+`new` writes into your project. In an interactive session Claude Code asks you first; with
+`claude -p` nobody can answer, so the write is refused and the step produces nothing. Run it with
+`--permission-mode acceptEdits`, or approve them interactively. This plugin deliberately does
+**not** pre-grant `Write` or `Edit` in `allowed-tools`: that would let it write anywhere in your
+project without asking, every time the skill runs, to save a prompt in a rarely used mode. The
+scripts it calls *are* pre-approved, so read-only steps work in `-p` as they do interactively.
 
 ## Contributing
 

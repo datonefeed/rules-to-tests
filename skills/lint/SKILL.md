@@ -17,9 +17,19 @@ allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-lint.mjs" *)
 > của bạn, nên nó không bị dẫn dắt bởi đoạn code bạn vừa viết. Nó chỉ đọc và báo cáo; việc sửa là
 > của bạn, ở phiên chính.
 
-Kết quả (`$0` bỏ trống thì chạy hết mọi luật):
+Kết quả của **mọi** luật:
 
-!`node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-lint.mjs" --only "$0" --exit-zero`
+!`node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-lint.mjs" --exit-zero`
+
+Mã luật người dùng gõ: `$0` - trống nghĩa là xem hết. Có mã thì chỉ báo cáo luật đó trong kết quả
+trên. **Không thấy mã đó trong kết quả thì nói thẳng là không có luật nào mang mã đó** - đừng báo
+"đạt" cho một luật không tồn tại. Cần chạy riêng một luật thì
+`node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-lint.mjs" --only <mã>`.
+
+> Vì sao dòng chèn không lọc theo `$0`: đối số này là **tuỳ chọn**. Bỏ trống thì `$0` còn nguyên là
+> một biến shell, và Claude Code từ chối chạy lệnh chèn có biến chưa xét được - skill dừng ngay ở
+> dòng đầu với câu *"A variable in this command can't be checked before it runs"*. Cách gọi mặc
+> định - không đối số - từng là cách duy nhất hỏng. Một người dùng thử độc lập chỉ ra.
 
 ---
 

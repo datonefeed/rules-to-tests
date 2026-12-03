@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
-export const SUITE_VERSION = '8'
+export const SUITE_VERSION = '9'
 
 /** SÁU file GIỐNG HỆT NHAU ở cả ba repo của bộ. Xem AGENTS.md mục "Một chỗ chưa canh được". */
 export const SHARED_FILES = [
@@ -606,6 +606,68 @@ export function registerSkillMetaTests(cfg) {
         )
       }
     }
+  })
+
+  test('đối số TUỲ CHỌN không được nằm trong dòng chèn `!`', () => {
+    /*
+     * Bỏ trống đối số thì `$0` còn nguyên là một biến shell, và Claude Code từ chối chạy dòng chèn
+     * có biến chưa xét được: skill dừng ngay ở dòng đầu với "A variable in this command can't be
+     * checked before it runs". `/rules-to-tests:lint` từng hỏng đúng ở cách gọi mặc định - không
+     * đối số - trong khi `argument-hint` của nó ghi "bỏ trống thì chạy hết". Một người dùng thử độc
+     * lập gặp, và một lượt `claude -p` tái hiện được.
+     *
+     * Đối số tuỳ chọn = `argument-hint` mở bằng `[`. Đối số bắt buộc (`<...>`) thì được dùng: gõ
+     * thiếu thì skill không có gì để làm, và câu lỗi đó tự nói được nguyên nhân.
+     */
+    const bad = []
+    for (const name of skills) {
+      const text = read(at('skills', name, 'SKILL.md'))
+      const fm = parseFrontmatter(text)
+      const hint = String(fm.fields['argument-hint'] ?? '').replace(/^["']|["']$/g, '').trim()
+      if (!hint.startsWith('[')) continue
+      const names = String(fm.fields.arguments ?? '')
+        .split(/[\s,]+/)
+        .filter(Boolean)
+      const vars = ['\\$\\d+', '\\$ARGUMENTS', ...names.map((n) => `\\$${n}\\b`)]
+      const re = new RegExp(vars.join('|'))
+      for (const cmd of injectedCommands(text)) {
+        if (re.test(cmd)) bad.push(`skills/${name}: ${cmd}`)
+      }
+    }
+    assert.deepEqual(bad, [], 'đối số tuỳ chọn trong dòng chèn - bỏ trống thì skill hỏng ngay dòng đầu')
+  })
+
+  test('lệnh plugin trong THÂN skill cũng phải được allowed-tools phủ', () => {
+    /*
+     * Phép kiểm ngay trên chỉ soi dòng chèn `!`. Nhưng thân skill còn bảo model tự chạy script ở
+     * các bước sau - và lệnh nào không được `allowed-tools` phủ thì trong phiên không tương tác
+     * (`claude -p`, CI, agent gọi agent) bị từ chối, bước đó mất trắng. Một người dùng thử độc lập
+     * gặp đúng chuyện này: skill `review` dặn chạy `check-parity.mjs` ở bước cuối, mà chỉ khai quyền
+     * cho `trio-hint.mjs`, nên bước cuối của Pha 3 không bao giờ chạy.
+     *
+     * Dòng nào gọi `${CLAUDE_PLUGIN_ROOT}/scripts/...` là dòng model tự chạy (khối CI mẫu cho người
+     * dùng chép thì dùng đường dẫn tương đối - có bài kiểm riêng canh), nên đó là phạm vi đúng.
+     */
+    const missing = []
+    for (const name of skills) {
+      const text = read(at('skills', name, 'SKILL.md'))
+      const rules = parseAllowedTools(parseFrontmatter(text).fields['allowed-tools'])
+      const prefixes = rules
+        .map((r) => r.match(/^Bash\((.*)\)$/s))
+        .filter(Boolean)
+        .map((m) => m[1].replace(/\s*\*\s*$/, '').trim())
+      for (const raw of text.split(/\r?\n/)) {
+        const m = raw.match(/^\s*(?:[A-Z_]+=\S*\s+)*(node "\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/[^"]+".*)$/)
+        if (!m) continue
+        const cmd = m[1]
+        if (!prefixes.some((p) => cmd.startsWith(p))) missing.push(`skills/${name}: ${cmd.trim()}`)
+      }
+    }
+    assert.deepEqual(
+      missing,
+      [],
+      'skill bảo model chạy lệnh mà allowed-tools không phủ - trong phiên không tương tác lệnh đó bị từ chối'
+    )
   })
 
   test('lệnh trong skills/ và hooks/ không được gọi script bằng đường dẫn tương đối', () => {

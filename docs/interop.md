@@ -8,7 +8,7 @@
 Ba plugin **không gọi nhau**. Chúng chỉ đọc và ghi file theo ba hợp đồng dưới đây. Hệ quả:
 
 - Cài một plugin, không cài hai cái kia: chạy đủ, không lỗi, không cảnh báo.
-- Cài cả ba: mỗi cái gợi ý bước tiếp theo bằng **một dòng chữ**, người dùng tự gõ lệnh.
+- Cài cả ba: mỗi cái gợi ý bước tiếp theo bằng **một lời gợi ý hai dòng** (việc nên làm; lệnh cài và cách tắt), người dùng tự gõ lệnh.
 - Không plugin nào tự chạy plugin khác, không plugin nào yêu cầu plugin khác phải có mặt.
 
 Lý do không nối chặt: một chuỗi tự gọi nhau thì hỏng một mắt là hỏng cả chuỗi, và người dùng
@@ -247,5 +247,5 @@ Liên quan [[mot-ghi-nho-khac]].
   ⑤ /ai-rules-setup:memory          ghi vào kho ghi nhớ theo lessons v1
 ```
 
-Mỗi mũi tên chéo là **một câu gợi ý một dòng**, không phải một lệnh tự chạy. Tắt gợi ý:
+Mỗi mũi tên chéo là **một lời gợi ý hai dòng** (việc nên làm; lệnh cài và cách tắt), không phải một lệnh tự chạy. Tắt gợi ý:
 đặt biến môi trường `PLUGIN_TRIO_HINTS=0`.

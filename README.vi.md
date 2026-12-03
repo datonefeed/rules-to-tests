@@ -239,6 +239,14 @@ Vài giới hạn nhỏ hơn:
 - `rule-lint.mjs` không kiểm tra rằng mẫu dò của bạn **có nghĩa**. Một mẫu không bao giờ khớp vẫn
   "đạt" - đó là lý do bước kiểm ngược là bắt buộc.
 
+**Chạy không tương tác (`claude -p`, CI, agent gọi agent) thì mặc định KHÔNG ghi được file.**
+`new` ghi vào dự án của bạn. Trong phiên tương tác Claude Code hỏi bạn trước; với `claude -p`
+không ai trả lời được, nên lệnh ghi bị từ chối và bước đó không ra gì. Chạy với
+`--permission-mode acceptEdits`, hoặc duyệt trong phiên tương tác. Gói **cố ý không** khai sẵn
+`Write` hay `Edit` trong `allowed-tools`: làm vậy là cho plugin ghi bất kỳ đâu trong dự án mà
+không hỏi, mỗi lần skill chạy, chỉ để đỡ một lần hỏi ở một cách chạy ít dùng. Các script nó gọi thì
+**có** khai sẵn, nên mọi bước chỉ đọc chạy trong `-p` y như trong phiên tương tác.
+
 ---
 
 ## FAQ
@@ -280,7 +288,7 @@ Ba plugin, mỗi cái **chạy đủ một mình**, nối nhau bằng **file có
 | **rules-to-tests** (repo này) | cùng một lỗi quay lại mãi, và viết vào tài liệu thêm lần nữa đã hết tác dụng |
 | [ai-rules-setup](https://github.com/datonefeed/ai-rules-setup) | luật cho agent đã phình to, hoặc hai file luật đã lệch nhau |
 
-Mỗi mũi tên là **một dòng chữ gợi ý**, không bao giờ là một lệnh tự chạy. Tắt gợi ý:
+Mỗi mũi tên là **một lời gợi ý hai dòng** (việc nên làm; lệnh cài và cách tắt), không bao giờ là một lệnh tự chạy. Tắt gợi ý:
 `PLUGIN_TRIO_HINTS=0`. Định dạng file: [docs/interop.md](docs/interop.md) - giống hệt nhau ở cả
 ba repo. Cài cả bộ: [datonefeed/claude-plugins](https://github.com/datonefeed/claude-plugins).
 
