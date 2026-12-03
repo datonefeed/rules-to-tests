@@ -442,6 +442,8 @@ test('hợp đồng rules.json: version LẠ thì KHÔNG chạy luật nào', ()
   assert.equal(r.ok, false)
   assert.match(r.message, /v9/)
   assert.match(r.message, /KHÔNG chạy luật nào/)
+  /* interop.md đòi câu báo nói phải NÂNG cái gì - một người dùng thử thấy câu cũ không nói. */
+  assert.match(r.message, /Nâng plugin rules-to-tests/)
 })
 
 test('hợp đồng rules.json: validateConfig DỪNG ở version lạ, không báo lỗi khác', () => {
@@ -450,4 +452,29 @@ test('hợp đồng rules.json: validateConfig DỪNG ở version lạ, không b
   const problems = validateConfig({ contract: 'rules.json v9', rules: 'không phải mảng' })
   assert.equal(problems.length, 1)
   assert.match(problems[0], /chỉ đọc được/)
+})
+
+/* ------------------------------------------------- hook Stop: chống nhắc lặp theo PHIÊN */
+
+test('hook: phiên MỚI được nghe lại một lần, cùng phiên thì im khi không đổi gì', async () => {
+  /* Trong `claude -p` câu nhắc của hook Stop không tới người dùng mà chữ ký vẫn bị ghi là "đã nói".
+     Một người dùng thử độc lập thấy câu nhắc bị tiêu mất ở hook anh em; hook này có cùng cơ chế.
+     Nay chống lặp theo chữ ký + `session_id` mà Claude Code gửi vào stdin. */
+  const { spawnSync } = await import('node:child_process')
+  const dir = makeProject({
+    'rules.json': JSON.stringify({ contract: CONTRACT, rules: [FORBID_RULE] }),
+    'src/bad.js': "export const b = (db) => db.table('points_ledger').insert({})\n",
+  })
+  const data = join(dir, '..', `data-${Date.now()}`)
+  const runAs = (session) =>
+    spawnSync(process.execPath, [join(ROOT, 'hooks', 'rule-lint-warning.mjs')], {
+      cwd: dir,
+      encoding: 'utf8',
+      input: session === null ? '' : JSON.stringify({ session_id: session, hook_event_name: 'Stop' }),
+      env: { ...process.env, CLAUDE_PLUGIN_DATA: data },
+    })
+  assert.match(runAs('phien-p').stdout, /vi phạm/, 'phiên đầu phải nói')
+  assert.equal(runAs('phien-p').stdout.trim(), '', 'cùng phiên, không đổi gì thì im')
+  assert.match(runAs('phien-moi').stdout, /vi phạm/, 'phiên mới phải được nghe lại')
+  assert.equal(runAs(null).status, 0, 'không có stdin vẫn thoát 0')
 })

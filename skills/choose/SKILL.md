@@ -89,10 +89,15 @@ khi bạn tự viết bài kiểm tay. Thêm: [limitations - khi nào đừng ti
 
 ---
 
-## Không mở được file tham khảo?
+## Khi chạy không tương tác (`claude -p`, CI)
 
-Thư mục plugin nằm ngoài thư mục làm việc, nên khi chạy không tương tác (`claude -p`, CI) lệnh đọc
-các liên kết `references/`, `templates/`, `docs/` ở trên bị từ chối. Khi đó in file ra bằng:
+**Gọi mọi script của plugin bằng công cụ Bash, mỗi lần MỘT lệnh đơn** - không ghép bằng `&&`, `;`,
+`|`, không `cd` trước, không gọi qua PowerShell. Quyền miễn hỏi của skill này chỉ khai cho lệnh Bash
+đơn dạng `node "${CLAUDE_PLUGIN_ROOT}/scripts/…"`; dạng khác bị từ chối khi không ai duyệt. Một người
+dùng thử trên Windows mất trắng bước kiểm ngược vì model gọi đúng script đó qua PowerShell.
+
+Thư mục plugin nằm ngoài thư mục làm việc, nên lệnh đọc các liên kết `references/`, `templates/`,
+`docs/` ở trên cũng bị từ chối. Khi đó in file ra bằng:
 
 ```bash
 node "${CLAUDE_PLUGIN_ROOT}/scripts/read-doc.mjs" references/<tên-file>.md

@@ -239,13 +239,18 @@ Vài giới hạn nhỏ hơn:
 - `rule-lint.mjs` không kiểm tra rằng mẫu dò của bạn **có nghĩa**. Một mẫu không bao giờ khớp vẫn
   "đạt" - đó là lý do bước kiểm ngược là bắt buộc.
 
-**Chạy không tương tác (`claude -p`, CI, agent gọi agent) thì mặc định KHÔNG ghi được file.**
-`new` ghi vào dự án của bạn. Trong phiên tương tác Claude Code hỏi bạn trước; với `claude -p`
-không ai trả lời được, nên lệnh ghi bị từ chối và bước đó không ra gì. Chạy với
-`--permission-mode acceptEdits`, hoặc duyệt trong phiên tương tác. Gói **cố ý không** khai sẵn
-`Write` hay `Edit` trong `allowed-tools`: làm vậy là cho plugin ghi bất kỳ đâu trong dự án mà
-không hỏi, mỗi lần skill chạy, chỉ để đỡ một lần hỏi ở một cách chạy ít dùng. Các script nó gọi thì
-**có** khai sẵn, nên mọi bước chỉ đọc chạy trong `-p` y như trong phiên tương tác.
+**Chạy không tương tác (`claude -p`, CI, agent gọi agent).** Không ai ở đó để duyệt gì, nên ba thứ
+khác đi - đã đo bằng một lượt dùng thử độc lập, không phải đoán:
+
+- **Ghi file mặc định bị từ chối.** `new` ghi vào dự án của bạn. Chạy với `--permission-mode acceptEdits`, hoặc duyệt
+  trong phiên tương tác. Gói **cố ý không** khai sẵn `Write` hay `Edit`: làm vậy là cho plugin ghi
+  bất kỳ đâu trong dự án mà không hỏi, mỗi lần skill chạy.
+- **Lệnh kiểm của chính dự án bị từ chối** (`npm test`, `node --test`…). Gói không tự cấp quyền chạy
+  code của bạn. Muốn skill tự chạy bài kiểm thì cấp đúng quyền đó, ví dụ
+  `--allowedTools "Bash(npm test *)"`.
+- **Script của chính plugin đã được khai sẵn quyền**, dưới dạng một lệnh Bash đơn. Tài liệu tham
+  khảo của plugin nằm ngoài thư mục làm việc nên đọc thẳng cũng bị từ chối; skill in nó ra bằng
+  `scripts/read-doc.mjs`.
 
 ---
 

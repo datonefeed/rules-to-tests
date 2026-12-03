@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /**
- * Một dòng gợi ý bước tiếp theo của bộ ba plugin.
+ * Một lời gợi ý bước tiếp theo của bộ ba plugin, in thành HAI dòng: việc nên làm, rồi lệnh cài và
+ * cách tắt.
  *
  * VÌ SAO LÀ SCRIPT, KHÔNG PHẢI MỘT CÂU TRONG SKILL.MD: một câu trong skill là một câu người mẫu
  * có thể quên, sửa lời, hoặc in ra lúc không nên. Một script thì in đúng một chuỗi, hoặc không in
@@ -9,7 +10,7 @@
  * VÌ SAO KHÔNG DÒ XEM PLUGIN KIA ĐÃ CÀI CHƯA: dò được thì lời nhắn gọn hơn một chút, nhưng phải
  * đọc thư mục cấu hình của người dùng, và đường dẫn đó khác nhau theo cách cài. Dò sai thì in ra
  * một câu sai - hoặc bảo người ta cài thứ đã có, hoặc im khi lẽ ra phải nói. Ở đây chọn cách
- * không bao giờ sai: luôn kèm lệnh cài trong ngoặc, một dòng vẫn đủ ngắn.
+ * không bao giờ sai: luôn kèm lệnh cài trong ngoặc, hai dòng vẫn đủ ngắn.
  *
  * LUẬT: không bao giờ thoát với mã khác 0, kể cả khi đối số sai. Script này chạy ở CUỐI một việc
  * đã xong; làm hỏng lượt trả lời vì một lời gợi ý là đánh đổi tệ nhất có thể.
@@ -72,7 +73,7 @@ function parse(argv) {
   return args
 }
 
-const HELP = `trio-hint.mjs - in MỘT dòng gợi ý bước tiếp theo của bộ ba plugin
+const HELP = `trio-hint.mjs - in MỘT lời gợi ý (hai dòng) cho bước tiếp theo của bộ ba plugin
 
   node scripts/trio-hint.mjs --next <${Object.keys(NEXT).join(' | ')}> [--why "<điều vừa thấy>"]
 

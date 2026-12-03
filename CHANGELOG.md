@@ -117,6 +117,19 @@ phần dưới đây là những lỗi kiểm lại trên code hiện tại thì
   `docs/` của plugin, không ra ngoài được; mọi skill có liên kết tài liệu đều chỉ cách dùng nó. Không
   khai `Read` trần vì đó là cho đọc mọi file trên máy. Thành file chép tay thứ bảy giữa ba repo.
 
+### Sửa sau lượt dùng thử lần 2 (cùng ngày, chạy mù bằng `claude -p`)
+
+- **Hook chống nhắc lặp theo phiên** (`session_id` từ stdin), cùng lý do với hook anh em.
+- Câu báo version lạ của `rule-lint` nói phải nâng gì. Gợi ý chéo hết lặp chữ "giữa các phiên".
+- **Skill gọi script bằng Bash, MỘT lệnh đơn.** Quyền miễn hỏi chỉ khai được cho luật `Bash(...)`
+  (chỗ duy nhất tài liệu chính thức xác nhận `${CLAUDE_PLUGIN_ROOT}` được thay). Trên Windows model
+  từng gọi đúng script đó qua PowerShell và mất trắng bước kiểm ngược. Cả 10 skill dặn rõ; bộ kiểm
+  dùng chung v11 canh câu dặn đó.
+- **README, đoạn "chạy không tương tác"**: viết lại theo điều đã đo - ghi file bị từ chối, lệnh kiểm
+  của dự án bị từ chối (cấp bằng `--allowedTools "Bash(npm test *)"`), script của plugin được khai
+  sẵn. Câu cũ "mọi bước chỉ đọc chạy trong `-p` như tương tác" là sai.
+- `trio-hint.mjs`: chú thích còn ghi "một dòng" - sửa thành một lời hai dòng.
+
 ## [0.2.0] - 2026-12-02
 
 Đóng gói lại thành **plugin Claude Code**. Mỗi chức năng thành một lệnh riêng, thay cho một file

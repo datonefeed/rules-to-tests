@@ -73,6 +73,17 @@ dòng khác, không phải dòng khai.
 > v0.3.0 chọn chặt và **ghi lại giới hạn** thay vì vá nửa vời. Hai bên đọc (script và hook) cùng
 > sai một kiểu ở đây, nên ít nhất chúng không mâu thuẫn nhau. Hướng đóng hẳn: `docs/roadmap.md`.
 
+### Tuỳ chọn, nhưng là điều kiện vào Pha 2
+
+`| Người duyệt | <tên> - <YYYY-MM-DD> |` trong bảng thông tin. `scan` sinh sẵn `(chưa duyệt)`; giá trị
+trống, `-`, `TODO` hoặc bắt đầu bằng "chưa" đều nghĩa là chưa duyệt. `check-parity --require-review`
+ĐỎ khi chưa có người duyệt, và skill `convert` dùng đúng phép kiểm đó làm điều kiện vào việc. Không
+có cờ thì `check-parity` chỉ in ra, không chặn - nên thêm trường này không đổi version hợp đồng: một
+bảng v1 không có dòng này vẫn đọc được y như trước.
+
+Vì sao có: `convert` từng đòi bảng "đã được người duyệt" mà không chỗ nào định nghĩa cách ghi việc
+duyệt. Một người dùng thử độc lập bị chặn ở đó và phải tự đặt ra một dòng cho nó đi qua.
+
 ### Bắt buộc
 
 1. Một **bảng thông tin** ở đầu, hai cột, chứa ít nhất `Nguồn thiết kế` và `Hợp đồng`.

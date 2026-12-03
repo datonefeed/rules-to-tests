@@ -195,13 +195,18 @@ Turn it off: `/plugin disable rules-to-tests`, or delete `hooks/hooks.json` from
   [references/allow-list.md](references/allow-list.md).
 - `claude plugin eval` ships with 5 cases but **has never been run**; see `CHANGELOG.md`.
 
-**Non-interactive runs (`claude -p`, CI, one agent calling another) cannot write files by default.**
-`new` writes into your project. In an interactive session Claude Code asks you first; with
-`claude -p` nobody can answer, so the write is refused and the step produces nothing. Run it with
-`--permission-mode acceptEdits`, or approve them interactively. This plugin deliberately does
-**not** pre-grant `Write` or `Edit` in `allowed-tools`: that would let it write anywhere in your
-project without asking, every time the skill runs, to save a prompt in a rarely used mode. The
-scripts it calls *are* pre-approved, so read-only steps work in `-p` as they do interactively.
+**Non-interactive runs (`claude -p`, CI, one agent calling another).** Nobody is there to approve
+anything, so three things behave differently - measured, not assumed, by an independent trial run:
+
+- **Writing files is refused by default.** `new` writes into your project. Run with `--permission-mode acceptEdits`, or
+  approve interactively. This plugin deliberately does **not** pre-grant `Write` or `Edit`: that
+  would let it write anywhere in your project without asking, every time a skill runs.
+- **Your project's own test command is refused** (`npm test`, `node --test`…). The plugin does not
+  grant itself permission to run your code. To let a skill run your tests, grant exactly that, for
+  example `--allowedTools "Bash(npm test *)"`.
+- **The plugin's own scripts are pre-approved**, as single Bash commands. Its reference docs sit
+  outside your working directory, so reading them directly is refused too; skills print them with
+  `scripts/read-doc.mjs` instead.
 
 ## Contributing
 

@@ -360,7 +360,9 @@ export function checkContract(found) {
     level: 'error',
     message:
       `rules.json khai contract "${found}", công cụ này chỉ đọc được "${CONTRACT}". ` +
-      'KHÔNG chạy luật nào - đọc định dạng lạ bằng luật cũ cho ra kết quả trông đúng mà sai.',
+      'KHÔNG chạy luật nào - đọc định dạng lạ bằng luật cũ cho ra kết quả trông đúng mà sai. ' +
+      'Nâng plugin rules-to-tests lên bản đọc được định dạng đó, hoặc sửa khoá contract nếu file thật sự là ' +
+      `"${CONTRACT}".`,
   }
 }
 

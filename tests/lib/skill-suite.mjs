@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-export const SUITE_VERSION = '10'
+export const SUITE_VERSION = '11'
 
 /** SÁU file GIỐNG HỆT NHAU ở cả ba repo của bộ. Xem AGENTS.md mục "Một chỗ chưa canh được". */
 export const SHARED_FILES = [
@@ -645,6 +645,24 @@ export function registerSkillMetaTests(cfg) {
     }
     assert.deepEqual(missing, [], 'skill có liên kết tài liệu mà không chỉ cách in nó qua read-doc.mjs')
     assert.deepEqual(unreadable, [], 'skill trỏ tới file mà read-doc.mjs không in được')
+  })
+
+  test('skill nào bảo model chạy script của plugin thì phải dặn: Bash, MỘT lệnh đơn', () => {
+    /*
+     * Quyền miễn hỏi chỉ khai được cho luật `Bash(...)` - đó là chỗ duy nhất tài liệu chính thức xác
+     * nhận `${CLAUDE_PLUGIN_ROOT}` được thay. Model gọi đúng script đó qua PowerShell, hay ghép thêm
+     * `cd … &&`, thì lệnh không khớp luật và bị từ chối khi chạy `claude -p`. Một người dùng thử trên
+     * Windows mất trắng bước kiểm ngược đúng vì vậy: cùng lệnh, cùng plugin, một lượt xong trọn, một
+     * lượt không kiểm được gì - chỉ tuỳ model chọn công cụ shell nào.
+     */
+    const missing = []
+    for (const name of skills) {
+      const text = read(at('skills', name, 'SKILL.md'))
+      const body = text.replace(/^---[\s\S]*?\n---/, '')
+      if (!body.includes('${CLAUDE_PLUGIN_ROOT}/scripts/')) continue
+      if (!/MỘT lệnh đơn/.test(body) || !/PowerShell/.test(body)) missing.push(`skills/${name}`)
+    }
+    assert.deepEqual(missing, [], 'skill gọi script của plugin mà không dặn gọi bằng Bash, một lệnh đơn')
   })
 
   test('đối số TUỲ CHỌN không được nằm trong dòng chèn `!`', () => {
