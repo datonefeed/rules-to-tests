@@ -4,6 +4,17 @@ Những chỗ đã biết là chưa đúng ở v0.3.0, tìm ra bằng các lư�
 Không chỗ nào thuộc loại **nặng** - báo xanh trên thứ hỏng, mất hoặc ghi đè dữ liệu người dùng, hay
 lệnh chính không chạy được. Lỗi nặng thì được sửa trước khi phát hành, không ghi vào đây.
 
+## Phạm vi chống - đọc trước mọi mục dưới
+
+`rule-lint` và bài kiểm do `new-rule-test` sinh ra **chống vi phạm vô tình, không chống cố tình lách**.
+Một ca lách CỐ Ý - chèn chú thích vào giữa tên bị cấm, ghép tên từ nhiều chuỗi, gọi gián tiếp, dựng tên
+lúc chạy - mà lọt là **giới hạn đã khai, không phải lỗi nặng**. Vài cách lách tình cờ vẫn bị bắt (ví dụ
+chú thích chèn giữa tên, nhờ luật cấm dò cả bản đã gỡ chú thích), nhưng đó không phải lời hứa.
+
+"Xanh giả" - lỗi nặng của bộ này - là báo đạt trên vi phạm **vô tình**: đoạn code bình thường, viết bình
+thường, mà công cụ không thấy. Từ v0.3.1, bài kiểm `tests/forbid-regression.test.mjs` là điều kiện phát
+hành: luật cấm của bản mới không được xanh hơn bản đã phát hành gần nhất trên bộ ca lưu trong repo.
+
 ## Dự kiến sửa ở 0.3.1
 
 - **K1 (nhẹ).** `/rules-to-tests:new` dặn "thiếu `id` thì hỏi người dùng, đừng tự điền", nhưng dưới

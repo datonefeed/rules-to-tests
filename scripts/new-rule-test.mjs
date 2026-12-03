@@ -23,7 +23,7 @@
 import { writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
-import { stripComments, stripCommentsLexed, decodeSource, SKIP_DIRS } from './rule-lint.mjs'
+import { stripComments, stripCommentsLexed, decodeSource, forbidViews, SKIP_DIRS } from './rule-lint.mjs'
 
 /*
  * `--exit-zero` phải được tôn trọng KỂ CẢ ở nhánh lỗi đối số.
@@ -218,6 +218,9 @@ ${decodeSource.toString()}
 /** Bộ đọc "biết chuỗi" của bản cũ - một cách đọc nữa của mẫu cấm. Đúng hàm của rule-lint.mjs. */
 ${stripCommentsLexed.toString()}
 
+/** Các cách đọc của mẫu cấm - đúng hàm của rule-lint.mjs. */
+${forbidViews.toString()}
+
 function targetFiles() {
   const inc = INCLUDE.map(globToRegExp)
   const exc = EXCLUDE.map(globToRegExp)
@@ -238,9 +241,8 @@ test(${jsString(args.id + ': ' + args.title)}, () => {
     const required = stripComments(raw, rel, info)
     if (REQUIRE.length > 0 && info.known === false) unknownSyntax.add(rel)
 
-    /* Mẫu cấm đỏ khi khớp ở BẤT KỲ cách đọc nào - thô, đã giải mã, đã gỡ chú thích (nối liền) - như
-       rule-lint.mjs: mỗi cách đọc vá lỗ của cách kia. */
-    const views = [raw, buf.toString('utf8').replaceAll('\\r\\n', '\\n'), stripComments(raw, rel, {}, ''), stripComments(raw, rel, {}, ' '), stripCommentsLexed(raw)]
+    /* Mẫu cấm đỏ khi khớp ở BẤT KỲ cách đọc nào - đúng các cách đọc của rule-lint.mjs (forbidViews). */
+    const views = forbidViews(raw, buf.toString('utf8').replaceAll('\\r\\n', '\\n'), rel)
     for (const pattern of FORBID) {
       if (views.some((t) => new RegExp(pattern, FLAGS).test(t))) found.push(\`\${rel} ~ cấm /\${pattern}/\${FLAGS}\`)
     }

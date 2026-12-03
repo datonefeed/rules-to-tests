@@ -245,6 +245,18 @@ Một agent kiểm mới so cả khoảng sửa với bản đầu khoảng (396
 - Giới hạn `#if 0` / `(comment …)` được chấp nhận cho v0.3.0, gắn nhãn `help wanted`
   (`docs/issues-draft.md`).
 
+### Kèm đợt phát hành (2026-12-04)
+
+- **Bài kiểm hồi quy cố định: luật cấm không được xanh hơn bản đã phát hành gần nhất**
+  (`tests/forbid-regression.test.mjs`). Chạy luật cấm của bản này và của `v0.2.0` (chép nguyên văn ở
+  `tests/regression/forbid-baseline.mjs`, đối chiếu với thẻ thật khi kho có thẻ) trên 2052 ca lưu trong
+  repo; ca cố ý xanh hơn khai ở `forbid-exceptions.json` kèm lý do và ngày (hiện có 1). Chạy dưới 1 giây,
+  nằm trong CI. **Từ v0.3.1, bài này xanh là điều kiện phát hành**; sau mỗi lần gắn thẻ, mốc được nâng
+  lên bản vừa phát hành. CI lấy đủ lịch sử (`fetch-depth: 0`) để phép đối chiếu thẻ chạy được.
+- `forbidViews` tách ra khỏi `rule-lint` (bài kiểm hồi quy và bài kiểm sinh ra dùng đúng hàm đó).
+- **Phạm vi chống** ghi rõ ở README và `docs/known-issues.md`: chống vi phạm vô tình, không chống cố tình
+  lách (chèn chú thích, ghép chuỗi…). Ca lách cố ý là giới hạn đã khai, không phải lỗi nặng.
+
 ### Đã biết, dự kiến sửa ở 0.3.1
 
 Không lỗi nặng nào còn mở. Hai chỗ nhẹ (`new` dưới `-p` tự đặt mã luật; mẫu dò sinh ra khó đọc) và

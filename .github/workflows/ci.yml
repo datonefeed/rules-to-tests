@@ -22,7 +22,11 @@ jobs:
         # Git Bash trên windows-latest - để `grep`, `cp`, `rm` chạy được như nhau ở cả hai.
         shell: bash
     steps:
+      # Lấy đủ lịch sử và thẻ: bài kiểm hồi quy luật cấm đối chiếu mốc so sánh với thẻ phát hành thật.
+      # Bản sao nông thì phép đối chiếu đó bị bỏ qua (có ghi lý do), không đỏ, không im.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node }}

@@ -186,6 +186,11 @@ Turn it off: `/plugin disable rules-to-tests`, or delete `hooks/hooks.json` from
 
 ## Limits — read this before trusting it
 
+- **It guards against accidental violations, not deliberate evasion.** A rule catches the code people
+  write when they forget the rule. It does not try to stop someone determined to slip past it: a
+  comment inserted inside a forbidden name, a name built from concatenated strings, an indirect call.
+  Some of those happen to be caught, but a deliberate bypass that gets through is a **stated limit, not
+  a bug**. If you need to stop deliberate evasion, that is a code review and access-control problem.
 - **Pattern matching, not a parsed syntax tree.** It reads text. A rule that needs real parsing is
   out of scope on purpose — see [references/beyond-grep.md](references/beyond-grep.md).
 - **It cannot judge intent.** Four shapes, listed above. Anything else belongs in a review, not in

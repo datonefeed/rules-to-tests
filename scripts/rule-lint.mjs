@@ -431,6 +431,14 @@ export function decodeSource(buf) {
   return buf.toString('utf8').replace(/^﻿/, '')
 }
 
+/**
+ * Các cách đọc một file mà `forbid` dò - đỏ khi mẫu khớp ở BẤT KỲ cách nào (xem chú thích ở
+ * `checkRule`). Tách ra hàm để bài kiểm hồi quy (`tests/regression/`) chạy ĐÚNG code này, so với bản
+ * đã phát hành gần nhất.
+ */
+export function forbidViews(raw, plain, rel) {
+  return [raw, plain, stripComments(raw, rel, {}, ''), stripComments(raw, rel, {}, ' '), stripCommentsLexed(raw)]
+}
 
 function lineOf(text, index) {
   let line = 1
@@ -517,7 +525,7 @@ function checkRule(rule, allFiles, root) {
      * đọc của bản cũ - thì luật cấm không xanh hơn bất kỳ cách nào, kể cả bản cũ.
      * Báo MỌI khớp, nhưng mỗi dòng một lần cho mỗi mẫu.
      */
-    const views = [raw, plain, stripComments(raw, rel, {}, ''), stripComments(raw, rel, {}, ' '), stripCommentsLexed(raw)]
+    const views = forbidViews(raw, plain, rel)
     for (const f of rule.forbid ?? []) {
       const flags = (f.flags ?? '').includes('g') ? f.flags : `${f.flags ?? ''}g`
       const byLine = new Map()

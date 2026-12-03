@@ -211,6 +211,11 @@ tests/            bài kiểm của gói, trong đó có nhóm chạy thử chí
 
 ## Giới hạn - đọc trước khi tin màu xanh
 
+**Chống vi phạm VÔ TÌNH, không chống cố tình lách.** Một luật bắt được đoạn code người ta viết khi quên
+luật. Nó không cố chặn người quyết tâm lách: chèn chú thích vào giữa tên bị cấm, ghép tên từ nhiều chuỗi,
+gọi gián tiếp. Vài cách trong đó tình cờ vẫn bị bắt, nhưng một lần cố tình lách mà lọt là **giới hạn đã
+khai, không phải lỗi**. Cần chặn cố tình lách thì đó là việc của duyệt code và phân quyền.
+
 **Cả hai công cụ dò mẫu chuỗi, không phân tích cú pháp.** Chúng không bắt được: tên dựng lúc chạy ·
 gọi gián tiếp qua nhiều lớp · luật phụ thuộc kiểu dữ liệu · luật về thứ tự thực hiện · mã đã nén.
 Khi nào nên nâng lên phân tích cú pháp thật: [references/beyond-grep.md](references/beyond-grep.md).
