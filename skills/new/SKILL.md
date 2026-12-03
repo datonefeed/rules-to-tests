@@ -10,7 +10,7 @@ effort: high
 
 # Dựng một luật chạy được
 
-<!-- Gợi ý bước tiếp theo, tính sẵn lúc nạp skill. Rỗng = người dùng đã tắt. -->
+<!-- Gợi ý bước tiếp theo, tính sẵn lúc nạp skill. Không có lời gợi ý nào = người dùng đã tắt. -->
 !`node "${CLAUDE_PLUGIN_ROOT}/scripts/trio-hint.mjs" --next ai-rules-setup --why "một bài học đáng giữ lại" --exit-zero`
 
 Luật cần dựng: **$ARGUMENTS**
@@ -135,6 +135,11 @@ Muốn biết luật bỏ lọt gì, đừng đoán. Giao cho agent `rules-to-te
 cách vi phạm mà mẫu dò **không bắt được**, và chỉ đọc, không sửa gì. Nhiều luật thì mở song song,
 mỗi luật một agent.
 
+**Gọi agent ở TIỀN CẢNH** - chờ nó trả lời ngay trong lượt này, đừng cho chạy nền. Quyền miễn hỏi của
+skill chỉ có hiệu lực trong lượt đã gọi skill; agent chạy nền trả kết quả ở lượt SAU, và lúc đó
+lệnh script ở bước cuối bị từ chối khi không ai duyệt (`claude -p`, CI). Một người dùng thử gặp
+đúng chuyện đó: bước `check-parity` cuối Pha 3 và lần `rule-lint` chạy lại đều không chạy được.
+
 Chỗ nó tìm ra mà bạn không bịt được thì **ghi vào hồ sơ luật** ở bước 5, đừng im.
 
 ---
@@ -182,7 +187,8 @@ Luật vừa dựng xong canh được **code**. Nó không canh được điề
 sau - vì sao luật này có, nó đã hỏng thế nào. Chỗ đó thuộc về kho ghi nhớ:
 
 Dòng gợi ý đã được tính sẵn ở đầu skill này. In nó ra **khi luật vừa dựng đến từ một bài học
-đáng nhớ giữa các phiên**. Phần chèn rỗng thì đừng in - người dùng đã tắt gợi ý.
+đáng nhớ giữa các phiên**. Phần chèn không có lời gợi ý nào (có khi chỉ còn một dòng hệ thống kiểu `Shell cwd was reset`) thì
+người dùng đã tắt gợi ý: đừng in, và cũng **đừng nói** là đã tắt.
 
 ---
 

@@ -382,8 +382,39 @@ test('HỒI QUY: forbid thiếu pattern phải ĐỎ ở cấu hình, không sin
   const problems = validateConfig({
     rules: [{ id: 'N1', title: 't', why: 'w - v0.2.0', files: ['src/**'], forbid: [{ regex: 'x' }] }],
   })
-  assert.equal(problems.length, 1)
-  assert.match(problems[0], /THIẾU "pattern"/)
+  /* Hai lỗi, cả hai đúng: thiếu `pattern`, VÀ `regex` là khoá lạ - tức đúng chỗ gõ nhầm. Bài kiểm
+     này từng đòi đúng 1 lỗi, trước khi có danh sách trắng khoá. Nay đòi CẢ HAI, chặt hơn chứ không nới. */
+  assert.ok(problems.some((p) => /THIẾU "pattern"/.test(p)), problems.join('\n'))
+  assert.ok(problems.some((p) => /khoá lạ "regex"/.test(p)), problems.join('\n'))
+  assert.equal(problems.length, 2)
+})
+
+test('khoá gõ sai ở MỌI cấp là lỗi cấu hình, không bị bỏ qua thành xanh giả', () => {
+  /* Một người dùng thử gõ `keepComment` (thiếu s) - luật thôi đọc chú thích, vi phạm cài sẵn cho ra
+     "ĐẠT", thoát 0. `exlcude` gõ sai cũng bị bỏ qua. docs/interop.md hứa kiểu sai phải ĐỎ ở cấu hình. */
+  const base = { id: 'T1', title: 't', why: 'w - 2026-12-03', files: ['src/**'], forbid: [{ pattern: 'x' }] }
+  const at = (cfg) => validateConfig({ contract: CONTRACT, ...cfg })
+  assert.ok(at({ rules: [{ ...base, keepComment: true }] }).some((p) => /khoá lạ "keepComment"/.test(p)))
+  assert.ok(at({ rules: [{ ...base, exlcude: ['a'] }] }).some((p) => /khoá lạ "exlcude"/.test(p)))
+  assert.ok(at({ rules: [base], rule: [] }).some((p) => /khoá lạ "rule" ở gốc/.test(p)))
+  assert.ok(
+    at({ rules: [{ ...base, forbid: [{ pattern: 'x', mesage: 'y' }] }] }).some((p) => /khoá lạ "mesage"/.test(p))
+  )
+  assert.ok(at({ rules: [{ ...base, keepComments: 'yes' }] }).some((p) => /keepComments.*true hoặc false/.test(p)))
+  /* Chiều ngược lại: khoá hợp lệ và khoá ghi chú `$…` không được thành lỗi oan. */
+  assert.deepEqual(at({ $comment: 'x', rules: [{ ...base, keepComments: true, allowEmpty: false, $note: 'y' }] }), [])
+})
+
+test('CLI: khoá gõ sai làm rule-lint dừng ở CẤU HÌNH, thoát 2 - không phải ĐẠT', () => {
+  const dir = makeProject({
+    'rules.json': JSON.stringify({
+      contract: CONTRACT,
+      rules: [{ id: 'T1', title: 't', why: 'w - 2026-12-03', files: ['src/**/*.js'], keepComment: true,
+        forbid: [{ pattern: 'console\\.log' }] }],
+    }),
+    'src/a.js': '// console.log trong chú thích\n',
+  })
+  assert.equal(runCli(dir, 'rules.json'), 2)
 })
 
 test('HỒI QUY: maxLines không phải số nguyên dương phải ĐỎ', () => {

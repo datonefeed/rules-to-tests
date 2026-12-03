@@ -130,6 +130,21 @@ phần dưới đây là những lỗi kiểm lại trên code hiện tại thì
   sẵn. Câu cũ "mọi bước chỉ đọc chạy trong `-p` như tương tác" là sai.
 - `trio-hint.mjs`: chú thích còn ghi "một dòng" - sửa thành một lời hai dòng.
 
+### Sửa sau lượt dùng thử lần 4 (cùng ngày, chạy mù bằng `claude -p`)
+
+- **Khoá gõ sai trong `rules.json` nay là LỖI CẤU HÌNH, ở cả ba cấp.** Lượt thử gõ `keepComment`
+  (thiếu s): luật thôi đọc chú thích, một vi phạm cài sẵn cho ra "ĐẠT", thoát 0 - trái với lời hứa
+  "kiểu sai phải ĐỎ ở bước đọc cấu hình" trong `docs/interop.md`. `keepComments` và khoá ghi chú
+  `$…` nay có trong bảng khoá của hợp đồng.
+- `lint` dặn: trích mẫu dò ra đối chiếu trước khi nói luật bỏ lọt gì; chưa đối chiếu thì ghi là
+  nghi ngờ. Lượt thử thấy nó khẳng định sai về chính luật nó vừa đọc.
+- **Gọi agent ở TIỀN CẢNH.** Quyền miễn hỏi của skill chỉ có hiệu lực trong lượt đã gọi skill;
+  agent chạy nền trả kết quả ở lượt sau, và script ở bước cuối bị từ chối khi chạy `claude -p` -
+  lượt thử gặp ở `check-parity` cuối Pha 3 và `rule-lint` sau `rule-breaker`. Năm skill giao việc
+  cho agent đều dặn; bộ kiểm dùng chung v12 canh.
+- Gợi ý chéo: "(nếu chưa cài: …)" thay cho "(chưa cài: …)" - lệnh cài chỉ dành cho ai chưa cài.
+  Phần chèn "không có lời gợi ý nào" mới là đã tắt (Claude Code có thể nối thêm dòng hệ thống).
+
 ## [0.2.0] - 2026-12-02
 
 Đóng gói lại thành **plugin Claude Code**. Mỗi chức năng thành một lệnh riêng, thay cho một file

@@ -366,14 +366,49 @@ export function checkContract(found) {
   }
 }
 
+/*
+ * DANH SÁCH TRẮNG KHOÁ, ở cả ba cấp. Khoá bắt đầu bằng `$` là ghi chú, luôn được phép.
+ *
+ * Bản trước chỉ kiểm khoá nó BIẾT. Khoá gõ sai thì bị bỏ qua im lặng - một người dùng thử gõ
+ * `keepComment` thay cho `keepComments`, luật thôi đọc chú thích như ý muốn, và một vi phạm cài sẵn
+ * cho ra `ĐẠT … Tất cả đạt.`, thoát 0. `docs/interop.md` hứa "kiểu sai phải ĐỎ ở bước đọc cấu
+ * hình" - khoá gõ nhầm là đúng loại sai đó. Thêm khoá mới vào công cụ thì thêm vào đây VÀ vào bảng
+ * khoá của hợp đồng trong `docs/interop.md` cùng lúc.
+ */
+export const TOP_KEYS = ['contract', 'rules']
+export const RULE_KEYS = [
+  'id', 'title', 'why', 'files', 'exclude', 'allow', 'allowEmpty',
+  'forbid', 'require', 'identical', 'maxLines', 'keepComments',
+]
+export const ITEM_KEYS = ['pattern', 'flags', 'message']
+
+function unknownKeys(obj, known) {
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return []
+  return Object.keys(obj).filter((k) => !k.startsWith('$') && !known.includes(k))
+}
+
 export function validateConfig(config) {
   const problems = []
   const contract = checkContract(config.contract)
   if (!contract.ok) return [contract.message]
   if (!Array.isArray(config.rules)) return ['rules.json phải có mảng "rules"']
+  for (const k of unknownKeys(config, TOP_KEYS)) {
+    problems.push(`khoá lạ "${k}" ở gốc rules.json - gõ nhầm? Khoá hợp lệ: ${TOP_KEYS.join(', ')}`)
+  }
   const ids = new Set()
   for (const [i, rule] of config.rules.entries()) {
     const where = rule.id ?? `rules[${i}]`
+    for (const k of unknownKeys(rule, RULE_KEYS)) {
+      problems.push(
+        `${where}: khoá lạ "${k}" - gõ nhầm? Khoá lạ bị bỏ qua thì luật chạy khác ý bạn mà vẫn xanh. ` +
+          `Khoá hợp lệ: ${RULE_KEYS.join(', ')}`
+      )
+    }
+    for (const k of ['keepComments', 'allowEmpty']) {
+      if (rule[k] !== undefined && typeof rule[k] !== 'boolean') {
+        problems.push(`${where}: "${k}" phải là true hoặc false, đang là ${JSON.stringify(rule[k])}`)
+      }
+    }
     if (!rule.id) problems.push(`${where}: thiếu id`)
     else if (ids.has(rule.id)) problems.push(`${where}: id trùng`)
     else ids.add(rule.id)
@@ -433,6 +468,9 @@ export function validateConfig(config) {
         if (!f || typeof f !== 'object') {
           problems.push(`${where}: ${key}[${j}] phải là một đối tượng có "pattern"`)
           continue
+        }
+        for (const k of unknownKeys(f, ITEM_KEYS)) {
+          problems.push(`${where}: ${key}[${j}] có khoá lạ "${k}" - khoá hợp lệ: ${ITEM_KEYS.join(', ')}`)
         }
         if (typeof f.pattern !== 'string' || f.pattern === '') {
           const what =

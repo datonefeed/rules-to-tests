@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-export const SUITE_VERSION = '11'
+export const SUITE_VERSION = '12'
 
 /** SÁU file GIỐNG HỆT NHAU ở cả ba repo của bộ. Xem AGENTS.md mục "Một chỗ chưa canh được". */
 export const SHARED_FILES = [
@@ -663,6 +663,21 @@ export function registerSkillMetaTests(cfg) {
       if (!/MỘT lệnh đơn/.test(body) || !/PowerShell/.test(body)) missing.push(`skills/${name}`)
     }
     assert.deepEqual(missing, [], 'skill gọi script của plugin mà không dặn gọi bằng Bash, một lệnh đơn')
+  })
+
+  test('skill nào giao việc cho agent của plugin thì phải dặn gọi agent ở TIỀN CẢNH', () => {
+    /*
+     * Quyền miễn hỏi của skill chỉ có hiệu lực trong lượt đã gọi skill. Agent chạy nền trả kết quả ở
+     * lượt sau, và lúc đó script ở bước cuối bị từ chối khi chạy `claude -p`. Một người dùng thử gặp
+     * ở cả `review` (check-parity cuối Pha 3) lẫn `new` (rule-lint sau khi rule-breaker xong).
+     */
+    const missing = []
+    for (const name of skills) {
+      const body = read(at('skills', name, 'SKILL.md')).replace(/^---[\s\S]*?\n---/, '')
+      if (!agents.some((a) => body.includes(`\`${a}\``) || body.includes(`:${a}\``))) continue
+      if (!body.includes('TIỀN CẢNH')) missing.push(`skills/${name}`)
+    }
+    assert.deepEqual(missing, [], 'skill giao việc cho agent mà không dặn gọi ở tiền cảnh')
   })
 
   test('đối số TUỲ CHỌN không được nằm trong dòng chèn `!`', () => {

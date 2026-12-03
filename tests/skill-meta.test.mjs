@@ -13,15 +13,15 @@ import { registerSkillMetaTests } from './lib/skill-suite.mjs'
 registerSkillMetaTests({
   root: fileURLToPath(new URL('..', import.meta.url)),
   // Bump SUITE_VERSION trong skill-suite.mjs rồi khai lại sha ở đây - xem AGENTS.md.
-  suiteVersion: '11',
-  suiteSha: 'c77045375d386481',
+  suiteVersion: '12',
+  suiteSha: '41aa3ce04e631b0d',
   sharedSha: {
-    'tests/lib/skill-suite.mjs': 'c77045375d386481',
+    'tests/lib/skill-suite.mjs': '41aa3ce04e631b0d',
     'tests/lib/feature-usage.mjs': '688af047aafbed8e',
     'tests/trio-hint.test.mjs': 'c3ec49dd8ef581e6',
-    'docs/interop.md': '1695e71486c14ac8',
+    'docs/interop.md': 'f69b1854fe4b01e8',
     'docs/roadmap.md': '553f70d41399bd15',
-    'scripts/trio-hint.mjs': 'f53a873ba86710ea',
+    'scripts/trio-hint.mjs': '73c68845d0293c84',
     'scripts/read-doc.mjs': '6b3e4513be9683f9',
   },
   pluginName: 'rules-to-tests',

@@ -77,9 +77,20 @@ Chi tiết + cách rà định kỳ: [allow-list.md](../../references/allow-list
 Đây là câu hay bị bỏ. Công cụ dò **mẫu chuỗi**, không phân tích cú pháp - nó không bắt được tên dựng
 lúc chạy, gọi gián tiếp qua nhiều lớp, hay luật phụ thuộc kiểu dữ liệu.
 
+**Trước khi nói luật bỏ lọt một cách viết cụ thể, trích đúng mẫu dò từ `rules.json` ra và đối chiếu
+từng mục.** Skill này chỉ đọc, không tự chạy thử được, nên điều gì chưa đối chiếu thì ghi là *nghi ngờ,
+chưa kiểm*, không ghi như sự thật. Một người dùng thử thấy skill này khẳng định luật bỏ lọt
+`console["log"](…)`, trong khi `rules.json` có hẳn một mục cho đúng cách viết đó - một câu báo đoán ra
+về chính luật nó vừa đọc.
+
 Muốn biết thật thì đừng đoán, hãy **tấn công nó**: giao cho agent `rules-to-tests:rule-breaker` một
 luật, nó đi tìm những cách vi phạm mà mẫu dò **bỏ lọt**. Nó chỉ đọc, không sửa gì. Nhiều luật thì mở
 song song, mỗi luật một agent - các luật độc lập nhau.
+
+**Gọi agent ở TIỀN CẢNH** - chờ nó trả lời ngay trong lượt này, đừng cho chạy nền. Quyền miễn hỏi của
+skill chỉ có hiệu lực trong lượt đã gọi skill; agent chạy nền trả kết quả ở lượt SAU, và lúc đó
+lệnh script ở bước cuối bị từ chối khi không ai duyệt (`claude -p`, CI). Một người dùng thử gặp
+đúng chuyện đó: bước `check-parity` cuối Pha 3 và lần `rule-lint` chạy lại đều không chạy được.
 
 Khi nào nên nâng lên phân tích cú pháp thật: [beyond-grep.md](../../references/beyond-grep.md).
 

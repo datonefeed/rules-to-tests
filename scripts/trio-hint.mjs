@@ -57,7 +57,7 @@ export function hint({ next, why }, env = process.env) {
   const head = reason ? `Thấy ${reason}?` : 'Bước tiếp theo:'
   return (
     `${head} ${target.command} ${target.does}.\n` +
-    `  (chưa cài: ${target.install} · tắt gợi ý: PLUGIN_TRIO_HINTS=0)`
+    `  (nếu chưa cài: ${target.install} · tắt gợi ý: PLUGIN_TRIO_HINTS=0)`
   )
 }
 
