@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -508,4 +508,61 @@ test('hook: phiên MỚI được nghe lại một lần, cùng phiên thì im k
   assert.equal(runAs('phien-p').stdout.trim(), '', 'cùng phiên, không đổi gì thì im')
   assert.match(runAs('phien-moi').stdout, /vi phạm/, 'phiên mới phải được nghe lại')
   assert.equal(runAs(null).status, 0, 'không có stdin vẫn thoát 0')
+})
+
+/* ----------------------------------- gỡ chú thích phải biết chuỗi (lượt dùng thử 5, lỗi NẶNG) */
+
+test('HỒI QUY: "image/*" trong chuỗi KHÔNG được nuốt code phía sau thành chú thích', () => {
+  /* Người dùng thử dựng lại: chuỗi "image/*" mở một "chú thích" kéo tới khối /** *\/ gần nhất, mọi
+     code ở giữa bị gỡ khỏi phép dò - hai file vi phạm y hệt nhau, chỉ một file bị báo. XANH GIẢ. */
+  const rule = {
+    id: 'PERM-01',
+    title: 'chỉ logic.js được đọc canSubmit',
+    why: 'cờ quyền đọc rải rác thì đổi một chỗ quên chỗ kia - 2026-12-03',
+    files: ['src/**/*.js'],
+    forbid: [{ pattern: 'canSubmit', message: 'đọc cờ quyền ngoài logic.js' }],
+  }
+  const dir = makeProject({
+    'src/a.js': 'const accept = "image/*"\nexport function bad(props) { return props.canSubmit }\n/** doc */\n',
+    'src/b.js': 'export function bad(props) { return props.canSubmit }\n',
+  })
+  const { violations } = runRules({ contract: CONTRACT, rules: [rule] }, dir)
+  assert.deepEqual(
+    violations.map((v) => `${v.file}:${v.line}`).sort(),
+    ['src/a.js:2', 'src/b.js:1'],
+    'a.js vi phạm y hệt b.js mà không bị báo = xanh giả'
+  )
+})
+
+test('stripComments: gỡ đúng chú thích, giữ nguyên chuỗi, template, regex, và giữ số dòng', () => {
+  const keep = [
+    ['const g = "**/*.js"\nbad()\n/* x */', 'bad()'],
+    ["const g = '**/*.js'\nbad()\n/* x */", 'bad()'],
+    ['const t = `a /* b`; z()\n/* c */', 'z()'],
+    ['const r = /\\/*/; y()\n/* c */', 'y()'],
+    ['const re = /[/*]/; q()\n/* c */', 'q()'],
+    ['const u = "http://x.y"; w()', 'http://x.y'],
+  ]
+  for (const [src, must] of keep) {
+    const out = stripComments(src)
+    assert.ok(out.includes(must), `mất "${must}" khi gỡ chú thích:\n${src}\n=>\n${out}`)
+    assert.equal(out.split('\n').length, src.split('\n').length, `lệch số dòng:\n${src}`)
+  }
+  const gone = stripComments('// console.log a\n/* console.log b\n*/ x()\n/** console.log c */')
+  assert.ok(!gone.includes('console.log'), `chú thích không được gỡ hết: ${gone}`)
+  assert.ok(gone.includes('x()'))
+  assert.equal(gone.split('\n').length, 4, 'gỡ khối chú thích nhiều dòng phải giữ đủ số dòng')
+})
+
+test('new-rule-test chèn ĐÚNG hàm stripComments của rule-lint vào file kiểm nó sinh ra', () => {
+  /* Bản trước có một bản chép tay của hai regex cũ trong mẫu sinh bài kiểm - cùng lỗi xanh giả, cộng
+     lệch số dòng. Hai công cụ phải dùng MỘT hàm, không phải hai bản. */
+  const out = join(mkdtempSync(join(tmpdir(), 'nrt-')), 'perm.test.mjs')
+  execFileSync(process.execPath, [
+    join(ROOT, 'scripts', 'new-rule-test.mjs'),
+    '--id', 'PERM-01', '--title', 't', '--why', 'w - 2026-12-03',
+    '--files', 'src/**/*.js', '--forbid', 'canSubmit', '--out', out,
+  ], { encoding: 'utf8' })
+  const generated = readFileSync(out, 'utf8')
+  assert.ok(generated.includes(stripComments.toString()), 'file kiểm sinh ra không chứa đúng hàm stripComments của rule-lint')
 })

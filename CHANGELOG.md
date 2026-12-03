@@ -145,6 +145,17 @@ phần dưới đây là những lỗi kiểm lại trên code hiện tại thì
 - Gợi ý chéo: "(nếu chưa cài: …)" thay cho "(chưa cài: …)" - lệnh cài chỉ dành cho ai chưa cài.
   Phần chèn "không có lời gợi ý nào" mới là đã tắt (Claude Code có thể nối thêm dòng hệ thống).
 
+### Sửa lỗi nặng của lượt dùng thử 5 (cùng ngày)
+
+- **Gỡ chú thích bằng một bộ đọc tuần tự, không bằng regex - hết XANH GIẢ.** Hai regex cũ không biết
+  chuỗi là gì: `"image/*"` (hay `"**/*.js"`) mở một "chú thích" kéo tới khối `/** … */` gần nhất, và
+  mọi code ở giữa bị gỡ khỏi phép dò. Lượt thử dựng lại được: hai file vi phạm y hệt, chỉ một file bị
+  báo. Bộ đọc mới biết chuỗi `'…'` / `"…"` / template literal / regex literal, chỉ gỡ thứ chắc chắn là
+  chú thích, và giữ nguyên số dòng. Đọc nhầm chỉ có thể làm BỚT thứ bị gỡ - tức đỏ oan, không xanh giả.
+- **`new-rule-test.mjs` chèn CHÍNH hàm đó** (`stripComments.toString()`) vào file kiểm nó sinh ra, thay
+  cho một bản chép tay của hai regex cũ - bản chép đó mắc cùng lỗi, cộng lệch số dòng. Hai công cụ nay
+  dùng một bản.
+
 ## [0.2.0] - 2026-12-02
 
 Đóng gói lại thành **plugin Claude Code**. Mỗi chức năng thành một lệnh riêng, thay cho một file

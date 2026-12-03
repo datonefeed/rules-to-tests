@@ -195,10 +195,88 @@ function selectFiles(allFiles, root, include = [], exclude = []) {
  * dòng phía dưới lệch đúng bằng chiều dài chú thích, và người dùng nhảy tới sai chỗ - đủ vài lần là
  * họ thôi tin con số đó.
  */
+/*
+ * GỠ CHÚ THÍCH BẰNG MỘT BỘ ĐỌC TUẦN TỰ, KHÔNG BẰNG REGEX.
+ *
+ * Bản trước dùng hai regex: `/\/\*[\s\S]*?\*\//g` rồi `\/\/[^\n]*`. Chúng không biết chuỗi là gì,
+ * nên `"image/*"` (hay `"**\/*.js"`) mở một "chú thích" kéo tới `*\/` của khối `/** … *\/` gần nhất,
+ * và mọi đoạn code nằm giữa bị gỡ khỏi phép dò. Một người dùng thử dựng lại được: hai file vi phạm
+ * y hệt, chỉ một file bị báo - XANH GIẢ, đúng lớp lỗi gói này sinh ra để chặn.
+ *
+ * Bộ đọc này đi từng ký tự, biết khi nào đang ở trong chuỗi '…' / "…" / template literal / regex
+ * literal, và CHỈ gỡ thứ chắc chắn là chú thích. Tính chất an toàn: đọc nhầm chỉ có thể làm BỚT
+ * thứ bị gỡ - tức đỏ oan, không bao giờ xanh giả. Mọi dấu xuống dòng được giữ nguyên, nên số dòng
+ * không lệch (bản sinh bài kiểm trước đây gỡ khối chú thích thành '' và làm lệch số dòng).
+ *
+ * `new-rule-test.mjs` chèn CHÍNH hàm này (qua `stripComments.toString()`) vào file kiểm nó sinh ra,
+ * nên hai công cụ không bao giờ có hai bản khác nhau. Hàm phải tự chứa: không dùng gì ngoài thân nó.
+ */
 export function stripComments(source) {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, (m) => '\n'.repeat((m.match(/\n/g) || []).length))
-    .replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1')
+  let out = ''
+  let i = 0
+  const n = source.length
+  let prev = '' // ký tự có nghĩa gần nhất ngoài chú thích / khoảng trắng - để đoán `/` là regex hay phép chia
+  while (i < n) {
+    const c = source[i]
+    const d = source[i + 1]
+    if (c === '/' && d === '/') {
+      while (i < n && source[i] !== '\n') i += 1
+      continue
+    }
+    if (c === '/' && d === '*') {
+      i += 2
+      while (i < n && !(source[i] === '*' && source[i + 1] === '/')) {
+        if (source[i] === '\n') out += '\n'
+        i += 1
+      }
+      i += 2
+      continue
+    }
+    if (c === '"' || c === "'") {
+      /* Chuỗi một dòng: dừng ở dấu đóng hoặc ở cuối dòng (dấu nháy lẻ trong văn bản thường không
+         được nuốt cả file). */
+      let j = i + 1
+      while (j < n && source[j] !== c && source[j] !== '\n') j += source[j] === '\\' ? 2 : 1
+      out += source.slice(i, Math.min(j + 1, n))
+      i = j + 1
+      prev = c
+      continue
+    }
+    if (c === '`') {
+      let j = i + 1
+      while (j < n && source[j] !== '`') j += source[j] === '\\' ? 2 : 1
+      out += source.slice(i, Math.min(j + 1, n))
+      i = j + 1
+      prev = c
+      continue
+    }
+    if (c === '/' && (prev === '' || '(,=:[!&|?{};+-*%<>~^'.includes(prev))) {
+      /* Regex literal: bỏ qua tới `/` đóng, không tính `/` trong lớp ký tự `[...]`. */
+      let j = i + 1
+      let inClass = false
+      while (j < n && source[j] !== '\n') {
+        const ch = source[j]
+        if (ch === '\\') {
+          j += 2
+          continue
+        }
+        if (ch === '[') inClass = true
+        else if (ch === ']') inClass = false
+        else if (ch === '/' && !inClass) break
+        j += 1
+      }
+      if (j < n && source[j] === '/') {
+        out += source.slice(i, j + 1)
+        i = j + 1
+        prev = '/'
+        continue
+      }
+    }
+    out += c
+    if (!/\s/.test(c)) prev = c
+    i += 1
+  }
+  return out
 }
 
 const read = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n')

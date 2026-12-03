@@ -23,6 +23,7 @@
 import { writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
+import { stripComments } from './rule-lint.mjs'
 
 /*
  * `--exit-zero` phải được tôn trọng KỂ CẢ ở nhánh lỗi đối số.
@@ -197,10 +198,9 @@ function listFiles(dir, out = []) {
   return out
 }
 
-/** Gỡ chú thích: một câu giải thích nhắc tên thứ bị cấm không được làm luật đỏ. */
-function stripComments(source) {
-  return source.replace(/\\/\\*[\\s\\S]*?\\*\\//g, '').replace(/(^|[^:'"\`\\\\])\\/\\/[^\\n]*/g, '$1')
-}
+/** Gỡ chú thích: một câu giải thích nhắc tên thứ bị cấm không được làm luật đỏ. Đây là ĐÚNG
+    hàm của rule-lint.mjs, chèn vào lúc sinh file - hai công cụ dùng một bản, không phải hai. */
+${stripComments.toString()}
 
 function targetFiles() {
   const inc = INCLUDE.map(globToRegExp)
