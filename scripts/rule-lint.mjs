@@ -110,7 +110,7 @@ function parseArgs(argv) {
     else if (a === '--quiet') args.quiet = true
     else if (a === '--help' || a === '-h') args.help = true
     else if (a.startsWith('--')) {
-      console.log(`Không biết cờ ${a}. Xem: node rule-lint.mjs --help`)
+      console.log(`Không biết cờ ${a}. Xem: node scripts/rule-lint.mjs --help`)
       failExit(2)
     }
   }

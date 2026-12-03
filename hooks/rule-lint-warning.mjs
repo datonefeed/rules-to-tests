@@ -33,7 +33,7 @@ try {
   const configPath = join(cwd, 'rules.json')
   if (!existsSync(configPath)) quiet()
 
-  const { runRules, validateConfig } = await import(
+  const { runRules, validateConfig, checkContract } = await import(
     new URL('../scripts/rule-lint.mjs', import.meta.url).href
   )
 
@@ -42,6 +42,19 @@ try {
     config = JSON.parse(readFileSync(configPath, 'utf8'))
   } catch {
     quiet() // rules.json hỏng là việc của rule-lint khi người ta chạy nó, không phải của hook
+  }
+  /*
+   * Version LẠ thì PHẢI NÓI, không được im.
+   *
+   * `validateConfig` trả lỗi cho cả hai trường hợp, và bản đầu gộp chúng vào một nhánh `quiet()`.
+   * Hệ quả: người dùng nâng định dạng `rules.json` lên v2, hook im hoàn toàn, và họ tưởng mọi luật
+   * vẫn đang được canh. Cấu hình HỎNG thì im là đúng (việc của `rule-lint` lúc họ chạy nó); cấu
+   * hình đúng mà công cụ quá cũ thì im là sai.
+   */
+  const contract = checkContract(config?.contract)
+  if (!contract.ok) {
+    console.log(JSON.stringify({ systemMessage: `[rules-to-tests] ${contract.message}` }))
+    process.exit(0)
   }
   if (validateConfig(config).length > 0) quiet()
 

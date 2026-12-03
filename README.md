@@ -83,7 +83,7 @@ claude plugin marketplace add datonefeed/rules-to-tests
 claude plugin install rules-to-tests@rule-tests-marketplace
 ```
 
-One step, Claude Code 2.1.292+ — inside a session:
+One step, Claude Code 2.1.275+ — inside a session:
 
 ```
 /plugin install rules-to-tests --marketplace datonefeed/rules-to-tests
@@ -151,6 +151,13 @@ other:
 Each arrow is **one line of suggested text**, never an automatic call. Turn the suggestions off
 with `PLUGIN_TRIO_HINTS=0`. File formats: [docs/interop.md](docs/interop.md) — identical in all
 three repos. Install all three: [datonefeed/claude-plugins](https://github.com/datonefeed/claude-plugins).
+
+> **About the cross-plugin hints.** `PLUGIN_TRIO_HINTS=0` turns off the **generated hint line**.
+> It does not remove the prose in the skill that says a next step exists — that is instruction for
+> the model, not a switch. Set the variable in the shell environment you launch Claude Code from.
+>
+> **Do not register two marketplaces for the same plugin.** Pick **one**: either this repo's own
+> marketplace, or the shared `datonefeed/claude-plugins`.
 
 ## Running in CI without a database
 

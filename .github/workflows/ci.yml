@@ -81,11 +81,9 @@ jobs:
         run: |
           mkdir -p tmp-ci
           node hooks/rule-lint-warning.mjs > tmp-ci/hook-home.json
-          echo "tại kho của chính nó: exit=$?"
           cd examples/loyalty-service
           cp ../../rules.json .
           node ../../hooks/rule-lint-warning.mjs > hook-ex.json
-          echo "trên ví dụ đang có vi phạm: exit=$?"
           grep -q systemMessage hook-ex.json
           rm -f rules.json hook-ex.json
 
@@ -97,11 +95,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: claude plugin validate
+      # TÊN BƯỚC NÓI ĐÚNG THỨ NÓ LÀM. Runner mặc định không có `claude`, nên bước này gần như
+      # luôn rơi vào nhánh "bỏ qua" - một bước tên "validate" mà không validate gì là đúng lớp
+      # "công cụ báo thành công trên thứ chưa kiểm" mà AGENTS.md của chính repo cấm.
+      - name: claude plugin validate (BỎ QUA nếu runner không có claude)
         run: |
           if command -v claude >/dev/null 2>&1; then
             claude plugin validate . --profile directory
           else
-            echo "Không có lệnh claude trên runner - bỏ qua bước này."
+            echo "BỎ QUA: runner không có lệnh claude. Bước này KHÔNG kiểm gì cả."
             echo "Chạy tay trước khi gửi: claude plugin validate . --profile directory"
           fi

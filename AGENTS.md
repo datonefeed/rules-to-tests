@@ -93,18 +93,40 @@ chung vào ngoại lệ này.
 
 ## Một chỗ chưa canh được, nói thẳng
 
-`tests/lib/skill-suite.mjs` và `tests/lib/feature-usage.mjs` **giống hệt nhau** ở cả ba repo của
-bộ (`html-to-code-handoff`, `ai-rules-setup`, `rules-to-tests`). Sửa ở đây thì chép sang hai
-repo kia, và khai lại `suiteSha` trong `tests/skill-meta.test.mjs` của **từng** repo.
+**SÁU file giống hệt nhau** ở cả ba repo của bộ (`html-to-code-handoff`, `ai-rules-setup`,
+`rules-to-tests`):
 
-**Nói chính xác phép kiểm đó bắt được gì** - vì bản trước của chính đoạn này nói sai, và một người
-duyệt bác bỏ nó trong 30 giây:
+```
+tests/lib/skill-suite.mjs     tests/lib/feature-usage.mjs     tests/trio-hint.test.mjs
+docs/interop.md               docs/roadmap.md                 scripts/trio-hint.mjs
+```
+
+Sửa một trong sáu file đó thì **chép sang hai repo kia trong cùng một lượt**, rồi khai lại
+`sharedSha` (và `suiteVersion` nếu đụng `skill-suite.mjs`) trong `tests/skill-meta.test.mjs`
+của **từng** repo.
+
+**Nói chính xác phép kiểm đó bắt được gì** - vì bản trước của chính đoạn này nói sai hai lần, và
+cả hai lần đều bị một người duyệt độc lập bác trong vài phút:
 
 | Tình huống | Có đỏ không |
 |---|---|
-| Sửa `skill-suite.mjs` trong một repo mà quên khai lại `suiteSha` | **có**, ngay repo đó |
-| Sửa ở một repo, khai lại sha ở đó, **quên chép sang hai repo kia** | **KHÔNG** - hai repo kia vẫn tự khớp với bản cũ của chúng |
+| Sửa một file dùng chung trong một repo mà quên khai lại `sharedSha` | **có**, ngay repo đó |
+| Thêm một script mới vào `scripts/` mà quên khai vào `scripts:` | **có** (từ v0.3.0) |
+| Sửa ở một repo, khai lại sha ở đó, **quên chép sang hai repo kia** | **KHÔNG** |
 
-Ba repo nằm rời nhau, không có vùng quét chung, nên vế thứ hai **không canh được** - chép tay là
-chép tay. Cách chặn thật là gộp vào một kho đa gói; đó là việc của v0.3. Trước mắt: sửa file dùng
-chung thì chép sang cả ba **trong cùng một lượt**, và chạy bài kiểm của cả ba.
+Ba repo nằm rời nhau, không có vùng quét chung, nên vế thứ ba **không canh được** - chép tay là
+chép tay.
+
+Hai lỗi đã xảy ra thật ở bản trước, ghi lại để không lặp:
+
+1. Đoạn này từng liệt kê **hai** file trong khi có **năm**, nên ba file chép tay không ai canh mà
+   tài liệu vẫn đọc như thể mọi thứ đều được canh.
+2. Đoạn này từng khai `feature-usage.mjs` được `suiteSha` canh. Không hề - `suiteSha` chỉ băm
+   chính `skill-suite.mjs`. Nối một dòng vào `feature-usage.mjs` và cả bộ vẫn xanh.
+
+Mục này là chỗ repo tự nói thật về giới hạn của mình. Nó mất sạch giá trị ngay khi liệt kê thiếu -
+nên **sửa nó cùng lúc với việc thêm một file dùng chung**, không để sau.
+
+Cách chặn thật là gộp ba repo vào một kho đa gói. v0.3.0 **không** làm điều đó: `claude-plugins`
+chỉ là một file khai marketplace trỏ sang ba repo riêng, nó không tạo ra vùng quét chung nào. Việc
+gộp vẫn còn ở phía trước - xem `docs/roadmap.md`.

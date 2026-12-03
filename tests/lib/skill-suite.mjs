@@ -23,7 +23,17 @@ import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
-export const SUITE_VERSION = '3'
+export const SUITE_VERSION = '6'
+
+/** Năm file GIỐNG HỆT NHAU ở cả ba repo của bộ. Xem AGENTS.md mục "Một chỗ chưa canh được". */
+export const SHARED_FILES = [
+  'tests/lib/skill-suite.mjs',
+  'tests/lib/feature-usage.mjs',
+  'tests/trio-hint.test.mjs',
+  'docs/interop.md',
+  'docs/roadmap.md',
+  'scripts/trio-hint.mjs',
+]
 
 /* ---------------------------------------------------------------- dùng chung */
 
@@ -239,6 +249,58 @@ export function registerSkillMetaTests(cfg) {
   const { root, pluginName, marketplace, skills, agents, scripts, readOnlyAgents } = cfg
   const at = (...p) => join(root, ...p)
 
+  /* ------------------------------------------- năm file chép tay, một phép canh (v0.3.0)
+   *
+   * Tới v0.3.0 bộ này có NĂM file giống hệt nhau ở ba repo, và đúng MỘT file có mã băm canh:
+   * `skill-suite.mjs`. Một người duyệt độc lập sửa từng file còn lại rồi chạy - xanh hết.
+   * Tệ hơn: AGENTS.md khai rằng `feature-usage.mjs` cũng được `suiteSha` canh. Không hề.
+   *
+   * Phép kiểm này băm CẢ NĂM. Nó vẫn KHÔNG bắt được "sửa ở một repo rồi quên chép sang hai repo
+   * kia" - ba repo nằm rời nhau, không có vùng quét chung. Đó là giới hạn thật, và AGENTS.md
+   * phải nói đúng như vậy.
+   */
+  test('mọi file chép tay giữa ba repo đều được khai mã băm', () => {
+    const declared = cfg.sharedSha ?? {}
+    const actual = {}
+    for (const rel of SHARED_FILES) {
+      actual[rel] = createHash('sha256').update(readFileSync(at(...rel.split('/')))).digest('hex').slice(0, 16)
+    }
+    assert.deepEqual(
+      actual,
+      declared,
+      'file dùng chung đã đổi mà chưa khai lại sharedSha trong tests/skill-meta.test.mjs.\n' +
+        '  Sửa file dùng chung thì phải CHÉP SANG CẢ BA REPO rồi khai lại ở từng repo.\n' +
+        '  Giá trị hiện tại:\n' +
+        Object.entries(actual)
+          .map(([k, v]) => `    '${k}': '${v}',`)
+          .join('\n')
+    )
+  })
+
+  /* ------------------------------------------- danh sách scripts phải phủ hết (v0.3.0)
+   *
+   * `scripts:` là danh sách chép tay. Thêm một script mới mà quên khai = nó không được phép
+   * kiểm nào chạm tới, im lặng. Người duyệt thêm `scripts/vo-canh.mjs` có `process.exit(7)`
+   * và không có `--exit-zero` - cả bộ vẫn xanh.
+   */
+  test('danh sách scripts phủ HẾT thư mục scripts/', () => {
+    let onDisk = []
+    try {
+      onDisk = readdirSync(at('scripts')).filter((f) => f.endsWith('.mjs')).sort()
+    } catch {
+      onDisk = []
+    }
+    const declared = [...(cfg.scripts ?? []), ...(cfg.scriptsNotChecked ?? [])].sort()
+    assert.deepEqual(
+      onDisk,
+      declared,
+      'thư mục scripts/ và danh sách khai trong tests/skill-meta.test.mjs lệch nhau.\n' +
+        '  Script không khai = không phép kiểm nào chạm tới nó.\n' +
+        '  Script cố ý không kiểm thì khai vào scriptsNotChecked kèm lý do ở chú thích.'
+    )
+  })
+
+
   /* ------------------------------------------------- một số version, bốn nơi khai (v0.3.0)
    *
    * Bản 0.2.0 khai số version ở BỐN chỗ chép tay: plugin.json, package.json, frontmatter của bản
@@ -359,9 +421,17 @@ export function registerSkillMetaTests(cfg) {
       'mcpServers', 'lspServers', 'outputStyles', 'workflows', 'experimental',
     ])
     const MARKET_KEYS = new Set(['$schema', 'name', 'description', 'owner', 'plugins', 'metadata'])
+    /* Đối chiếu code.claude.com/docs/en/plugins/marketplace-reference.md, mục "Plugin entries"
+       (bắt buộc: name, source) và mục "Display fields". Thiếu khoá có thật ở đây thì bài kiểm
+       ĐỎ OAN - đúng lớp lỗi mà chính nó được viết ra để chống. */
     const ENTRY_KEYS = new Set([
-      'name', 'source', 'description', 'version', 'author', 'keywords', 'license', 'homepage',
-      'repository', 'category', 'strict', 'icon',
+      // bắt buộc
+      'name', 'source',
+      // bảng "Plugin entries"
+      'description', 'version', 'category', 'tags', 'strict', 'relevance', 'dependencies',
+      'engines', 'defaultEnabled', 'displayName', 'metadata', 'headers', 'headersHelper',
+      // "Display fields" - đặt được ở cả entry lẫn plugin.json
+      'author', 'homepage', 'repository', 'license', 'keywords',
     ])
 
     const p = JSON.parse(read(at('.claude-plugin', 'plugin.json')))
@@ -617,6 +687,27 @@ export function registerSkillMetaTests(cfg) {
 
   /* ---------------------------------------------------------------------- hook */
 
+  test('mục hook chỉ dùng khoá đã kiểm chứng trong tài liệu', () => {
+    /* Khoá lạ trong hook bị Claude Code bỏ qua IM LẶNG, y như khoá lạ trong frontmatter. Một
+       khoá gõ sai tên trông hệt một tính năng đang chạy. Bản v0.3.0 có `statusMessage` lọt vào
+       mà bảng tính năng không có dòng nào về nó - một người duyệt độc lập tìm ra. */
+    const HOOK_KEYS = new Set(['type', 'command', 'timeout'])
+    const cfgHooks = JSON.parse(read(at('hooks', 'hooks.json')))
+    for (const [event, groups] of Object.entries(cfgHooks.hooks ?? {})) {
+      for (const g of groups) {
+        for (const h of g.hooks ?? []) {
+          for (const k of Object.keys(h)) {
+            assert.ok(
+              HOOK_KEYS.has(k),
+              `hooks.json (${event}): khoá "${k}" chưa có trong docs/claude-code-features.md. ` +
+                'Luật của repo: khoá không xác nhận được thì KHÔNG dùng.'
+            )
+          }
+        }
+      }
+    }
+  })
+
   test('hook không chặn, không ghi vào dự án, không gọi mạng', () => {
     const file = at('hooks', 'hooks.json')
     if (!existsSync(file)) return
@@ -858,7 +949,8 @@ export function registerSkillMetaTests(cfg) {
      * "biến luật hay quên thành bài kiểm", nên nó phải tự áp cho chính mình.
      */
     const rows = read(at('docs', 'claude-code-features.md')).split('\n').filter((l) => /^\| F\d+ \|/.test(l)).length
-    for (const file of ['CHANGELOG.md', 'README.md', 'CONTRIBUTING.md', 'AGENTS.md']) {
+    for (const file of ['CHANGELOG.md', 'README.md', 'README.vi.md', 'CONTRIBUTING.md', 'AGENTS.md']) {
+      if (!existsSync(at(file))) continue
       const text = read(at(file))
       for (const m of text.matchAll(/(\d+)\s+tính năng/g)) {
         assert.equal(Number(m[1]), rows, `${file}: nói "${m[0]}" nhưng bảng có ${rows} dòng`)

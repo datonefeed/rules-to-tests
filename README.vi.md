@@ -284,6 +284,13 @@ Mỗi mũi tên là **một dòng chữ gợi ý**, không bao giờ là một l
 `PLUGIN_TRIO_HINTS=0`. Định dạng file: [docs/interop.md](docs/interop.md) - giống hệt nhau ở cả
 ba repo. Cài cả bộ: [datonefeed/claude-plugins](https://github.com/datonefeed/claude-plugins).
 
+> **Về gợi ý chéo.** `PLUGIN_TRIO_HINTS=0` tắt **dòng gợi ý** do script sinh ra. Nó không xoá
+> được phần văn trong skill nói rằng bước tiếp theo tồn tại - đó là hướng dẫn cho mô hình, không
+> phải thứ bật tắt được. Đặt biến này ở môi trường shell nơi bạn khởi chạy Claude Code.
+>
+> **Đừng đăng ký hai marketplace cho cùng một plugin.** Chọn **một** đường: hoặc marketplace
+> riêng của repo này, hoặc marketplace chung `datonefeed/claude-plugins`.
+
 ## Đóng góp
 
 Xem [CONTRIBUTING.md](CONTRIBUTING.md) và [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).

@@ -1,8 +1,9 @@
 # Hợp đồng file giữa ba plugin
 
 > **File này giống hệt nhau ở cả ba repo** `html-to-code-handoff`, `ai-rules-setup`,
-> `rules-to-tests`. Sửa ở đây thì chép sang hai repo kia trong cùng một lượt - có bài kiểm canh
-> việc khai lại mã băm, nhưng **không** có gì canh việc quên chép (xem mục cuối `AGENTS.md`).
+> `rules-to-tests`. Sửa ở đây thì chép sang hai repo kia **trong cùng một lượt**. Từ v0.3.0 file
+> này nằm trong `sharedSha` nên sửa mà quên khai lại mã băm là ĐỎ ngay tại repo đó - nhưng **không**
+> có gì canh việc quên chép sang hai repo kia (xem mục cuối `AGENTS.md`).
 
 Ba plugin **không gọi nhau**. Chúng chỉ đọc và ghi file theo ba hợp đồng dưới đây. Hệ quả:
 
@@ -23,8 +24,18 @@ không được đoán:
 | Tình huống | Phải làm |
 |---|---|
 | Đúng version đang hỗ trợ | đọc bình thường |
-| **Thiếu** dấu version | coi là `v1`, in một dòng NHẮC nói rõ đang đoán, vẫn chạy tiếp. Lý do: file sinh trước v0.3.0 không có dấu này, và làm đỏ chúng là phạt người dùng vì thứ họ không gây ra |
+| **Thiếu** dấu version | coi là `v1` và **chạy tiếp**. File sinh trước v0.3.0 không có dấu này; làm đỏ chúng là phạt người dùng vì thứ họ không gây ra. Có nói ra hay không thì tuỳ số lượng - xem bảng ngay dưới |
 | **Khác** version đang hỗ trợ | **DỪNG**, in version đọc được, version hỗ trợ được, và nói rõ cần nâng cái nào. Không đọc tiếp, không đoán |
+
+**Thiếu dấu version thì bên nào nói, bên nào im** - khác nhau, và khác nhau có lý do:
+
+| Bên đọc | Khi thiếu khai | Vì sao |
+|---|---|---|
+| `check-parity.mjs` | in **một** dòng NHẮC | một lượt chạy đọc một hoặc vài bảng, một dòng nhắc là vừa |
+| `rule-lint.mjs` | in **một** dòng NHẮC | một dự án có đúng một `rules.json` |
+| `check-memory-links.mjs` | **im lặng** | một kho ghi nhớ có hàng chục file; nhắc từng file một biến cả kho thành một trang cảnh báo, và một công cụ ồn thì bị tắt |
+
+Khác version thì **cả ba đều DỪNG**, không có ngoại lệ nào.
 
 Trường hợp thứ ba là điều quan trọng nhất của cả trang này. Một công cụ đọc nhầm định dạng mới
 bằng luật cũ sẽ ra kết quả **trông hợp lý mà sai** - và đó là loại sai không ai kiểm.

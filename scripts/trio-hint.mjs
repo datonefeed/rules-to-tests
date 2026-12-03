@@ -19,6 +19,8 @@
  *   PLUGIN_TRIO_HINTS=0 node scripts/trio-hint.mjs …     # im lặng
  */
 
+import { pathToFileURL } from 'node:url'
+
 /* Khoá = tên plugin kế tiếp. Mỗi mục: lệnh gõ, và lệnh cài nếu chưa có. */
 const NEXT = {
   'rules-to-tests': {
@@ -82,8 +84,11 @@ const HELP = `trio-hint.mjs - in MỘT dòng gợi ý bước tiếp theo của 
   Cờ lạ: báo ra stderr rồi chạy tiếp, KHÔNG thoát khác 0.`
 
 /* Chỉ chạy khi được gọi thẳng, không chạy khi được import vào bài kiểm. */
+/* So ĐƯỜNG DẪN ĐẦY ĐỦ, không so tên file. Bản đầu so phần đuôi, nên một file khởi chạy tên
+   `hint.mjs` hay `o-hint.mjs` cũng làm module này tự chạy khi nó chỉ được import. */
 const calledDirectly =
-  process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/').split('/').pop())
+  process.argv[1] !== undefined &&
+  import.meta.url === pathToFileURL(process.argv[1]).href
 
 if (calledDirectly) {
   const args = parse(process.argv.slice(2))
