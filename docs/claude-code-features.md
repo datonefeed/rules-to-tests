@@ -44,7 +44,7 @@ node tests/lib/feature-usage.mjs --write   # sinh lại file này từ repo
 | F21 | Hook thoát 2 CHẶN ở các sự kiện chặn được (`Stop`, `PreToolUse`…) | [Có](https://code.claude.com/docs/en/hooks.md) | - | biết để KHÔNG dùng - hook của gói luôn thoát 0 |
 | F22 | Tắt riêng một hook mà vẫn giữ nó trong cấu hình | **chưa xác nhận** | - | **không dùng** - xem cách thay thế bên dưới |
 | F23 | Hook của plugin chạy ngay khi plugin được bật, không chờ skill | [Có](https://code.claude.com/docs/en/plugins/components.md) | - | README, mục hook |
-| F24 | `${CLAUDE_PLUGIN_ROOT}` trong thân skill / agent và trong lệnh hook | [Có](https://code.claude.com/docs/en/plugins/manifest-reference.md) | - | `skills/lint`, `skills/new`, `hooks/hooks.json` |
+| F24 | `${CLAUDE_PLUGIN_ROOT}` trong thân skill / agent và trong lệnh hook | [Có](https://code.claude.com/docs/en/plugins/manifest-reference.md) | - | `skills/choose`, `skills/lint`, `skills/new`, `hooks/hooks.json` |
 | F25 | `${CLAUDE_SKILL_DIR}` = thư mục chứa SKILL.md, **không phải** gốc plugin | [Có](https://code.claude.com/docs/en/skills.md) | - | không dùng - script nằm ở gốc plugin, nên dùng `${CLAUDE_PLUGIN_ROOT}` |
 | F26 | Biến `${…}` KHÔNG có trong môi trường lệnh Bash mà Claude chạy | [Có](https://code.claude.com/docs/en/plugins/manifest-reference.md) | - | vì sao hook đọc `process.env`, không nội suy chuỗi |
 | F27 | Chèn kết quả lệnh vào thân skill bằng cú pháp `!` + lệnh trong dấu huyền | [Có](https://code.claude.com/docs/en/skills.md) | - | `lint`, `new` |

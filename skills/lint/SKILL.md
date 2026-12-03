@@ -8,7 +8,7 @@ effort: high
 paths: rules.json, **/rules.json
 argument-hint: "[mã luật, ví dụ ARCH-01 - bỏ trống thì chạy hết]"
 arguments: ruleId
-allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-lint.mjs" *)
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-lint.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/read-doc.mjs" *)
 ---
 
 # Chạy bộ luật của dự án
@@ -122,3 +122,16 @@ vào một skill như ở trên.
 
 Mẫu đầy đủ: [ci.template.yml](../../templates/ci.template.yml) ·
 [ci-without-db.md](../../references/ci-without-db.md).
+
+---
+
+## Không mở được file tham khảo?
+
+Thư mục plugin nằm ngoài thư mục làm việc, nên khi chạy không tương tác (`claude -p`, CI) lệnh đọc
+các liên kết `references/`, `templates/`, `docs/` ở trên bị từ chối. Khi đó in file ra bằng:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/read-doc.mjs" references/<tên-file>.md
+```
+
+Không bỏ qua hướng dẫn rồi đoán - một bước làm thiếu hướng dẫn trông y hệt một bước làm đúng.

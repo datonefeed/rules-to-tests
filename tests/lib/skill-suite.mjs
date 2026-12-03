@@ -21,9 +21,9 @@ import { join, dirname, resolve, relative, basename } from 'node:path'
 import { execFileSync, spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
-export const SUITE_VERSION = '9'
+export const SUITE_VERSION = '10'
 
 /** SÁU file GIỐNG HỆT NHAU ở cả ba repo của bộ. Xem AGENTS.md mục "Một chỗ chưa canh được". */
 export const SHARED_FILES = [
@@ -33,6 +33,7 @@ export const SHARED_FILES = [
   'docs/interop.md',
   'docs/roadmap.md',
   'scripts/trio-hint.mjs',
+  'scripts/read-doc.mjs',
 ]
 
 /* ---------------------------------------------------------------- dùng chung */
@@ -606,6 +607,44 @@ export function registerSkillMetaTests(cfg) {
         )
       }
     }
+  })
+
+  /* ------------------------------------------ tài liệu của plugin đọc được khi chạy không tương tác
+   *
+   * Thư mục plugin luôn nằm ngoài thư mục làm việc, và đọc ngoài thư mục làm việc phải được duyệt.
+   * Với `claude -p` không ai duyệt, nên mọi liên kết `references/…` trong skill bị từ chối đọc - một
+   * người dùng thử độc lập gặp: skill `scan` chạy tiếp mà không có hướng dẫn của chính nó. Cách sửa
+   * là `scripts/read-doc.mjs`, chạy bằng luật `Bash(node "${CLAUDE_PLUGIN_ROOT}/…")` - luật Bash là chỗ
+   * DUY NHẤT tài liệu chính thức xác nhận biến được thay - và chỉ đọc trong thư mục tài liệu.
+   */
+  test('read-doc chỉ đọc trong thư mục tài liệu của plugin, không ra ngoài được', async () => {
+    const { resolveDoc } = await import(pathToFileURL(at('scripts', 'read-doc.mjs')).href)
+    for (const bad of ['../AGENTS.md', 'references/../AGENTS.md', 'AGENTS.md', 'scripts/read-doc.mjs',
+      '/etc/passwd', 'C:/Windows/win.ini', '', 'references']) {
+      assert.ok(resolveDoc(bad, root).error, `read-doc phải từ chối "${bad}"`)
+    }
+    const anyDoc = readdirSync(at('references')).find((f) => f.endsWith('.md'))
+    assert.ok(resolveDoc(`references/${anyDoc}`, root).path, 'file tham khảo thật phải đọc được')
+  })
+
+  test('skill nào trỏ tới tài liệu thì phải có đường in tài liệu khi lệnh đọc bị từ chối', async () => {
+    const { resolveDoc } = await import(pathToFileURL(at('scripts', 'read-doc.mjs')).href)
+    const missing = []
+    const unreadable = []
+    for (const name of skills) {
+      const text = read(at('skills', name, 'SKILL.md'))
+      const links = [...text.matchAll(/\]\(\.\.\/\.\.\/([^)#\s]+)/g)].map((m) => m[1])
+      if (links.length === 0) continue
+      /* Tìm dòng LỆNH trong THÂN skill, không phải một chữ ở đâu cũng được: dòng `allowed-tools` trong
+         frontmatter cũng chứa 'scripts/read-doc.mjs', nên bản đầu của bài kiểm này vẫn xanh khi gỡ cả
+         mục hướng dẫn khỏi thân skill - lộ ra lúc làm sai thử. */
+      const body = text.replace(/^---[\s\S]*?\n---/, '')
+      if (!/^\s*node "\$\{CLAUDE_PLUGIN_ROOT\}\/scripts\/read-doc\.mjs"/m.test(body)) missing.push(`skills/${name}`)
+      /* Liên kết trỏ vào chỗ read-doc không đọc được thì trong `claude -p` nó là liên kết chết. */
+      for (const l of links) if (resolveDoc(l, root).error) unreadable.push(`skills/${name} -> ${l}`)
+    }
+    assert.deepEqual(missing, [], 'skill có liên kết tài liệu mà không chỉ cách in nó qua read-doc.mjs')
+    assert.deepEqual(unreadable, [], 'skill trỏ tới file mà read-doc.mjs không in được')
   })
 
   test('đối số TUỲ CHỌN không được nằm trong dòng chèn `!`', () => {

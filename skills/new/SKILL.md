@@ -4,7 +4,7 @@ description: Biến một luật mô tả bằng lời thành thứ chạy đư�
 when_to_use: Gõ tay khi đã chốt là luật này đáng dựng. Skill này GHI FILE vào dự án nên không tự kích hoạt.
 argument-hint: "<câu luật, viết bằng lời của bạn>"
 disable-model-invocation: true
-allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-lint.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/new-rule-test.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/trio-hint.mjs" *)
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-lint.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/new-rule-test.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/trio-hint.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/read-doc.mjs" *)
 effort: high
 ---
 
@@ -183,3 +183,16 @@ sau - vì sao luật này có, nó đã hỏng thế nào. Chỗ đó thuộc v�
 
 Dòng gợi ý đã được tính sẵn ở đầu skill này. In nó ra **khi luật vừa dựng đến từ một bài học
 đáng nhớ giữa các phiên**. Phần chèn rỗng thì đừng in - người dùng đã tắt gợi ý.
+
+---
+
+## Không mở được file tham khảo?
+
+Thư mục plugin nằm ngoài thư mục làm việc, nên khi chạy không tương tác (`claude -p`, CI) lệnh đọc
+các liên kết `references/`, `templates/`, `docs/` ở trên bị từ chối. Khi đó in file ra bằng:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/read-doc.mjs" references/<tên-file>.md
+```
+
+Không bỏ qua hướng dẫn rồi đoán - một bước làm thiếu hướng dẫn trông y hệt một bước làm đúng.

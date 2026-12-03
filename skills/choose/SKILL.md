@@ -3,6 +3,7 @@ name: choose
 description: Quyết định một luật có đáng biến thành bài kiểm tự động hay không, và nếu đáng thì thuộc kiểu nào trong bốn kiểu kiểm được (cấm một mẫu, bắt buộc một mẫu, hai nơi phải giống hệt, ngưỡng). Chặn cả hai hướng sai - đóng đinh một luật chưa ai vi phạm, và cố kiểm một luật phải hiểu ý định mới phán được.
 when_to_use: Khi người dùng nói một luật lại bị phá, hỏi có nên viết test cho một quy ước, hỏi luật kiến trúc nên canh thế nào, hoặc đang cân nhắc thêm một phép kiểm vào CI. Cũng dùng khi người dùng định viết lại một luật vào tài liệu lần thứ ba.
 effort: medium
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/read-doc.mjs" *)
 ---
 
 # Luật này có đáng thành bài kiểm không
@@ -85,3 +86,16 @@ khi bạn tự viết bài kiểm tay. Thêm: [limitations - khi nào đừng ti
 - Bạn đang muốn viết một bài kiểm **chức năng** (tính đúng số, gọi đúng API). Đây là luật về **hình
   dạng của mã nguồn**, không phải về hành vi lúc chạy.
 - Việc này đã có công cụ chuyên dụng làm tốt hơn.
+
+---
+
+## Không mở được file tham khảo?
+
+Thư mục plugin nằm ngoài thư mục làm việc, nên khi chạy không tương tác (`claude -p`, CI) lệnh đọc
+các liên kết `references/`, `templates/`, `docs/` ở trên bị từ chối. Khi đó in file ra bằng:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/read-doc.mjs" references/<tên-file>.md
+```
+
+Không bỏ qua hướng dẫn rồi đoán - một bước làm thiếu hướng dẫn trông y hệt một bước làm đúng.

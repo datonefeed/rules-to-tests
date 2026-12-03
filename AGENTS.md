@@ -93,15 +93,16 @@ chung vào ngoại lệ này.
 
 ## Một chỗ chưa canh được, nói thẳng
 
-**SÁU file giống hệt nhau** ở cả ba repo của bộ (`html-to-code-handoff`, `ai-rules-setup`,
+**BẢY file giống hệt nhau** ở cả ba repo của bộ (`html-to-code-handoff`, `ai-rules-setup`,
 `rules-to-tests`):
 
 ```
 tests/lib/skill-suite.mjs     tests/lib/feature-usage.mjs     tests/trio-hint.test.mjs
 docs/interop.md               docs/roadmap.md                 scripts/trio-hint.mjs
+scripts/read-doc.mjs
 ```
 
-Sửa một trong sáu file đó thì **chép sang hai repo kia trong cùng một lượt**, rồi khai lại
+Sửa một trong bảy file đó thì **chép sang hai repo kia trong cùng một lượt**, rồi khai lại
 `sharedSha` (và `suiteVersion` nếu đụng `skill-suite.mjs`) trong `tests/skill-meta.test.mjs`
 của **từng** repo.
 
