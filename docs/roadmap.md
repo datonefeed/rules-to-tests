@@ -14,8 +14,8 @@ Nguyên tắc chung khi hoãn: **thà làm một thứ hẹp mà đúng, còn h�
 | # | Thứ chưa làm | Vì sao hoãn | Dấu hiệu đã tới lúc làm |
 |---|---|---|---|
 | 1 | **Đọc thiết kế bằng bộ phân tích cú pháp (AST)** thay cho mẫu chuỗi | Mẫu chuỗi hỏng theo cách **nhìn thấy được** (dòng lạ trong bảng) chứ không hỏng im lặng. AST đúng hơn nhưng kéo theo một phụ thuộc nặng, và luật số một của gói là không thêm phụ thuộc. | Khi có người chuyển **hàng chục màn mỗi tháng** từ cùng một công cụ, tức chi phí sai của mẫu chuỗi vượt chi phí nuôi một bộ phân tích |
-| 2 | **Pha 4 tự động bằng trình duyệt không giao diện** | Pha 4 tồn tại để **người nhìn thấy** cái mà bảng đã bỏ sót. Tự động hoá nó là biến nó thành một bài kiểm nữa - và bài kiểm chỉ bắt được thứ người viết đã nghĩ tới, đúng cái mà pha này sinh ra để chống | Khi đã có một bộ kịch bản ổn định chạy tay nhiều lần, tức là đã biết chính xác cần nhìn gì |
-| 3 | **Nối sâu với công cụ thiết kế qua MCP** | Máy chủ MCP của công cụ thiết kế trả về cây node, không trả về **nghiệp vụ**. Phần đắt nhất của gói là cột "hành vi đúng phải là gì", và cây node không nói được điều đó | Khi nguồn thiết kế bắt đầu kèm mã hành vi đọc được qua MCP, chứ không chỉ hình |
+| 2 | **Pha 4 tự động bằng trình duyệt không giao diện** | Pha 4 tồn tại để **người nhìn thấy** cái mà bảng đã bỏ sót. Tự động hoá nó là biến nó thành một bài kiểm nữa - và bài kiểm chỉ bắt được thứ người viết đã nghĩ tới, đúng cái mà pha này sinh ra để chống | **Đã tới (chốt 2026-12-03):** hướng C dưới đây chụp màn tự động làm bằng chứng cho cổng XONG. Nhìn tận mắt vẫn là việc của Pha 4 - ảnh chụp là sàn, không thay mắt người |
+| 3 | **Nối sâu với công cụ thiết kế qua MCP** | Máy chủ MCP của công cụ thiết kế trả về cây node, không trả về **nghiệp vụ**. Phần đắt nhất của gói là cột "hành vi đúng phải là gì", và cây node không nói được điều đó | Khi nguồn thiết kế bắt đầu kèm mã hành vi đọc được qua MCP, chứ không chỉ hình. Bản Claude Design riêng đóng 2026-12-14 - gói không phụ thuộc MCP của nó; đường file (`.zip` xuất từ Claude) là đường chính |
 | 4 | **Sinh hợp đồng API từ bản thiết kế** | Thiết kế nói màn cần **gì**, không nói máy chủ trả về **thế nào**. Sinh ra một hợp đồng từ nguồn không chứa thông tin đó là bịa, và bịa một cách thuyết phục | Khi nguồn thiết kế khai sẵn hình dạng dữ liệu, không phải chỉ khai chỗ hiển thị |
 | 5 | **Thử phá có chủ đích (chaos)** trên bản dựng | Phải có môi trường chạy thật và dữ liệu thật mới làm được. Gói này cố tình không đụng tới hai thứ đó | Khi dự án đã có môi trường thử dùng được và một bộ dữ liệu bẩn thật |
 | 6 | **Một máy chủ MCP riêng cho bộ ba** | MCP là giao thức cho thứ chạy liên tục và giữ trạng thái. Ba công cụ ở đây là **script chạy rồi thoát**, đọc và ghi file. Gói MCP lên trên chỉ thêm một tầng phải nuôi | Khi có thứ cần giữ trạng thái giữa các lượt gọi - ví dụ một kho bảng đối chiếu dùng chung |
@@ -32,10 +32,22 @@ Mục này **đã quyết sẽ làm**, khác với bảng "Hoãn" ở trên. Ch�
 năng Claude Code mà một mục cần phải được **xác nhận trong tài liệu chính thức trước khi làm** - mục
 nào chưa xác nhận được thì không làm phần đó, theo đúng luật của repo.
 
-**Thứ tự:** 8 → 3 → C → 4 → 5 → 2 → 1 → 6 → 7 → 9. Cổng duyệt (8) và sổ quyết định (3) là nền
-để `build` biết được dựng màn nào và không hỏi lại câu đã trả lời; có `build` rồi mới có thứ để dựng
-lại theo phần đổi, báo cáo, và chạy cả thư mục. Ba mục cuối phụ thuộc tính năng hoặc quyền truy cập
-chưa xác nhận được, nên đi sau cùng.
+**Bối cảnh nguồn thiết kế.** Bản Claude Design riêng (claude.ai/design) đóng ngày 2026-12-14 và
+chuyển vào Claude dưới dạng artifact ([bài hỗ trợ](https://support.claude.com/en/articles/17440474)).
+Gói **không** phụ thuộc máy chủ MCP của bản riêng đó. Hai đường lấy thiết kế, không cần MCP:
+
+- **Xuất file:** *Share → Project HTML → Project archive → Export* ra một file `.zip` chứa mọi file
+  của dự án (theo bài hỗ trợ trên). Dùng được mọi nơi, kể cả CI.
+- **Nút "Hand off to Claude Code":** tạo một câu lệnh có link artifact cho Claude Code, kèm ô thêm chỉ
+  dẫn. Điều này **quan sát được trên giao diện, chưa có trong bài hỗ trợ trên** - mục 7 và 10 phải
+  xác nhận trước khi dựa vào nó. Link chỉ mở được bởi người cùng tổ chức đã được chia sẻ, nên **không
+  link artifact nào được nằm trong repo công khai**, kể cả ví dụ và benchmark; CI dùng bản `.zip`.
+
+**Thứ tự:** 8 → 10 → 7 → 3 → C → 4 → 5 → 2 → 1 → 6 → 9 → 11. Cổng duyệt (8), tự kích hoạt khi bàn
+giao (10), nguồn link (7) và sổ quyết định (3) là cửa vào và nền của `build` - từ khi thiết kế chuyển
+vào Claude, bàn giao bằng link là đường người dùng thật đi. Có `build` rồi mới có thứ để dựng lại
+theo phần đổi, báo cáo, chạy cả thư mục và so với thiết kế; tối ưu model, Figma và việc mời cộng đồng
+đi sau cùng.
 
 ### C. Lệnh `/html-to-code-handoff:build` - v0.5, sau benchmark Pha 2
 
@@ -48,23 +60,22 @@ chưa xác nhận được, nên đi sau cùng.
     danh sách - không hạ tiêu chuẩn để qua.
   - Chỉ được ghi "tự động, chuẩn chỉ" vào README khi **kịch bản D** của benchmark đạt **0 lần tuyên bố
     xong khi còn thiếu**, trên màn có bẫy MỚI mà agent không được xem đáp án.
-- **Phụ thuộc:** benchmark Pha 2 (kịch bản A làm mốc, màn có bẫy làm bài nghiệm thu); mục 8; mục 3.
+- **Phụ thuộc:** benchmark Pha 2 (kịch bản A làm mốc, màn có bẫy làm bài nghiệm thu); mục 8, 10, 7, 3.
 - **Cần xác nhận trong tài liệu Claude Code:** cách điều khiển trình duyệt để chụp màn (trình duyệt
   tích hợp, Claude in Chrome, hay Playwright của chính dự án) và cái nào dùng được khi chạy `claude -p`.
 
 ### 1. Thiết kế làm thước đo (design-as-oracle)
 
-- **Mô tả:** chạy bản thiết kế HTML và màn đã code với **cùng một chuỗi thao tác**, so trạng thái và
-  ảnh chụp sau từng bước. Chỗ lệch là chỗ thiếu.
+- **Mô tả:** chạy bản thiết kế HTML (bản xuất HTML) và màn đã code với **cùng một chuỗi thao tác**,
+  so trạng thái và ảnh chụp sau từng bước. Chỗ lệch là chỗ thiếu.
 - **Phụ thuộc:** bước chụp màn của C; danh sách trạng thái và mã `@parity` trong bảng.
-- **Cần xác nhận:** như C (điều khiển trình duyệt), cộng việc chạy được mã hành vi nhúng của file
-  thiết kế ngoài công cụ đã sinh ra nó.
+- **Cần xác nhận:** như C (điều khiển trình duyệt), cộng việc bản xuất HTML chạy được ngoài Claude.
 
 ### 2. Chế độ thư mục
 
-- **Mô tả:** quét toàn bộ thư mục thiết kế, tách thành phần dùng chung để dựng trước, xếp thứ tự màn
+- **Mô tả:** quét toàn bộ thiết kế, tách thành phần dùng chung để dựng trước, xếp thứ tự màn
   (chung → danh sách → chi tiết → form), mỗi màn một subagent chạy song song.
-- **Phụ thuộc:** C ổn định trên từng màn; mục 3 (quyết định dùng chung); mục 8 (chỉ dựng màn đã duyệt).
+- **Phụ thuộc:** C ổn định trên từng màn; mục 3; mục 8.
 - **Cần xác nhận:** subagent chạy song song; cô lập mỗi subagent bằng worktree riêng - chỉ dùng nếu
   tài liệu xác nhận.
 
@@ -73,37 +84,47 @@ chưa xác nhận được, nên đi sau cùng.
 - **Mô tả:** mỗi câu hỏi nghiệp vụ hỏi MỘT lần, câu trả lời áp cho mọi màn và mọi lần chạy sau.
   Định dạng có version, nối được với `lessons v1` của `ai-rules-setup` - một hợp đồng mới khai trong
   `docs/interop.md`, theo đúng cách ba hợp đồng hiện có.
-- **Phụ thuộc:** không - đi được ngay sau mục 8.
+- **Phụ thuộc:** không.
 - **Cần xác nhận:** không cần tính năng Claude Code mới; chỉ là định dạng file.
 
 ### 4. Dựng lại theo phần thay đổi
 
-- **Mô tả:** thiết kế có bản mới thì so danh sách hành vi cũ / mới, chỉ dựng lại các dòng bị ảnh hưởng.
+- **Mô tả:**
+  - Lúc dựng, ghi mã băm từng file thiết kế. Lần sau so mã băm để biết file nào đổi, chỉ quét lại
+    file đó, rồi so danh sách hành vi cũ / mới.
+  - Chỉ đổi giao diện → chụp màn và so lại. Đổi hành vi → đánh dấu dòng "THAY ĐỔI", hỏi câu mới nếu
+    có, chỉ dựng lại phần đó.
+  - Kiểm thay đổi ở ba thời điểm: đầu mỗi lệnh của plugin; hook mở phiên (chỉ cảnh báo, không chặn);
+    CI khi có commit `.zip` thiết kế mới (ghi nhận xét lên PR).
 - **Phụ thuộc:** mục 8 (mã băm bản đã duyệt cho biết "cũ" là bản nào); C.
-- **Cần xác nhận:** không cần tính năng mới.
+- **Cần xác nhận:** sự kiện hook mở phiên dùng được cho việc chỉ cảnh báo (gói đang dùng
+  `SessionStart` ở `ai-rules-setup`, đã có trong bảng tính năng); cách ghi nhận xét lên PR từ CI
+  thuộc GitHub, không thuộc Claude Code.
 
 ### 5. Báo cáo HTML cho người không code
 
-- **Mô tả:** ảnh thiết kế và ảnh màn thật đặt cạnh nhau theo từng trạng thái; câu hỏi nghiệp vụ có ô
-  chọn; nút duyệt cho từng chỗ lệch.
-- **Phụ thuộc:** bước chụp màn của C; mục 3 (câu hỏi); mục 8 (duyệt).
-- **Cần xác nhận:** câu trả lời trong báo cáo quay về file của dự án bằng đường nào. Một file HTML
-  tĩnh ghi ngược vào `QUYET-DINH.md` thì không cần tính năng mới; cách khác thì phải xác nhận trước.
+- **Mô tả:** ảnh thiết kế (bản xuất PNG) và ảnh màn thật đặt cạnh nhau theo từng trạng thái; câu hỏi
+  nghiệp vụ có ô chọn; nút duyệt cho từng chỗ lệch.
+- **Phụ thuộc:** bước chụp màn của C; mục 3; mục 8.
+- **Cần xác nhận:** xuất PNG từ Claude (chưa có trong bài hỗ trợ đã dẫn); câu trả lời trong báo cáo
+  quay về file của dự án bằng đường nào - file HTML tĩnh ghi ngược vào `QUYET-DINH.md` thì không cần
+  tính năng mới.
 
 ### 6. Chia model theo bước, có trần chi phí
 
 - **Mô tả:** điền bảng dùng model nhỏ, dựng dùng model vừa, chấm dùng model mạnh nhất; mỗi lần chạy
   có trần chi phí.
 - **Phụ thuộc:** C; số đo chi phí từ benchmark Pha 2.
-- **Cần xác nhận:** khoá chọn model trong frontmatter skill / agent; cách đo hoặc chặn chi phí của
-  một lượt chạy.
+- **Cần xác nhận:** khoá chọn model trong frontmatter skill / agent; cách đo hoặc chặn chi phí một
+  lượt chạy.
 
-### 7. Theo dõi thư mục thiết kế
+### 7. Nguồn là link artifact
 
-- **Mô tả:** thiết kế có bản mới thì tự chạy `scan`.
-- **Phụ thuộc:** mục 4 và 8.
-- **Cần xác nhận:** tính năng theo dõi file; quyền MCP Claude Design (hiện vẫn **403** - token đăng
-  nhập không mang quyền Claude Design, xem `references/source-claude-design.md`).
+- **Mô tả:** `scan` nhận link từ nút Hand off, tải file về `design/`, ghi lại link + mã băm từng file.
+- **Phụ thuộc:** mục 10d (`design/sources.json`).
+- **Cần xác nhận:** trên máy chạy Claude Code, link artifact được đọc bằng công cụ gì - ghi lại đúng
+  cách xác nhận, không đoán; MỘT link có đọc được hết mọi trang của một dự án nhiều trang không; người
+  chạy cần quyền gì (cùng tổ chức, được chia sẻ).
 
 ### 8. Cổng duyệt thiết kế
 
@@ -113,17 +134,39 @@ chưa xác nhận được, nên đi sau cùng.
   - File thiết kế sửa sau khi duyệt thì tự chuyển "chờ duyệt lại".
   - Chế độ `scan` chỉ đọc cho cả thư mục, để soát thiếu trạng thái, mâu thuẫn giữa các màn, và câu
     hỏi nghiệp vụ **trước** khi duyệt.
-- **Phụ thuộc:** mở rộng dòng `Người duyệt` vừa có ở v0.3.0 (một màn) thành manifest cả thư mục.
+- **Phụ thuộc:** mở rộng dòng `Người duyệt` đã có ở v0.3.0 (một màn) thành manifest cả thư mục.
   Nối với mục 4.
 - **Cần xác nhận:** không cần tính năng mới.
 
 ### 9. Figma làm nguồn (qua Figma MCP)
 
-- **Mô tả:** đọc thiết kế thẳng từ Figma thay vì từ file HTML xuất ra.
-- **Phụ thuộc:** làm sau mục 1–8.
-- **Cần xác nhận:** quyền truy cập Figma MCP (hiện cần đăng nhập), và dữ liệu nó trả về có mang
-  **nghiệp vụ** hay chỉ mang cây hình. Chỉ có cây hình thì nó ngang một ảnh tĩnh, và
-  `references/source-image-only.md` đã nói cách xử lý.
+- **Mô tả:** đọc thiết kế thẳng từ Figma.
+- **Phụ thuộc:** để sau.
+- **Cần xác nhận:** quyền truy cập Figma MCP, và dữ liệu nó trả về có mang **nghiệp vụ** hay chỉ mang
+  cây hình. Chỉ có cây hình thì nó ngang một ảnh tĩnh - `references/source-image-only.md` đã nói cách
+  xử lý.
+
+### 10. Tự kích hoạt khi bàn giao
+
+- **a) Skill nhận diện câu lệnh bàn giao:** `description` / `when_to_use` chứa cụm "Implement this
+  design in this codebase" và "claude.ai/code/artifact". Đo tỷ lệ tự kích hoạt bằng
+  `claude plugin eval`, có cả ca nên và ca không nên kích hoạt.
+- **b) Hook `UserPromptSubmit` tuỳ chọn:** thấy link artifact thiết kế thì chèn chỉ dẫn "chạy quy
+  trình parity trước khi code", không chặn; có ghi cách tắt.
+- **c) Mẫu luật đội cho `ai-rules-setup`:** "mọi link bàn giao thiết kế đi qua quy trình parity".
+- **d) `design/sources.json`:** liệt kê nhiều nguồn (link hoặc `.zip`) kèm mã băm bản đã dùng, để chạy
+  lại không cần dán lại.
+- **Phụ thuộc:** b dựa vào a; d là nền của mục 7.
+- **Cần xác nhận:** hook `UserPromptSubmit` được phép chèn ngữ cảnh (tài liệu hooks); khuôn câu lệnh
+  thật mà nút Hand off sinh ra.
+
+### 11. Mời cộng đồng (nhãn `help wanted` trong `issues-draft.md`)
+
+- **Mô tả:** kiểm khả năng truy cập trong danh sách soát của vai chấm (bàn phím, nhãn ô nhập, tương
+  phản); đo chất lượng câu hỏi nghiệp vụ (đúng chỗ cần quyết, không thừa); mẫu cho Vue / Svelte /
+  Angular.
+- **Phụ thuộc:** không - mở được bất cứ lúc nào, nhưng cần người duyệt đóng góp.
+- **Cần xác nhận:** không cần tính năng mới.
 
 ---
 
@@ -136,7 +179,7 @@ chưa xác nhận được, nên đi sau cùng.
 | Repo marketplace chung | xong - `claude-plugins`, trỏ tới ba repo riêng |
 | Mã truy vết `@parity: BEH-xx` | xong - tuỳ chọn, `check-parity.mjs --trace` |
 | README tiếng Anh + bản tiếng Việt | xong |
-| Nguồn thiết kế qua MCP | **chưa mở được** - xem mục "Nguồn thiết kế" ở README |
+| Nguồn thiết kế qua MCP | **không làm** - bản Claude Design riêng đóng 2026-12-14; lấy thiết kế bằng file `.zip` xuất từ Claude, xem mục "Hướng đã chốt" |
 
 ---
 
