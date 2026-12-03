@@ -233,6 +233,18 @@ Một agent kiểm mới so bản mới với v0.2 trên 3726 ca, chỉ tìm ch�
 - Chạy lại bộ so sánh: không còn ca `forbid` nào bản mới xanh hơn bản cũ; các ca `require` còn xanh hơn
   đều là bản cũ gỡ nhầm (`//` không phải chú thích trong Python, CSS…) hoặc thay đổi cố ý ở Markdown.
 
+### Sửa sau lượt kiểm cuối trước phát hành (2026-12-04)
+
+Một agent kiểm mới so cả khoảng sửa với bản đầu khoảng (3969 ca). Xem bổ sung 2 của
+`docs/decisions/0002-chu-thich-forbid-require.md`.
+
+- **`forbid` không còn xanh hơn bản cũ** (lỗi NẶNG, hồi quy của lần sửa trước): chú thích chèn giữa tên
+  bị cấm cùng một `"http://…"` trên dòng làm mọi cách đọc mới trượt - nay giữ thêm bộ đọc biết chuỗi
+  của bản cũ làm một cách đọc. Thêm cách đọc nối bằng dấu cách (`new` + chú thích + `Function(`).
+- **`identical` so byte thật** (đọc latin1), chỉ bỏ qua CRLF / LF và khoảng trắng cuối file.
+- Giới hạn `#if 0` / `(comment …)` được chấp nhận cho v0.3.0, gắn nhãn `help wanted`
+  (`docs/issues-draft.md`).
+
 ### Đã biết, dự kiến sửa ở 0.3.1
 
 Không lỗi nặng nào còn mở. Hai chỗ nhẹ (`new` dưới `-p` tự đặt mã luật; mẫu dò sinh ra khó đọc) và

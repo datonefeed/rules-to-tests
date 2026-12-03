@@ -334,3 +334,14 @@ test('bài kiểm sinh ra: chú thích chèn giữa tên bị cấm vẫn bị b
   assert.equal(r.code, 1)
   assert.ok(r.out.includes('src/a.js ~ cấm'), 'chú thích chèn giữa tên bị cấm mà bài sinh ra vẫn xanh')
 })
+
+test('bài kiểm sinh ra N1: chuỗi có // cùng dòng + chú thích chèn giữa tên - vẫn ĐỎ, như rule-lint', () => {
+  const o = String.fromCharCode(47, 42)
+  const c = String.fromCharCode(42, 47)
+  const r = runGeneratedTest(
+    { 'src/a.js': 'const u = "http://x"; db.table' + o + c + "('points_ledger').insert({})\n" },
+    { ...BASE, files: ['src/**/*.js'], exclude: [] }
+  )
+  assert.equal(r.code, 1)
+  assert.ok(r.out.includes('src/a.js ~ cấm'))
+})

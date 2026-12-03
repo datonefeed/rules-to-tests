@@ -90,9 +90,11 @@ duyệt. Một người dùng thử độc lập bị chặn ở đó và phải
 `| Chạy kiểm | <lệnh> · <kết quả> · <tên> - <YYYY-MM-DD> |` trong bảng thông tin. `scan` sinh sẵn
 `(chưa chạy)`. Giá trị chỉ được tính khi **đúng khuôn**: đủ ba phần ngăn bằng `·`, phần cuối có ngày,
 không còn chỗ giữ chỗ `<…>`, và mọi phần ở giữa (kết quả) **có dấu xanh** - chữ xanh / đạt / pass / ok
-/ success, hoặc một số đếm lỗi bằng 0 (`Failures: 0`, `0 failures`) - và **không có số đếm lỗi nào > 0**
-(fail, error, lỗi, hỏng, broken, đỏ, cancelled, timed out), không có "không chạy", "từ chối", `exit 1`,
-"không pass" / "chưa xanh", và `a/b` thì `a = b`. Có dòng `DONE` mà trường này chưa đúng khuôn thì
+/ green / success đứng thành từ riêng, hoặc một số đếm lỗi bằng 0 (`Failures: 0`, `0 failures`) - và
+**không có số đếm lỗi nào > 0** (fail, error, lỗi, hỏng, broken, đỏ, trượt, crash, cancelled, timed out),
+**có ít nhất một bài chạy** (`0 passed`, `pass 0`, `0/0` là hỏng), không có "không chạy", "từ chối",
+`exit 1`, lời phủ định ("không pass", "chưa xanh", "chẳng xanh", "didn't pass", "not run"), và `a/b`
+hay `a of b` thì `a = b`. "bỏ qua" không phải dấu xanh. Có dòng `DONE` mà trường này chưa đúng khuôn thì
 `check-parity` in NHẮC (kèm lý do), và với `--require-done` thì ĐỎ. Không có cờ thì không chặn - nên
 thêm trường này cũng không đổi version hợp đồng.
 
@@ -229,14 +231,17 @@ sửa của hội đồng soát, đo trên 69 ca phá, đều còn đường l�
 
 Nên từ v0.3.0:
 
-- `forbid` **đỏ khi mẫu khớp ở BẤT KỲ cách đọc nào**: toàn văn (kể cả chú thích), bản thô (giữ BOM,
-  byte UTF-16 - cho luật về chính mã hoá), và bản đã gỡ chú thích **nối liền** (chú thích chèn giữa
-  tên bị cấm, như `eval` + chú thích + `(`, vẫn bị bắt). Mỗi cách đọc vá lỗ của cách kia, nên hợp của
-  chúng không bao giờ xanh hơn từng cách. Giá: một câu giải thích viết nguyên văn thứ bị cấm sẽ làm
+- `forbid` **đỏ khi mẫu khớp ở BẤT KỲ cách đọc nào** - năm cách: toàn văn (kể cả chú thích); bản thô
+  (giữ BOM, byte UTF-16 - cho luật về chính mã hoá); bản đã gỡ chú thích **nối liền** (`eval` + chú thích
+  + `(` vẫn bị bắt); bản đã gỡ **nối bằng dấu cách** (`new` + chú thích + `Function(` với mẫu `new\s+`);
+  và bộ đọc "biết chuỗi" của bản trước (để luật cấm không bao giờ xanh hơn bản trước). Mỗi cách đọc vá
+  lỗ của cách kia, nên hợp của chúng không xanh hơn bất kỳ cách nào. Giá: một câu giải thích viết nguyên văn thứ bị cấm sẽ làm
   luật đỏ - viết lại câu đó (tả thứ bị cấm thay vì chép nó), hoặc làm mẫu hẹp hơn. Trên 8 luật thật
   của hai dự án: 0 chỗ đỏ thêm; nhưng mẫu là một TÊN trần (không kèm `(` hay `.`) thì chú thích nhắc
   tên đó sẽ đỏ thường xuyên. Đỏ oan thì người ta thấy và sửa; xanh giả thì không ai thấy.
-- `identical` so **byte** (một bản có BOM, một bản không, là khác nhau).
+- `identical` so **byte**, chỉ bỏ qua hai thứ cố ý: CRLF / LF (Git trên Windows đổi đuôi dòng khi
+  checkout) và khoảng trắng cuối file. Một bản có BOM, một bản không, hay hai file Latin-1 khác một
+  byte, là khác nhau.
 - `require` gỡ chú thích **theo hướng gỡ thừa**, với cú pháp chú thích **tra theo đuôi file** (`-- …`
   của SQL, `{- -}` của Haskell, `<# #>` của PowerShell, `=begin` của Ruby, JSON như JSONC…). Khối được
   đếm độ sâu ở ngôn ngữ lồng chú thích (Rust, Kotlin, Swift, Scala, Dart, SQL, Haskell, Elm, Lisp);

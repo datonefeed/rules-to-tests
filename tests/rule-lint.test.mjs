@@ -17,6 +17,7 @@ import {
   RULE_KEYS,
   ITEM_KEYS,
   decodeSource,
+  stripCommentsLexed,
 } from '../scripts/rule-lint.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -698,6 +699,7 @@ test('mẫu viết tay chứa ĐÚNG hàm stripComments và decodeSource của r
   const tpl = readFileSync(join(ROOT, 'templates', 'architecture-rules.test.template.mjs'), 'utf8').replaceAll('\r\n', '\n')
   assert.ok(tpl.includes(stripComments.toString()), 'mẫu viết tay lệch hàm stripComments của rule-lint')
   assert.ok(tpl.includes(decodeSource.toString()), 'mẫu viết tay lệch hàm decodeSource của rule-lint')
+  assert.ok(tpl.includes(stripCommentsLexed.toString()), 'mẫu viết tay lệch hàm stripCommentsLexed của rule-lint')
 })
 
 test('require: chú thích JS chứa glob có dấu mở khối KHÔNG nuốt code thật phía sau (JS không lồng chú thích)', () => {
@@ -829,4 +831,39 @@ test('require: .mdx có chú thích kiểu JS; .vscode/ được quét; Prolog /
   assert.deepEqual(hits(rule, files), Object.keys(files).sort())
   const f = { id: 'V1', title: 't', why: 'w - 2026-12-03', files: ['**/*.json'], forbid: [{ pattern: 'secret' }] }
   assert.deepEqual(hits(f, { '.vscode/settings.json': '{ "secret": 1 }\n' }), ['.vscode/settings.json'])
+})
+
+/* --------------------- lượt kiểm cuối (N1, N4, N5): forbid không xanh hơn bản cũ; identical so byte thật */
+
+const OPEN = String.fromCharCode(47, 42) // dấu mở chú thích khối
+const CLOSE = String.fromCharCode(42, 47)
+
+test('forbid N1: chú thích chèn giữa tên + thứ làm bộ gỡ theo đuôi file nuốt vi phạm - vẫn ĐỎ (như bản cũ)', () => {
+  /* Người kiểm cuối: bản cũ (bộ đọc biết chuỗi) đỏ ở các ca này, bản trước lần sửa này xanh - 117 ca. */
+  const evalRule = { id: 'E1', title: 't', why: 'w - 2026-12-04', files: ['src/**'], forbid: [{ pattern: 'eval[(]' }] }
+  const cases = {
+    'src/url.js': 'const u = "http://api.test"; eval' + OPEN + CLOSE + '(userInput)\n',
+    'src/glob.js': 'const ACCEPT = "image/*"\nconst r = eval' + OPEN + ' legacy ' + CLOSE + '(userInput)\n',
+  }
+  assert.deepEqual(hits(evalRule, cases), Object.keys(cases).sort())
+  const unwrap = { ...evalRule, forbid: [{ pattern: '[.]unwrap[(][)]' }] }
+  assert.deepEqual(hits(unwrap, { 'src/main.rs': 'let glob = "src/*";\nlet v = cfg.unwrap' + OPEN + CLOSE + '();\n' }), ['src/main.rs'])
+})
+
+test('forbid N4: chú thích đứng thay KHOẢNG TRẮNG vẫn bị bắt (cách đọc nối bằng dấu cách)', () => {
+  const rule = { id: 'W1', title: 't', why: 'w - 2026-12-04', files: ['src/**'], forbid: [{ pattern: 'new\\s+Function[(]' }] }
+  assert.deepEqual(hits(rule, { 'src/a.js': 'const f = new' + OPEN + CLOSE + 'Function("return 1")\n' }), ['src/a.js'])
+  const sql = { ...rule, forbid: [{ pattern: 'DROP\\s+TABLE', flags: 'i' }] }
+  assert.deepEqual(hits(sql, { 'src/m.sql': 'DROP' + OPEN + CLOSE + 'TABLE users;\n' }), ['src/m.sql'])
+})
+
+test('identical N5: so byte thật - hai file Latin-1 khác một byte là KHÁC; CRLF / LF thì vẫn giống', () => {
+  const dir = makeProject({})
+  writeFileSync(join(dir, 'a.txt'), Buffer.from([0x63, 0x61, 0x66, 0xe9, 0x0a])) // "café" Latin-1
+  writeFileSync(join(dir, 'b.txt'), Buffer.from([0x63, 0x61, 0x66, 0xe8, 0x0a])) // "cafè" Latin-1
+  writeFileSync(join(dir, 'c.txt'), 'x\r\ny\r\n')
+  writeFileSync(join(dir, 'd.txt'), 'x\ny\n')
+  const rule = (pair) => ({ id: 'I2', title: 't', why: 'w - 2026-12-04', identical: [pair] })
+  assert.equal(runRules({ contract: CONTRACT, rules: [rule(['a.txt', 'b.txt'])] }, dir).violations.length, 1)
+  assert.equal(runRules({ contract: CONTRACT, rules: [rule(['c.txt', 'd.txt'])] }, dir).violations.length, 0)
 })

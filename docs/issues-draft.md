@@ -84,6 +84,29 @@ nó thành luật vĩnh viễn thì sáu tháng sau nó cản người ta, và n
 
 ---
 
+## Việc cần cộng đồng - nhãn `help wanted`
+
+> Không phải việc "người mới": cần hiểu cách `rule-lint` đọc mã nguồn. Tạo issue thì gắn nhãn
+> `help wanted`.
+
+### `require` nhận code bị vô hiệu bằng ngữ nghĩa ngôn ngữ
+
+**Mức:** vừa · **File:** `scripts/rule-lint.mjs` (`stripComments`), `tests/rule-lint.test.mjs`
+
+Luật bắt buộc gỡ chú thích trước khi dò, nhưng một số "chú thích" không phải cú pháp chú thích mà là code
+bị vô hiệu: `#if 0 … #endif` của C / C++, `(comment …)` của Clojure. Mẫu bắt buộc chỉ nằm trong đó vẫn bị
+tính là "có" - xanh giả. Cùng lớp: `[//]: # (…)` của Markdown, chú thích cột 1 (`C`, `*`) của Fortran
+dạng cố định (`.f`, `.for`), văn xuôi của `.lhs`. Xem `docs/known-issues.md` và `docs/decisions/0003`.
+
+**Đạt khi:**
+- mỗi ca trên có một bài kiểm: mẫu chỉ nằm trong phần bị vô hiệu thì luật bắt buộc ĐỎ;
+- KHÔNG thêm phụ thuộc nào (luật số một của gói);
+- `stripComments` vẫn tự chứa (bài kiểm sinh ra và mẫu viết tay chép đúng thân hàm - có bài kiểm canh);
+- chạy một lượt **so với bản trước** trên một tập ca lớn (như `docs/decisions/0002`, mục bổ sung) và dán
+  kết quả: không ca nào bản mới XANH hơn bản trước, ở cả `forbid` lẫn `require`.
+
+---
+
 ## Việc KHÔNG nhận ở mức "người mới"
 
 Không phải vì khó, mà vì chúng đòi một quyết định về hướng đi của gói - hãy mở một issue bàn trước:

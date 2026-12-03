@@ -48,7 +48,7 @@ function violations(files, patterns, allow = {}) {
     /* Đỏ khi khớp ở BẤT KỲ cách đọc nào: toàn văn (gỡ chú thích có lúc nuốt nhầm code), và bản đã gỡ
        chú thích nối liền (chú thích chèn giữa tên bị cấm: `eval` + chú thích + `(` vẫn gọi eval thật). */
     const source = read(file)
-    const views = [source, readFileSync(file, 'utf8'), stripComments(source, rel(file), {}, '')]
+    const views = [source, readFileSync(file, 'utf8'), stripComments(source, rel(file), {}, ''), stripComments(source, rel(file), {}, ' '), stripCommentsLexed(source)]
     for (const pattern of patterns) {
       if (views.some((t) => pattern.test(t))) found.push(`${rel(file)}  ~  ${pattern}`)
     }
@@ -167,6 +167,74 @@ function decodeSource(buf) {
     return body.swap16().toString('utf16le')
   }
   return buf.toString('utf8').replace(/^﻿/, '')
+}
+
+function stripCommentsLexed(source) {
+  let out = ''
+  let i = 0
+  const n = source.length
+  let prev = '' // ký tự có nghĩa gần nhất ngoài chú thích / khoảng trắng - để đoán `/` là regex hay phép chia
+  while (i < n) {
+    const c = source[i]
+    const d = source[i + 1]
+    if (c === '/' && d === '/') {
+      while (i < n && source[i] !== '\n') i += 1
+      continue
+    }
+    if (c === '/' && d === '*') {
+      i += 2
+      while (i < n && !(source[i] === '*' && source[i + 1] === '/')) {
+        if (source[i] === '\n') out += '\n'
+        i += 1
+      }
+      i += 2
+      continue
+    }
+    if (c === '"' || c === "'") {
+      /* Chuỗi một dòng: dừng ở dấu đóng hoặc ở cuối dòng (dấu nháy lẻ trong văn bản thường không
+         được nuốt cả file). */
+      let j = i + 1
+      while (j < n && source[j] !== c && source[j] !== '\n') j += source[j] === '\\' ? 2 : 1
+      out += source.slice(i, Math.min(j + 1, n))
+      i = j + 1
+      prev = c
+      continue
+    }
+    if (c === '`') {
+      let j = i + 1
+      while (j < n && source[j] !== '`') j += source[j] === '\\' ? 2 : 1
+      out += source.slice(i, Math.min(j + 1, n))
+      i = j + 1
+      prev = c
+      continue
+    }
+    if (c === '/' && (prev === '' || '(,=:[!&|?{};+-*%<>~^'.includes(prev))) {
+      /* Regex literal: bỏ qua tới `/` đóng, không tính `/` trong lớp ký tự `[...]`. */
+      let j = i + 1
+      let inClass = false
+      while (j < n && source[j] !== '\n') {
+        const ch = source[j]
+        if (ch === '\\') {
+          j += 2
+          continue
+        }
+        if (ch === '[') inClass = true
+        else if (ch === ']') inClass = false
+        else if (ch === '/' && !inClass) break
+        j += 1
+      }
+      if (j < n && source[j] === '/') {
+        out += source.slice(i, j + 1)
+        i = j + 1
+        prev = '/'
+        continue
+      }
+    }
+    out += c
+    if (!/\s/.test(c)) prev = c
+    i += 1
+  }
+  return out
 }
 
 function missing(files, patterns, allow = {}) {

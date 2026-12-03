@@ -12,6 +12,11 @@ lệnh chính không chạy được. Lỗi nặng thì được sửa trước 
 - **K2 (nhẹ).** Mẫu dò model sinh ra có thể rất khó đọc bằng mắt (một lượt thử ra một regex hơn 200
   ký tự với lookbehind lồng nhau). Kiểm ngược vẫn chạy thật và `RULES.md` có giải thích, nhưng người
   sau muốn sửa luật thì gần như phải viết lại. *Cách tránh:* tách thành nhiều mục `forbid` đơn giản.
+- **K3 (nhẹ).** Mẫu viết tay `templates/architecture-rules.test.template.mjs` còn bỏ qua `dist/`,
+  `build/`, `coverage/`, `tmp/` và so ARCH-02 trên bản đã giải mã - lệch với `rule-lint`. *Cách tránh:*
+  sửa danh sách `SKIP_DIRS` trong bản chép về dự án.
+- **K4 (nhẹ).** File UTF-16 KHÔNG có BOM vẫn được đọc như utf8, nên mẫu dò trượt. *Cách tránh:* lưu
+  UTF-8, hoặc UTF-16 có BOM.
 
 ## Giới hạn có chủ ý
 
@@ -44,6 +49,10 @@ lệnh chính không chạy được. Lỗi nặng thì được sửa trước 
   một cú pháp hiếm thì không. *Cách tránh:* viết mẫu bắt buộc là cú pháp code (`created_by\s*:`,
   `table\.integer\(\s*['"]created_by`) thay vì một tên trần - chú thích hiếm khi chép đúng cú pháp đó.
   Đóng hẳn cần bộ phân tích cú pháp, tức thêm phụ thuộc - xem `docs/decisions/0003`.
+  **Nhãn: `help wanted`.** Chủ dự án chấp nhận giới hạn này cho v0.3.0 và mời cộng đồng - việc cụ thể ở
+  `docs/issues-draft.md`, mục "help wanted". Cũng thuộc lớp này: chú thích kiểu link của Markdown
+  (`[//]: # (…)`), chú thích cột 1 của Fortran dạng cố định (`C` / `*` trong `.f`, `.for`), văn xuôi
+  của Haskell dạng literate (`.lhs`).
 - **Giá của "dò cả chú thích" tuỳ kho mã.** Trên 8 luật thật của hai dự án: 0 chỗ đỏ thêm. Nhưng trên
   một kho TypeScript thật khoảng 1400 file, một mẫu là tên trần làm đỏ 3-4 file chỉ vì chú thích nhắc
   tên đó; và trên 43 file `.mjs` của chính bộ này, 18/66 chỗ khớp `process.exit(` nằm ở dòng chú thích.

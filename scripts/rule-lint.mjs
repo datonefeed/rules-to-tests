@@ -340,6 +340,84 @@ export function stripComments(source, file = '', info = {}, joiner = ' ') {
 }
 
 /**
+ * Bộ đọc "biết chuỗi" của bản trước (đi từng ký tự, biết chuỗi / template / regex literal) - giữ lại
+ * làm MỘT cách đọc nữa của `forbid`, không dùng một mình.
+ *
+ * VÌ SAO GIỮ: một người kiểm so với bản cũ dựng được `const u = "http://api.test"; eval/**\/(x)` -
+ * bản thô không khớp (chú thích chèn giữa tên), bản gỡ theo đuôi file mất luôn vi phạm (`//` trong
+ * chuỗi gỡ tới hết dòng), còn bộ đọc cũ thì khớp. Có nó trong hợp các cách đọc thì `forbid` không
+ * bao giờ xanh hơn bản cũ. Một mình nó thì vẫn hở (`/` sau `return`, template lồng) - nên chỉ là
+ * một trong các cách đọc. Hàm tự chứa: bài kiểm sinh ra chèn đúng thân hàm này.
+ */
+export function stripCommentsLexed(source) {
+  let out = ''
+  let i = 0
+  const n = source.length
+  let prev = '' // ký tự có nghĩa gần nhất ngoài chú thích / khoảng trắng - để đoán `/` là regex hay phép chia
+  while (i < n) {
+    const c = source[i]
+    const d = source[i + 1]
+    if (c === '/' && d === '/') {
+      while (i < n && source[i] !== '\n') i += 1
+      continue
+    }
+    if (c === '/' && d === '*') {
+      i += 2
+      while (i < n && !(source[i] === '*' && source[i + 1] === '/')) {
+        if (source[i] === '\n') out += '\n'
+        i += 1
+      }
+      i += 2
+      continue
+    }
+    if (c === '"' || c === "'") {
+      /* Chuỗi một dòng: dừng ở dấu đóng hoặc ở cuối dòng (dấu nháy lẻ trong văn bản thường không
+         được nuốt cả file). */
+      let j = i + 1
+      while (j < n && source[j] !== c && source[j] !== '\n') j += source[j] === '\\' ? 2 : 1
+      out += source.slice(i, Math.min(j + 1, n))
+      i = j + 1
+      prev = c
+      continue
+    }
+    if (c === '`') {
+      let j = i + 1
+      while (j < n && source[j] !== '`') j += source[j] === '\\' ? 2 : 1
+      out += source.slice(i, Math.min(j + 1, n))
+      i = j + 1
+      prev = c
+      continue
+    }
+    if (c === '/' && (prev === '' || '(,=:[!&|?{};+-*%<>~^'.includes(prev))) {
+      /* Regex literal: bỏ qua tới `/` đóng, không tính `/` trong lớp ký tự `[...]`. */
+      let j = i + 1
+      let inClass = false
+      while (j < n && source[j] !== '\n') {
+        const ch = source[j]
+        if (ch === '\\') {
+          j += 2
+          continue
+        }
+        if (ch === '[') inClass = true
+        else if (ch === ']') inClass = false
+        else if (ch === '/' && !inClass) break
+        j += 1
+      }
+      if (j < n && source[j] === '/') {
+        out += source.slice(i, j + 1)
+        i = j + 1
+        prev = '/'
+        continue
+      }
+    }
+    out += c
+    if (!/\s/.test(c)) prev = c
+    i += 1
+  }
+  return out
+}
+
+/**
  * Đọc nội dung một file thành chuỗi, biết BOM. File UTF-16 (PowerShell, file sinh từ Windows) đọc
  * bằng utf8 ra toàn ký tự rỗng xen giữa, và mọi mẫu dò trượt - một người kiểm độc lập để `eval(`
  * trong một `.ps1` UTF-16 và luật cấm vẫn ĐẠT. Tự chứa vì bài kiểm sinh ra chèn đúng thân hàm này.
@@ -430,12 +508,16 @@ function checkRule(rule, allFiles, root) {
      *   - gỡ chú thích có lúc nuốt nhầm code (`"image/*"`) -> bản không gỡ vẫn thấy vi phạm;
      *   - chú thích chèn GIỮA tên bị cấm (`eval/**\/("1+1")` - JS vẫn gọi eval thật) -> chỉ bản đã gỡ thấy;
      *   - luật về chính mã hoá (cấm BOM, cấm byte rỗng) -> chỉ bản thô thấy.
+     *   - chú thích đứng thay KHOẢNG TRẮNG (`new/**\/Function(`, `DROP/**\/TABLE`) -> bản gỡ nối bằng
+     *     dấu cách thấy; bản nối liền thì dính thành `newFunction`;
+     *   - chú thích chèn giữa tên, và trước nó có thứ làm bộ gỡ theo đuôi file nuốt luôn vi phạm
+     *     (`"http://…"` cùng dòng) -> bộ đọc biết chuỗi của bản cũ (`stripCommentsLexed`) thấy.
      * Hội đồng soát chọn "chỉ dò toàn văn" sau khi đo 69 ca phá; bộ ca đó không có ca chèn chú thích vào
-     * giữa tên, và một người kiểm so sánh với bản cũ tìm ra nó. Hợp ba cách đọc thì không cách nào
-     * làm luật cấm xanh hơn từng cách một.
+     * giữa tên, và hai lượt so với bản cũ tìm ra các ca trên. Có đủ năm cách đọc - trong đó có đúng cách
+     * đọc của bản cũ - thì luật cấm không xanh hơn bất kỳ cách nào, kể cả bản cũ.
      * Báo MỌI khớp, nhưng mỗi dòng một lần cho mỗi mẫu.
      */
-    const views = [raw, plain, stripComments(raw, rel, {}, '')]
+    const views = [raw, plain, stripComments(raw, rel, {}, ''), stripComments(raw, rel, {}, ' '), stripCommentsLexed(raw)]
     for (const f of rule.forbid ?? []) {
       const flags = (f.flags ?? '').includes('g') ? f.flags : `${f.flags ?? ''}g`
       const byLine = new Map()
@@ -485,9 +567,11 @@ function checkRule(rule, allFiles, root) {
       })
       continue
     }
-    /* So BYTE (đọc utf8 thô, giữ BOM): hai file khác mã hoá hay một bên có BOM là KHÁC nhau - giải mã
-       trước rồi mới so thì chúng thành "giống hệt" (người kiểm so với bản cũ chỉ ra). */
-    const contents = paths.map((p) => readFileSync(p, 'utf8').replaceAll('\r\n', '\n').trimEnd())
+    /* So BYTE, chỉ bỏ qua hai thứ cố ý: CRLF / LF (Git trên Windows đổi đuôi dòng khi checkout) và
+       khoảng trắng cuối file. Đọc bằng latin1 để mỗi byte là một ký tự: đọc utf8 thì mọi byte không hợp
+       lệ thành cùng một ký tự thay thế, và hai file Latin-1 khác nhau (é / è) thành "giống hệt"; giải mã
+       trước thì một bên có BOM, một bên không, cũng thành giống (hai người kiểm độc lập chỉ ra). */
+    const contents = paths.map((p) => readFileSync(p, 'latin1').replaceAll('\r\n', '\n').trimEnd())
     if (new Set(contents).size > 1) {
       violations.push({
         rule: rule.id,
