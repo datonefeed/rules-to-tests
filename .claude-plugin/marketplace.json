@@ -1,0 +1,17 @@
+{
+  "name": "rule-tests-marketplace",
+  "description": "Biến luật dự án thành bài kiểm đọc mã nguồn, chạy được trong CI.",
+  "owner": {
+    "name": "Phạm Thành Đạt",
+    "url": "https://github.com/datonefeed"
+  },
+  "plugins": [
+    {
+      "name": "rules-to-tests",
+      "source": "./",
+      "description": "Biến những luật hay bị quên thành bài kiểm tự động chạy được - luật kiến trúc, luật dữ liệu, luật tài liệu - để vi phạm đỏ ngay trên máy thay vì chờ người soát.",
+      "license": "MIT",
+      "homepage": "https://github.com/datonefeed/rules-to-tests"
+    }
+  ]
+}

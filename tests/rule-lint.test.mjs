@@ -1,0 +1,417 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { runRules, validateConfig, globToRegExp, stripComments } from '../scripts/rule-lint.mjs'
+
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
+const CLI = join(ROOT, 'scripts', 'rule-lint.mjs')
+const EXAMPLE = join(ROOT, 'examples', 'loyalty-service')
+
+function makeProject(files) {
+  const dir = mkdtempSync(join(tmpdir(), 'rule-lint-'))
+  for (const [name, content] of Object.entries(files)) {
+    const full = join(dir, name)
+    mkdirSync(join(full, '..'), { recursive: true })
+    writeFileSync(full, content, 'utf8')
+  }
+  return dir
+}
+
+function runCli(dir, configName, ...flags) {
+  try {
+    execFileSync(process.execPath, [CLI, '--config', join(dir, configName), '--root', dir, ...flags], {
+      encoding: 'utf8',
+    })
+    return 0
+  } catch (err) {
+    return err.status ?? -1
+  }
+}
+
+/* -------------------------------------------------------------- glob nhỏ */
+
+test('glob khớp đúng cả khi ** đứng trước thư mục con', () => {
+  const re = globToRegExp('src/**/*.js')
+  assert.ok(re.test('src/a.js'), '** phải khớp cả khi không có thư mục con')
+  assert.ok(re.test('src/deep/nested/b.js'))
+  assert.ok(!re.test('test/a.js'))
+  assert.ok(!re.test('src/a.ts'))
+})
+
+test('glob không để dấu chấm thành ký tự đại diện', () => {
+  const re = globToRegExp('*.js')
+  assert.ok(re.test('a.js'))
+  assert.ok(!re.test('axjs'), 'dấu chấm phải được thoát')
+})
+
+/* ----------------------------------------------------------- chú thích */
+
+test('chú thích bị gỡ trước khi dò - câu giải thích không làm luật đỏ', () => {
+  const source = `
+    // Không được gọi ledger.write() ở đây
+    /* ledger.write() cũng không được viết trong khối chú thích này */
+    export const ok = 1
+  `
+  assert.ok(!stripComments(source).includes('ledger.write'))
+})
+
+test('chuỗi chứa dấu gạch chéo đôi không bị cắt nhầm thành chú thích', () => {
+  const source = `const url = 'https://example.test/path'\nconst x = 1`
+  assert.ok(stripComments(source).includes('https://example.test/path'))
+})
+
+/* ------------------------------------------------------- kiểm cấu hình */
+
+test('cấu hình thiếu "why" bị từ chối - luật không lý do thì sớm muộn bị nới', () => {
+  const problems = validateConfig({
+    rules: [{ id: 'A', title: 'x', forbid: [{ pattern: 'a' }] }],
+  })
+  assert.equal(problems.length, 1)
+  assert.match(problems[0], /thiếu why/)
+})
+
+test('luật không kiểm gì cả bị từ chối', () => {
+  const problems = validateConfig({ rules: [{ id: 'A', title: 'x', why: 'y' }] })
+  assert.match(problems[0], /không kiểm gì/)
+})
+
+test('mã luật trùng nhau bị bắt', () => {
+  const rule = { id: 'A', title: 'x', why: 'y', forbid: [{ pattern: 'a' }] }
+  const problems = validateConfig({ rules: [rule, { ...rule }] })
+  assert.match(problems[0], /id trùng/)
+})
+
+test('mẫu không hợp lệ bị bắt ngay ở bước cấu hình', () => {
+  const problems = validateConfig({
+    rules: [{ id: 'A', title: 'x', why: 'y', forbid: [{ pattern: '([' }] }],
+  })
+  assert.match(problems[0], /mẫu không hợp lệ/)
+})
+
+/* ------------------------------------------------------------ chạy luật */
+
+const FORBID_RULE = {
+  id: 'ARCH-01',
+  title: 'chỉ một nơi được ghi sổ cái',
+  why: 'hai nơi cùng ghi thì số lệch mà không truy được ai ghi - 2026-03-18',
+  files: ['src/**/*.js'],
+  exclude: ['src/ledger.js'],
+  forbid: [{ pattern: "\\.table\\(\\s*'points_ledger'\\s*\\)[^;]{0,200}?\\.insert\\(", message: 'ghi thẳng vào sổ cái' }],
+}
+
+test('bắt được vi phạm và nói đúng file, đúng dòng', () => {
+  const dir = makeProject({
+    'src/ledger.js': "export const w = (db) => db.table('points_ledger').insert({})\n",
+    'src/ok.js': "import { w } from './ledger.js'\nexport const a = (db) => w(db)\n",
+    'src/bad.js': "export const b = (db) =>\n  db.table('points_ledger').insert({ qty: 1 })\n",
+  })
+  const { violations } = runRules({ rules: [FORBID_RULE] }, dir)
+  assert.equal(violations.length, 1)
+  assert.equal(violations[0].file, 'src/bad.js')
+  assert.equal(violations[0].line, 2)
+  assert.match(violations[0].message, /ghi thẳng/)
+})
+
+test('file trong exclude không bị tính', () => {
+  const dir = makeProject({
+    'src/ledger.js': "db.table('points_ledger').insert({})\n",
+    'src/ok.js': 'export const a = 1\n', // giữ phạm vi quét khác rỗng - xem bài kiểm dưới
+  })
+  assert.deepEqual(runRules({ rules: [FORBID_RULE] }, dir).violations, [])
+})
+
+test('phạm vi quét RỖNG là vi phạm, không phải "đạt"', () => {
+  /* Đổi tên thư mục nguồn, đổi đuôi file, chuyển cấu trúc kho mã - glob trượt hết và luật xanh mãi
+     mãi mà không canh gì. Bản đầu in "ĐẠT (0 file)" và thoát 0: trong CI không ai đọc dòng ĐẠT, nên
+     cả bộ luật tắt trong im lặng. Chính tài liệu gọi đây là kiểu hỏng tệ nhất. */
+  const dir = makeProject({ 'lib/other.js': 'export const a = 1\n' })
+  const { violations } = runRules({ rules: [FORBID_RULE] }, dir)
+
+  assert.equal(violations.length, 1)
+  assert.match(violations[0].message, /phạm vi quét rỗng/)
+
+  // Và qua CLI cũng phải ĐỎ, vì trong CI không ai đọc dòng "ĐẠT".
+  const withConfig = makeProject({
+    'lib/other.js': 'export const a = 1\n',
+    'rules.json': JSON.stringify({ rules: [FORBID_RULE] }),
+  })
+  assert.equal(runCli(withConfig, 'rules.json'), 1)
+})
+
+test('luật cố ý trỏ vào thư mục chưa có thì khai allowEmpty', () => {
+  const dir = makeProject({ 'lib/other.js': 'export const a = 1\n' })
+  const rule = { ...FORBID_RULE, allowEmpty: true }
+  assert.deepEqual(runRules({ rules: [rule] }, dir).violations, [])
+})
+
+test('mọi khớp trong một file đều được báo, không chỉ khớp đầu tiên', () => {
+  /* Báo một chỗ thì người ta sửa xong lại đỏ, ba vòng mới sạch - và lần thứ ba họ bắt đầu ngờ công
+     cụ thay vì ngờ code. */
+  const dir = makeProject({
+    'src/a.js': [
+      "db.table('points_ledger').insert({ a: 1 })",
+      "db.table('points_ledger').insert({ b: 2 })",
+      "db.table('points_ledger').insert({ c: 3 })",
+    ].join('\n'),
+  })
+  const { violations } = runRules({ rules: [FORBID_RULE] }, dir)
+  assert.equal(violations.length, 3)
+  assert.deepEqual(violations.map((v) => v.line), [1, 2, 3])
+})
+
+test('số dòng KHÔNG lệch khi phía trên có chú thích khối', () => {
+  /* Gỡ chú thích mà xoá hẳn thì mọi số dòng phía dưới lệch đúng bằng chiều dài chú thích, và người
+     dùng nhảy tới sai chỗ. */
+  const dir = makeProject({
+    'src/a.js': `/**
+ * Một chú thích khối
+ * trải bốn dòng
+ */
+db.table('points_ledger').insert({})
+`,
+  })
+  const { violations } = runRules({ rules: [FORBID_RULE] }, dir)
+  assert.equal(violations.length, 1)
+  assert.equal(violations[0].line, 5, 'phải là dòng thật trong file, không phải dòng sau khi gỡ chú thích')
+})
+
+test('ngoại lệ có ngày thì bỏ qua, không có ngày thì đỏ', () => {
+  const files = { 'src/bad.js': "db.table('points_ledger').insert({})\n" }
+  const withDate = runRules(
+    { rules: [{ ...FORBID_RULE, allow: { 'src/bad.js': 'mã cũ, gỡ sau đợt chuyển - 2026-03-18' } }] },
+    makeProject(files)
+  )
+  assert.deepEqual(withDate.violations, [])
+
+  const noDate = runRules(
+    { rules: [{ ...FORBID_RULE, allow: { 'src/bad.js': 'tạm thế đã' } }] },
+    makeProject(files)
+  )
+  assert.equal(noDate.violations.length, 1)
+  assert.match(noDate.violations[0].message, /không có ngày/)
+})
+
+test('luật "require" bắt file THIẾU mẫu bắt buộc', () => {
+  const rule = {
+    id: 'DATA-01',
+    title: 'migration phải có cột theo dõi',
+    why: 'thiếu cột người tạo thì không truy được ai làm',
+    files: ['migrations/**/*.js'],
+    require: [{ pattern: 'created_by', message: 'migration thiếu cột created_by' }],
+  }
+  const dir = makeProject({
+    'migrations/001.js': 'table.timestamp("created_at"); table.integer("created_by")\n',
+    'migrations/002.js': 'table.timestamp("created_at")\n',
+  })
+  const { violations } = runRules({ rules: [rule] }, dir)
+  assert.equal(violations.length, 1)
+  assert.equal(violations[0].file, 'migrations/002.js')
+})
+
+test('luật "identical" bắt hai bản lệch nhau', () => {
+  const rule = {
+    id: 'INFRA-01',
+    title: 'khung hạ tầng hai nhánh giống hệt',
+    why: 'lệch nhau thì lỗi chỉ xuất hiện ở một nhánh',
+    identical: [['a/x.js', 'b/x.js']],
+  }
+  const same = makeProject({ 'a/x.js': 'export const v = 1\n', 'b/x.js': 'export const v = 1\n' })
+  assert.deepEqual(runRules({ rules: [rule] }, same).violations, [])
+
+  const diff = makeProject({ 'a/x.js': 'export const v = 1\n', 'b/x.js': 'export const v = 2\n' })
+  assert.equal(runRules({ rules: [rule] }, diff).violations.length, 1)
+})
+
+test('luật maxLines bắt file quá dài', () => {
+  const rule = {
+    id: 'DOC-01',
+    title: 'file con trỏ phải ngắn',
+    why: 'file chép tay sẽ lệch bản gốc mà không ai biết',
+    files: ['CLAUDE.md'],
+    keepComments: true,
+    maxLines: 10,
+  }
+  const dir = makeProject({ 'CLAUDE.md': 'x\n'.repeat(30) })
+  assert.equal(runRules({ rules: [rule] }, dir).violations.length, 1)
+})
+
+/* --------------------------------------------------- chạy trên ví dụ thật */
+
+test('ví dụ loyalty-service có đúng hai vi phạm cài sẵn', () => {
+  const config = JSON.parse(
+    `{"rules":[
+      {"id":"ARCH-01","title":"chỉ src/ledger.js được ghi sổ cái",
+       "why":"hai nơi cùng ghi thì số lệch - 2026-03-18",
+       "files":["src/**/*.js"],"exclude":["src/ledger.js"],
+       "forbid":[{"pattern":"\\\\.table\\\\(\\\\s*['\\"]points_ledger['\\"]\\\\s*\\\\)[^;]{0,200}?\\\\.(insert|update|delete)\\\\(","message":"ghi thẳng vào sổ cái"}]},
+      {"id":"ARCH-02","title":"không tìm mẫu chuỗi trên cột mã",
+       "why":"quét toàn bảng và khớp nhầm mã - 2026-05-07",
+       "files":["src/**/*.js"],
+       "forbid":[{"pattern":"member_code\\\\s+I?LIKE","flags":"i","message":"cột mã phải so khớp đúng"}]}
+    ]}`
+  )
+  const { violations } = runRules(config, EXAMPLE)
+  const byRule = Object.fromEntries(violations.map((v) => [v.rule, v.file]))
+
+  assert.equal(violations.length, 2, 'ví dụ phải còn đúng hai vi phạm để người học tìm ra')
+  assert.equal(byRule['ARCH-01'], 'src/returns.js')
+  assert.equal(byRule['ARCH-02'], 'src/search.js')
+})
+
+test('file dùng đúng cách KHÔNG bị báo nhầm', () => {
+  const config = {
+    rules: [
+      {
+        id: 'ARCH-01',
+        title: 'x',
+        why: 'y',
+        files: ['src/**/*.js'],
+        exclude: ['src/ledger.js'],
+        forbid: [{ pattern: "\\.table\\(\\s*'points_ledger'\\s*\\)[^;]{0,200}?\\.insert\\(" }],
+      },
+    ],
+  }
+  const files = runRules(config, EXAMPLE).violations.map((v) => v.file)
+  for (const good of ['src/orders.js', 'src/reports.js']) {
+    assert.ok(!files.includes(good), `${good} gọi qua hàm dùng chung, không được báo`)
+  }
+})
+
+/* ----------------------------------------------------------------- CLI */
+
+test('CLI thoát 1 khi có vi phạm, 0 khi sạch, 2 khi cấu hình hỏng', () => {
+  const bad = makeProject({
+    'src/bad.js': "db.table('points_ledger').insert({})\n",
+    'rules.json': JSON.stringify({ rules: [FORBID_RULE] }),
+  })
+  assert.equal(runCli(bad, 'rules.json'), 1)
+
+  const clean = makeProject({
+    'src/ok.js': 'export const a = 1\n',
+    'rules.json': JSON.stringify({ rules: [FORBID_RULE] }),
+  })
+  assert.equal(runCli(clean, 'rules.json'), 0)
+
+  const broken = makeProject({
+    'src/ok.js': 'export const a = 1\n',
+    'rules.json': JSON.stringify({ rules: [{ id: 'A', title: 'x' }] }),
+  })
+  assert.equal(runCli(broken, 'rules.json'), 2)
+})
+
+test('CLI in VÌ SAO luật tồn tại khi báo đỏ', () => {
+  const dir = makeProject({
+    'src/bad.js': "db.table('points_ledger').insert({})\n",
+    'rules.json': JSON.stringify({ rules: [FORBID_RULE] }),
+  })
+  let out = ''
+  try {
+    execFileSync(process.execPath, [CLI, '--config', join(dir, 'rules.json'), '--root', dir], {
+      encoding: 'utf8',
+    })
+  } catch (err) {
+    out = err.stdout ?? ''
+  }
+  assert.match(out, /vì sao luật này tồn tại/, 'báo đỏ phải kèm lý do, không chỉ kèm mẫu')
+  assert.match(out, /không truy được ai ghi/)
+})
+
+test('--only chạy đúng một luật', () => {
+  const dir = makeProject({
+    'src/bad.js': "db.table('points_ledger').insert({})\nconst q = \"member_code LIKE ?\"\n",
+    'rules.json': JSON.stringify({
+      rules: [
+        FORBID_RULE,
+        { id: 'ARCH-02', title: 'x', why: 'y', files: ['src/**/*.js'], forbid: [{ pattern: 'member_code\\s+LIKE' }] },
+      ],
+    }),
+  })
+  assert.equal(runCli(dir, 'rules.json', '--only', 'ARCH-02'), 1)
+
+  /*
+   * HỒI QUY: mã không tồn tại phải ĐỎ, không phải "Tất cả đạt".
+   *
+   * Bản cũ của bài kiểm này đóng đinh hành vi ngược lại (`assert.equal(..., 0)`) - tức là gói tự
+   * BẢO VỆ một đường ra xanh giả. Mà `--only <mã>` chính là lệnh mà quy trình kiểm ngược
+   * (đỏ -> xanh -> đỏ) dạy người ta dùng: gõ sai một ký tự thì cả ba lần đều xanh, và người ta
+   * tin mình vừa dựng được một cái lưới.
+   */
+  assert.equal(
+    runCli(dir, 'rules.json', '--only', 'ARCH-99'),
+    2,
+    'gõ nhầm mã luật phải đỏ ở mức cấu hình, không được ra "Tất cả đạt"'
+  )
+
+  // Chuỗi rỗng = chạy hết: lệnh chèn của skill truyền "$0", người dùng không gõ mã thì nó rỗng.
+  assert.equal(runCli(dir, 'rules.json', '--only', ''), 1, '--only rỗng phải chạy mọi luật')
+})
+
+test('mẫu trong templates/ là JSON hợp lệ và qua được bước kiểm cấu hình', async () => {
+  const { readFileSync } = await import('node:fs')
+  const raw = readFileSync(join(ROOT, 'templates', 'rules.template.json'), 'utf8')
+
+  let config
+  assert.doesNotThrow(() => {
+    config = JSON.parse(raw)
+  }, 'mẫu phải là JSON hợp lệ - người ta sẽ chép nó làm điểm xuất phát')
+
+  assert.deepEqual(validateConfig(config), [], 'mẫu phải qua được chính bước kiểm của script')
+  assert.ok(config.rules.length >= 4, 'mẫu nên có đủ các kiểu luật: forbid, require, identical, maxLines')
+  for (const rule of config.rules) {
+    assert.ok(rule.why && rule.why.length > 20, `${rule.id}: phần "vì sao" trong mẫu phải viết tử tế`)
+  }
+})
+
+/* ------------------------------------------------------------------ HỒI QUY
+ * Vòng duyệt độc lập (v0.2.0) tìm ra ba cách làm công cụ vô hiệu TRONG IM LẶNG, cả ba đều
+ * qua được bản kiểm cũ. Mỗi ca dưới đây là một trong ba cách đó.
+ */
+test('HỒI QUY: forbid thiếu pattern phải ĐỎ ở cấu hình, không sinh vi phạm giả', () => {
+  const problems = validateConfig({
+    rules: [{ id: 'N1', title: 't', why: 'w - v0.2.0', files: ['src/**'], forbid: [{ regex: 'x' }] }],
+  })
+  assert.equal(problems.length, 1)
+  assert.match(problems[0], /THIẾU "pattern"/)
+})
+
+test('HỒI QUY: maxLines không phải số nguyên dương phải ĐỎ', () => {
+  for (const bad of ['muoi', 1.5, -3, null, '10']) {
+    const problems = validateConfig({
+      rules: [{ id: 'N2', title: 't', why: 'w - v0.2.0', files: ['src/**'], maxLines: bad }],
+    })
+    assert.ok(
+      problems.some((p) => /maxLines/.test(p)),
+      'maxLines = ' + JSON.stringify(bad) + ' phải bị từ chối - so sánh với NaN luôn sai'
+    )
+  }
+})
+
+test('HỒI QUY: files / exclude / identical / allow sai kiểu phải ĐỎ, không ném TypeError', () => {
+  for (const extra of [{ files: 'src/**' }, { exclude: 'x' }, { identical: ['a', 'b'] }, { allow: ['x'] }]) {
+    const problems = validateConfig({
+      rules: [{ id: 'N3', title: 't', why: 'w - v0.2.0', forbid: [{ pattern: 'x' }], ...extra }],
+    })
+    assert.ok(problems.length > 0, JSON.stringify(extra) + ' phải bị từ chối')
+  }
+})
+
+test('HỒI QUY: luật không khai files thì KHÔNG tự bắt chính rules.json', () => {
+  const dir = makeProject({
+    'rules.json': '{}',
+    'src/a.js': 'const x = 1\n',
+  })
+  const out = runRules(
+    { rules: [{ id: 'N4', title: 't', why: 'w - v0.2.0', forbid: [{ pattern: 'rules' }] }] },
+    dir
+  )
+  assert.deepEqual(
+    out.violations.filter((v) => v.file.endsWith('rules.json')),
+    [],
+    'một luật bắt được chính file cấu hình của nó trông như lỗi của người dùng'
+  )
+})

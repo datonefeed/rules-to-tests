@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    # Chạy trên CẢ ubuntu và windows. Lý do có windows: `suiteSha` băm BYTE THÔ của
+    # `tests/lib/skill-suite.mjs`, nên một lần nhận file CRLF là bài kiểm đỏ vì lý do không liên
+    # quan gì tới code. `.gitattributes` khoá LF cho mọi lần nhận file; công việc này là thứ canh
+    # rằng cái khoá đó còn tác dụng. Thiếu nó thì lỗi chỉ hiện trên máy người dùng, CI vẫn xanh.
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [18, 20, 22]
+    defaults:
+      run:
+        # Git Bash trên windows-latest - để `grep`, `cp`, `rm` chạy được như nhau ở cả hai.
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      # Glob KHÔNG để trong ngoặc kép: shell bung nó thành danh sách file trước khi gọi Node.
+      # Như vậy bước này đúng ở mọi bản Node trong ma trận, không phụ thuộc việc bản đó có tự bung
+      # glob cho `--test` hay không. (Dạng thư mục `node --test tests/` KHÔNG dùng được: nó nhận
+      # cả `tests/lib/*.mjs` - vốn là thư viện dùng chung, không phải bài kiểm.)
+      - name: Chạy bài kiểm
+        run: node --test tests/*.test.mjs
+
+      # Gói tự chạy luật của chính nó. Trước đây repo này KHÔNG có rules.json, nên công cụ chính
+      # và hook của nó chưa bao giờ chạy trên chính nó - một người duyệt độc lập gọi đó là
+      # "hook chết lâm sàng ở nhà mình".
+      - name: Gói tự chạy luật của chính nó
+        run: node scripts/rule-lint.mjs
+
+      # Công cụ sinh mã phải ra file CHẠY ĐƯỢC, không chỉ BIÊN DỊCH được.
+      # CONTRIBUTING cấm lấy "node --check xanh" làm bằng chứng - nên bước này chạy thật bài kiểm
+      # vừa sinh ra và ĐÒI nó ĐỎ, vì ví dụ có sẵn một vi phạm.
+      - name: Công cụ sinh mã -> bài kiểm chạy thật -> phải ĐỎ
+        run: |
+          mkdir -p tmp-ci
+          node scripts/new-rule-test.mjs \
+            --id CI-01 \
+            --title "chỉ ledger.js được ghi vào sổ cái" \
+            --why "hai nơi cùng ghi thì số tổng lệch - 2026-03-18" \
+            --files "src/**/*.js" \
+            --exclude "src/ledger.js" \
+            --forbid "points_ledger" \
+            --root "../examples/loyalty-service" \
+            --out tmp-ci/ci-01.test.mjs
+          node --check tmp-ci/ci-01.test.mjs
+          if node --test tmp-ci/ci-01.test.mjs; then
+            echo "LỖI: bài kiểm vừa sinh ra XANH, trong khi ví dụ có sẵn một vi phạm."
+            echo "     Một bài kiểm luôn xanh trông giống hệt một bài kiểm đang bảo vệ bạn."
+            exit 1
+          fi
+          echo "Đạt: bài kiểm sinh ra CHẠY THẬT và ĐỎ đúng chỗ."
+
+      # Bài tập phải còn nguyên vi phạm cài sẵn. Ai đó "dọn dẹp" ví dụ là bài tập biến mất
+      # mà không có gì đỏ.
+      - name: Ví dụ vẫn còn nguyên vi phạm cài sẵn
+        run: |
+          grep -q "points_ledger" examples/loyalty-service/src/returns.js
+          grep -q "LIKE" examples/loyalty-service/src/search.js
+
+      # Hook là thứ chạy trên máy người dùng, mỗi lượt. Nó phải chạy được, và phải thoát 0.
+      # File tạm nằm trong kho, không dùng `/tmp`: trên Windows, Node hiểu `/tmp/x` là `C:\tmp\x`.
+      - name: Hook chạy được và không bao giờ chặn
+        run: |
+          mkdir -p tmp-ci
+          node hooks/rule-lint-warning.mjs > tmp-ci/hook-home.json
+          echo "tại kho của chính nó: exit=$?"
+          cd examples/loyalty-service
+          cp ../../rules.json .
+          node ../../hooks/rule-lint-warning.mjs > hook-ex.json
+          echo "trên ví dụ đang có vi phạm: exit=$?"
+          grep -q systemMessage hook-ex.json
+          rm -f rules.json hook-ex.json
+
+  # Trình validate của Claude Code bắt được những thứ bài kiểm của repo không biết:
+  # skill không nạp được, hook trỏ vào file không có, agent sai khuôn.
+  # Nó không có trên runner mặc định, nên bước này bỏ qua khi không tìm thấy lệnh.
+  # Không dùng --strict: xem mục ngoại lệ có ngày trong AGENTS.md.
+  plugin-manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: claude plugin validate
+        run: |
+          if command -v claude >/dev/null 2>&1; then
+            claude plugin validate . --profile directory
+          else
+            echo "Không có lệnh claude trên runner - bỏ qua bước này."
+            echo "Chạy tay trước khi gửi: claude plugin validate . --profile directory"
+          fi

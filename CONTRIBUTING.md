@@ -1,0 +1,73 @@
+# Đóng góp
+
+## Trước khi gửi thay đổi
+
+```bash
+node --test "tests/*.test.mjs"
+```
+
+## Ba luật của repo này
+
+1. **Không thêm phụ thuộc.** Script phải chạy trên một máy chỉ có Node.
+2. **Thêm một kiểu luật mới** (`forbid`, `require`, `identical`… ) thì thêm bài kiểm cho nó, và
+   thêm một ví dụ vào `templates/rules.template.json` - có bài kiểm canh rằng mẫu đó luôn hợp lệ.
+3. **Sửa `new-rule-test.mjs` thì bài kiểm phải CHẠY THẬT mã sinh ra**, không chỉ so chuỗi. Sinh ra
+   code trông đúng mà không chạy được là kiểu hỏng dễ lọt nhất ở đây.
+
+## Một lưu ý khi viết bài kiểm trong repo này
+
+Khi một bài kiểm cần chạy `node --test` cho một tiến trình con, phải **gỡ biến môi trường
+`NODE_TEST_CONTEXT`**. Không gỡ thì tiến trình con chuyển sang chế độ báo cáo nội bộ, trả về chuỗi
+rỗng, và bài kiểm của bạn sẽ "xanh" vì không đọc được gì. Xem hàm `runNodeTest` trong
+`tests/new-rule-test.test.mjs`.
+
+## Viết tài liệu
+
+- Mỗi luật kèm **vì sao**, tốt nhất là một sự cố thật.
+- **Ví dụ phải tự đứng được**: người đọc không cần biết gì ngoài chính ví dụ mới hiểu được nó.
+
+---
+
+## Plugin: ba thứ đừng làm hỏng
+
+Từ 0.2.0 repo này là một **plugin Claude Code**. Ba luật riêng cho phần đó:
+
+1. **Thêm hoặc đổi frontmatter thì tra tài liệu trước.** Claude Code **bỏ qua im lặng** khoá nó
+   không biết - một khoá gõ sai tên trông y hệt một tính năng đang chạy. Mọi khoá đang dùng có mặt
+   trong [docs/claude-code-features.md](docs/claude-code-features.md) kèm nguồn; khoá nào không xác
+   nhận được thì **không dùng**, và vẫn ghi vào bảng ở trạng thái *chưa xác nhận*. Bài kiểm
+   `skill-meta` chỉ nhận danh sách khoá đã biết.
+
+2. **Agent `rule-breaker` không bao giờ được cấp `Bash`.** Không phải vì shell nguy hiểm, mà vì shell
+   **ghi được file** - và lời hứa của vai đó là nó không sửa được thứ nó đang xem.
+   `allowed-tools` ở skill **không** hạn chế công cụ (nó chỉ miễn hỏi phép), nên chỗ duy nhất giữ
+   lời hứa đó là `tools:` trong file agent. Có bài kiểm canh.
+
+3. **Hook không bao giờ được chặn.** Không `process.exit(2)`, ở bất kỳ đâu, kể cả nhánh lỗi. Hook
+   chạy bằng quyền của người dùng, trong dự án của họ, trên sự kiện họ không gọi. Có bài kiểm canh.
+
+## Trước khi gửi
+
+```bash
+node --test "tests/*.test.mjs"
+claude plugin validate . --profile directory
+```
+
+## Một chỗ chưa canh được, nói thẳng
+
+`tests/lib/skill-suite.mjs` **giống hệt nhau** ở cả ba repo của bộ (`html-to-code-handoff`,
+`ai-rules-setup`, `rules-to-tests`). Sửa ở đây thì chép sang hai repo kia.
+
+Đây đúng là kiểu luật `identical` mà `rules-to-tests` kiểm được - nhưng ba repo nằm rời nhau,
+không có vùng quét chung, nên **không có gì đỏ khi ba bản lệch nhau**. Ghi ra đây thay vì giả vờ đã
+canh. Cách chặn thật là gộp ba repo vào một kho đa gói; đó là việc của v0.3.
+
+---
+
+## Trước khi mở issue hay PR
+
+- **Quy tắc ứng xử:** [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+- **Lỗ hổng bảo mật:** đừng mở issue công khai - [SECURITY.md](SECURITY.md).
+- **Câu hỏi cách dùng:** mở ở Discussions của repo, đừng mở issue.
+- **Mẫu issue và PR** nằm ở `.github/`. Mẫu PR có một ô bắt buộc: *dán kết quả lần bài kiểm của
+  bạn ĐỎ*. Không có nó thì không biết bài kiểm mới có canh được gì không.

@@ -1,0 +1,165 @@
+---
+name: new
+description: Biến một luật mô tả bằng lời thành thứ chạy được - khai vào rules.json, hoặc sinh một file bài kiểm đọc mã nguồn chạy bằng node --test - rồi bắt buộc đi qua bước kiểm ngược: cố ý làm sai, bài kiểm PHẢI đỏ, rồi khôi phục. Bước đó là bước duy nhất chứng minh bạn vừa dựng một cái lưới chứ không phải một tấm bảng trang trí.
+when_to_use: Gõ tay khi đã chốt là luật này đáng dựng. Skill này GHI FILE vào dự án nên không tự kích hoạt.
+argument-hint: "<câu luật, viết bằng lời của bạn>"
+disable-model-invocation: true
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-lint.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/new-rule-test.mjs" *)
+effort: high
+---
+
+# Dựng một luật chạy được
+
+Luật cần dựng: **$ARGUMENTS**
+
+Năm bước. Bước 3 là bước hay bị bỏ, và là bước duy nhất có giá trị chứng minh.
+
+---
+
+## 1. Viết cho đủ bốn phần
+
+Chưa có đủ bốn thứ dưới đây thì chưa dựng được - hỏi người dùng, đừng tự điền:
+
+| Phần | Là gì | Vì sao bắt buộc |
+|---|---|---|
+| `id` | mã ngắn, ví dụ `ARCH-01` | để câu báo lỗi trỏ về đúng một chỗ |
+| `title` | một câu mệnh lệnh | người đọc câu báo lỗi phải hiểu ngay |
+| **`why`** | **vì sao - tốt nhất là chỗ nó đã hỏng thật, kèm ngày** | luật không nói vì sao sẽ bị **nới** ở lần phiền đầu tiên |
+| phạm vi | glob file áp dụng, và nơi được phép phá lệ | luật không có phạm vi là luật đỏ oan |
+
+`why` là **trường bắt buộc** của công cụ, không phải khuyến nghị. Đó là chủ ý: nó biến một lời
+khuyên về văn hoá thành một thứ không bỏ qua được.
+
+Còn phân vân luật này có đáng dựng không: `/rules-to-tests:choose`.
+
+---
+
+## 2. Dựng - chọn một trong hai cách
+
+### Cách A: khai báo (bắt đầu từ đây)
+
+Thêm một mục vào `rules.json` ở gốc dự án:
+
+```json
+{
+  "id": "ARCH-01",
+  "title": "chỉ một nơi được ghi vào sổ cái",
+  "why": "hai nơi cùng ghi thì số dư lệch mà không truy được ai ghi dòng nào - 2026-03-18",
+  "files": ["src/**/*.js"],
+  "exclude": ["src/ledger.js"],
+  "forbid": [
+    {
+      "pattern": "\\.table\\(\\s*['\"]points_ledger['\"]\\s*\\)[^;]{0,200}?\\.(insert|update|delete)\\(",
+      "message": "ghi thẳng vào sổ cái - phải gọi hàm trong src/ledger.js"
+    }
+  ]
+}
+```
+
+Hỗ trợ `forbid` · `require` · `identical` · `maxLines` · `allow` (ngoại lệ **bắt buộc có ngày**).
+Mẫu đủ năm kiểu: [rules.template.json](../../templates/rules.template.json).
+
+**`exclude` khác `allow`:** `exclude` là *luật không áp cho nhóm file này* (file kiểm thử, mã sinh
+tự động). `allow` là *luật có áp, nhưng chỗ này được tha, vì lý do này, từ ngày này*. Chọn nhầm là
+mất dấu vết của một món nợ. [allow-list.md](../../references/allow-list.md).
+
+### Cách B: sinh một file bài kiểm
+
+Khi luật phức tạp hơn mức khai báo được:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/new-rule-test.mjs" \
+  --id ARCH-01 --title "chỉ một nơi được ghi sổ cái" \
+  --why "hai nơi cùng ghi thì số lệch mà không truy được ai ghi - 2026-03-18" \
+  --files "src/**/*.js" --exclude "src/ledger.js" \
+  --forbid "\.table\(\s*['\"]points_ledger['\"]\s*\)[^;]{0,200}?\.(insert|update|delete)\(" \
+  --out tests/unit/arch-01.test.mjs
+```
+
+**Mẫu dò ở đây phải GIỐNG mẫu bạn sẽ khai ở Cách A.** Viết `\.table\('points_ledger'\)` cho nhanh
+thì nó chỉ khớp đúng dấu nháy đơn, và đổi sang nháy kép là lọt - tức là bạn vừa rơi vào đúng cái
+bẫy mà bước 3 ngay dưới đây tồn tại để bắt.
+
+Luật cần phân biệt hoa thường thì thêm `--flags i`. `rules.json` có trường `flags`, và chuyển một
+luật từ Cách A sang Cách B mà quên cờ đó thì mẫu âm thầm siết lại, không có gì báo.
+
+File sinh ra chạy bằng `node --test`, không phụ thuộc gì, đã có sẵn: gỡ chú thích (giữ đúng số
+dòng), danh sách ngoại lệ, câu báo lỗi mang theo `why`, và **hai ca canh chính nó** - ngoại lệ phải
+có ngày, và phạm vi quét không được rỗng. **Đừng xoá hai ca đó khi dọn code.**
+
+Gốc dự án suy từ độ sâu của `--out`. Đặt chỗ khác thì truyền `--root` (tính từ thư mục chứa file
+bài kiểm). Công cụ tự chạy `node --check` trên file vừa ghi; file không biên dịch được thì nó
+thoát 2 thay vì báo thành công.
+
+Luật phức tạp hơn nữa thì viết tay từ
+[architecture-rules.test.template.mjs](../../templates/architecture-rules.test.template.mjs). Cách
+viết cho đúng - gỡ chú thích, mẫu hẹp, câu báo nói vì sao:
+[writing-source-reading-tests.md](../../references/writing-source-reading-tests.md).
+
+---
+
+## 3. KIỂM NGƯỢC - bắt buộc, đừng bỏ
+
+Chạy ba lần, và **dán cả ba kết quả vào báo cáo**:
+
+| Lần | Làm gì | Phải ra |
+|---|---|---|
+| 1 | chạy trên code hiện tại | **ĐỎ** nếu luật này đang bị vi phạm thật, xanh nếu không |
+| 2 | sửa chỗ vi phạm | **XANH** |
+| 3 | cố ý làm sai lại, theo **một đường khác** với lần 1 | **ĐỎ** |
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-lint.mjs" --only ARCH-01
+```
+
+Lần 3 phải đi **đường khác**: nếu vi phạm gốc là câu lệnh thô thì lần này dùng trình dựng truy vấn,
+và ngược lại. Chỉ lặp lại đúng vi phạm cũ thì bạn mới chứng minh mẫu dò khớp đúng một chuỗi, chưa
+chứng minh nó là một cái lưới.
+
+Chưa làm bước này thì bạn chưa biết mình vừa dựng cái gì: **một bài kiểm luôn xanh trông giống hệt
+một bài kiểm đang bảo vệ bạn.**
+
+### Tấn công mẫu dò của chính mình
+
+Muốn biết luật bỏ lọt gì, đừng đoán. Giao cho agent `rules-to-tests:rule-breaker`: nó đi tìm những
+cách vi phạm mà mẫu dò **không bắt được**, và chỉ đọc, không sửa gì. Nhiều luật thì mở song song,
+mỗi luật một agent.
+
+Chỗ nó tìm ra mà bạn không bịt được thì **ghi vào hồ sơ luật** ở bước 5, đừng im.
+
+---
+
+## 4. Cho vào CI
+
+Công việc **riêng**, không gộp với bài kiểm chức năng - luật kiến trúc không cần cơ sở dữ liệu:
+
+> **Script phải nằm trong kho mã của bạn.** Máy chạy CI không có plugin nào - chép thư mục
+> `scripts/` của repo gói vào kho của bạn thì khối dưới mới chạy.
+
+```yaml
+jobs:
+  rules:
+    steps:
+      - run: node scripts/rule-lint.mjs
+      - run: node --test "tests/unit/*.test.mjs"
+```
+
+[ci.template.yml](../../templates/ci.template.yml) · [ci-without-db.md](../../references/ci-without-db.md).
+
+Luật về thứ hỏng **khi bạn không làm gì** (bản vá, chứng chỉ hết hạn, hạn ngạch) cần một lượt chạy
+**định kỳ**, không phải một lượt gắn với mỗi lần gửi thay đổi:
+[scheduled-checks.md](../../references/scheduled-checks.md) ·
+[weekly-patch-check.template.yml](../../templates/weekly-patch-check.template.yml).
+
+---
+
+## 5. Ghi hồ sơ luật
+
+Chép [rule-record.template.md](../../templates/rule-record.template.md) và điền: vì sao, đã hỏng
+thế nào, kiểm ngược ra sao, và **không bắt được gì**.
+
+Mục cuối là mục quan trọng nhất và hay bị bỏ trống nhất. Người sau sẽ tin luật này canh nhiều hơn
+nó thật sự canh, trừ khi bạn viết ra.
+
+Để hồ sơ cạnh luật - cùng thư mục với `rules.json`, hoặc trong tài liệu kiến trúc của dự án. Đừng
+tạo một thư mục mới chỉ để chứa nó.

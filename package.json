@@ -1,0 +1,24 @@
+{
+  "name": "rules-to-tests",
+  "version": "0.2.0",
+  "description": "Biến những luật hay bị quên thành bài kiểm tự động chạy được - luật kiến trúc, luật dữ liệu, luật tài liệu - để vi phạm đỏ ngay trên máy thay vì chờ người soát.",
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"tests/*.test.mjs\"",
+    "validate": "claude plugin validate . --profile directory",
+    "lint": "node scripts/rule-lint.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "author": "Phạm Thành Đạt",
+  "homepage": "https://github.com/datonefeed/rules-to-tests#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/datonefeed/rules-to-tests.git"
+  },
+  "bugs": {
+    "url": "https://github.com/datonefeed/rules-to-tests/issues"
+  }
+}

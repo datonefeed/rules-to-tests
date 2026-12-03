@@ -1,0 +1,30 @@
+# Phụ thuộc và rác hệ điều hành
+node_modules/
+.DS_Store
+Thumbs.db
+
+# Thông tin đăng nhập - không bao giờ được vào kho
+.env
+.env.*
+*.pem
+*.key
+*.p12
+
+# Kết quả chạy, file tạm
+tmp/
+tmp-ci/
+out/
+coverage/
+.cache/
+*.log
+
+# Kết quả chạy eval: sinh lại mỗi lần chạy, kèm dấu thời gian
+evals/*/results/
+evals/results/
+
+# `rules.json` ở gốc kho PHẢI vào git.
+#
+# Trước v0.2.0 nó bị bỏ qua, vì khi đó nó được coi là "cấu hình của dự án dùng skill". Nay ngược
+# lại: repo này có `rules.json` của CHÍNH NÓ, khai bốn luật về hook và về script, và CI chạy
+# `node scripts/rule-lint.mjs` lên chính kho này. Bỏ qua nó là công cụ chính của gói không còn
+# chạy trên chính nó.

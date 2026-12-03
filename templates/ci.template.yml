@@ -1,0 +1,72 @@
+# Mẫu workflow CI - chạy bài kiểm KHÔNG cần cơ sở dữ liệu.
+#
+# SCRIPT PHẢI NẰM TRONG KHO MÃ CỦA BẠN. Máy chạy CI không có plugin nào, nên nó chỉ thấy những gì
+# nằm trong kho của bạn. Chép thư mục `scripts/` của repo gói vào đấy trước.
+#
+# Vì sao tách riêng một công việc `rules`: rất nhiều dự án không chạy bài kiểm trong CI với lý do
+# "bài kiểm cần cơ sở dữ liệu đã nạp dữ liệu mẫu". Lý do đó CHỈ đúng cho bài kiểm chức năng. Bài
+# kiểm luật kiến trúc chỉ đọc mã nguồn, chạy vài giây, không cần gì - mà nó lại là loại bắt đúng
+# lớp lỗi người hay quên nhất. Để nó chạy tay nghĩa là nó không chạy.
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+    paths-ignore: ['docs/**', '**/*.md']
+  pull_request:
+    paths-ignore: ['docs/**', '**/*.md']
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  # Công việc 1: những thứ làm được mà không cần gì ngoài mã nguồn.
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Luật kiến trúc (đọc mã nguồn, không cần DB)
+        run: node scripts/rule-lint.mjs
+
+      - name: Bài kiểm đơn vị
+        run: node --test "tests/unit/*.test.mjs"
+
+  # Công việc 2: bộ lọc mã, kiểm kiểu, dựng bản.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint --if-present
+      - run: npm run typecheck --if-present
+      - run: npm run build --if-present
+
+  # Công việc 3 (tuỳ chọn): bài kiểm chức năng - cần DB thật.
+  # Chưa sẵn sàng thì để lại, NHƯNG đừng lấy nó làm lý do bỏ luôn công việc `rules` ở trên.
+  #
+  # functional:
+  #   runs-on: ubuntu-latest
+  #   services:
+  #     postgres:
+  #       image: postgres:16-alpine
+  #       env: { POSTGRES_PASSWORD: ci, POSTGRES_DB: ci }
+  #       options: >-
+  #         --health-cmd "pg_isready" --health-interval 10s --health-timeout 5s --health-retries 5
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #     - uses: actions/setup-node@v4
+  #       with: { node-version: 22, cache: npm }
+  #     - run: npm ci
+  #     - run: npm run migrate && npm run seed
+  #     - run: npm test

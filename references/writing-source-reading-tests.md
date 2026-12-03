@@ -1,0 +1,95 @@
+# Viết một bài kiểm đọc mã nguồn
+
+Bài kiểm luật kiến trúc khác bài kiểm chức năng: nó **không chạy chương trình**, nó **đọc mã nguồn**
+như một tài liệu. Vì vậy nó không cần cơ sở dữ liệu, không cần mạng, chạy trong vài giây, và đưa vào
+mọi lượt kiểm được.
+
+## Khung của một bài kiểm như thế
+
+```
+1. Liệt kê file trong phạm vi      → bỏ node_modules, bản dựng, thư mục tạm
+2. Gỡ chú thích                    → một câu giải thích không được làm luật đỏ
+3. Dò mẫu                          → forbid / require
+4. Trừ danh sách ngoại lệ          → mỗi ngoại lệ có lý do VÀ ngày
+5. So sánh với mảng rỗng           → câu báo lỗi nói VÌ SAO luật tồn tại
+6. Hai bài kiểm canh chính nó      → phạm vi không rỗng; ngoại lệ có ngày
+```
+
+Bước 2 và bước 6 là hai bước hay bị bỏ, và cả hai đều từng gây hỏng thật.
+
+## Bước 2 - gỡ chú thích, không thì luật sẽ bị nới
+
+Nếu không gỡ chú thích, một dòng giải thích như `// không được gọi ledger.write() ở đây` sẽ làm luật
+đỏ. Người gặp cảnh đó hai lần sẽ làm một trong hai việc: thêm ngoại lệ bừa, hoặc sửa mẫu dò lỏng ra.
+Cả hai đều giết luật.
+
+```js
+function stripComments(source) {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1')
+}
+```
+
+Phần `[^:'"`\\]` ở trước `//` để không cắt nhầm `https://` trong một chuỗi.
+
+## Bước 5 - câu báo lỗi phải nói vì sao
+
+So sánh hai câu báo:
+
+```
+khớp mẫu bị cấm: /\.table\('points_ledger'\)/
+```
+
+```
+ghi thẳng vào sổ cái - phải gọi hàm trong src/ledger.js
+vì sao luật này tồn tại: hai nơi cùng ghi thì số dư lệch mà không truy được ai ghi dòng nào;
+một module ghi thẳng và quên trường lý do thì báo cáo thiếu hẳn một mảng dữ liệu
+```
+
+Câu thứ nhất khiến người ta đi tìm cách làm cho nó im. Câu thứ hai khiến người ta sửa cho đúng.
+Khác biệt này quyết định luật sống được bao lâu.
+
+## Bước 6 - hai bài kiểm canh chính bài kiểm
+
+**Phạm vi quét không rỗng.** Đổi cấu trúc thư mục, đổi đuôi file, đổi tên thư mục nguồn - phạm vi
+trượt hết và luật xanh mãi mãi mà không kiểm gì. Đây là kiểu hỏng tệ nhất vì nó **giả vờ đang bảo
+vệ bạn**.
+
+```js
+assert.ok(targetFiles().length > 0, 'phạm vi quét rỗng - luật đang không canh gì cả')
+```
+
+**Ngoại lệ có ngày.** Xem [allow-list.md](allow-list.md).
+
+## Mẫu dò - viết hẹp, đừng viết rộng
+
+Mẫu rộng bắt nhầm, và bắt nhầm là đường dẫn tới việc nới luật. Vài nguyên tắc:
+
+- Neo vào thứ **khó trùng ngẫu nhiên**: tên bảng, tên hàm riêng của dự án, tên khoá cấu hình.
+- Giới hạn khoảng cách khi dò hai thứ đi cùng nhau: `[^;]{0,200}` thay vì `[\s\S]*`.
+- Dò **cả hai đường**: gọi qua hàm bọc và viết câu lệnh thô. Chặn một đường thì người ta đi đường kia,
+  thường là vô tình.
+- Viết mẫu từ **ba ví dụ thật** đã gặp, không viết từ tưởng tượng.
+
+## Kiểm ngược - bắt buộc
+
+Viết xong, **tạm làm sai một chỗ** và xem bài kiểm có đỏ không. Rồi khôi phục.
+
+Chưa làm bước này thì bạn chưa biết mình vừa dựng cái gì. Một bài kiểm luôn xanh trông giống hệt một
+bài kiểm đang bảo vệ bạn.
+
+Ghi lại đã kiểm ngược thế nào vào hồ sơ luật
+([templates/rule-record.template.md](../templates/rule-record.template.md)) - sáu tháng sau, đó là
+bằng chứng duy nhất cho thấy cái lưới này từng thật.
+
+## Khai báo hay viết tay
+
+| | `rules.json` + `rule-lint.mjs` | bài kiểm viết tay |
+|---|---|---|
+| Hợp với | cấm mẫu, bắt buộc mẫu, hai bản giống hệt, ngưỡng dòng | luật cần đọc nhiều file rồi so, cần phân tích nhẹ, cần gọi lệnh ngoài |
+| Thêm một luật | thêm một khối JSON | thêm một hàm |
+| Ai sửa được | người không viết code cũng đọc hiểu | người viết code |
+
+Bắt đầu bằng khai báo. Chuyển sang viết tay khi gặp luật mà khai báo không diễn đạt nổi - đừng bẻ
+cong một mẫu chuỗi để làm việc của một trình phân tích cú pháp.

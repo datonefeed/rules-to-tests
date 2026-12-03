@@ -1,0 +1,54 @@
+# Mẫu workflow kiểm bản vá ĐỊNH KỲ cho thứ đang chạy trên máy chủ.
+#
+# Script phải nằm trong kho mã của bạn: máy chạy CI không có plugin nào. Chép thư mục `scripts/`
+# của repo gói vào kho của bạn thì các bước dưới mới chạy.
+#
+# Vì sao cần: quy trình triển khai chỉ kiểm bản vá LÚC TRIỂN KHAI. Một tuần không triển khai là
+# một tuần không ai biết bản vá mới đã ra. Chuyện hay gặp là một lỗ hổng của môi trường chạy được
+# biết tới nhờ đồng nghiệp báo miệng - đó là lúc nên biến việc này thành một workflow chạy sáng
+# thứ Hai.
+#
+# ĐỎ (thoát 1 -> nền tảng gửi thư báo workflow định kỳ hỏng) khi thiếu bản vá bảo mật hoặc nhánh
+# sắp hết hạn. CHỈ CẢNH BÁO khi có bản dựng lại mới hơn của cùng một phiên bản.
+name: Kiểm bản vá hàng tuần
+
+on:
+  schedule:
+    - cron: '0 1 * * 1'   # sáng thứ Hai
+  workflow_dispatch:
+
+concurrency:
+  group: weekly-patch-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # 1. Phiên bản đang chạy trên máy chủ lấy từ đâu?
+      #    Dùng một nguồn XÁC ĐỊNH - thẻ của lần triển khai xanh gần nhất, hoặc một file ghi phiên
+      #    bản trong repo. Đừng đoán theo nhánh.
+      - name: Lấy phiên bản đang chạy
+        id: running
+        run: echo "version=$(cat .deployed-version 2>/dev/null || echo unknown)" >> "$GITHUB_OUTPUT"
+
+      # 2. So với NGUỒN CHÍNH CHỦ, không qua công cụ trung gian.
+      #    Ví dụ: trang phát hành chính thức của môi trường chạy, thẻ chính thức của ảnh nền.
+      - name: So với bản phát hành mới nhất
+        # check-runtime-security.mjs là script CỦA BẠN - gói này không kèm nó.
+        # Mẫu ở references/scheduled-checks.md nói nó cần làm gì.
+        run: node scripts/check-runtime-security.mjs --current "${{ steps.running.outputs.version }}"
+
+      # 3. Gói phụ thuộc: dùng cơ chế cảnh báo sẵn có của nền tảng (nó đã gửi thư), đừng làm lại ở đây.
+
+      - name: Tóm tắt
+        if: always()
+        run: echo "Xong. Đỏ = cần triển khai lại để lấy nền mới nhất."

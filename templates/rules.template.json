@@ -1,0 +1,79 @@
+{
+  "$comment": [
+    "Mẫu cấu hình cho rule-lint.mjs. Chép ra `rules.json` ở gốc repo rồi sửa.",
+    "Mỗi luật BẮT BUỘC có `why` - luật không nói vì sao sẽ bị nới ra ở lần phiền đầu tiên.",
+    "Ngoại lệ trong `allow` BẮT BUỘC kèm ngày.",
+    "Trường `$comment` và các khoá bắt đầu bằng $ bị bỏ qua."
+  ],
+
+  "rules": [
+    {
+      "id": "ARCH-01",
+      "title": "chỉ hàng đợi thông báo được gửi thư đi",
+      "why": "gửi thẳng thì không đếm được, không thử lại được, và không tắt được khi cần dừng gấp; một đợt nhắc lịch gửi trùng vì hai nơi cùng gửi - 2026-03-18",
+      "files": ["src/**/*.js"],
+      "exclude": ["src/notifications/queue.js", "**/*.test.js"],
+      "forbid": [
+        {
+          "pattern": "\\bmailer\\.(send|sendRaw)\\(",
+          "message": "gửi thư thẳng - phải đẩy vào hàng đợi ở src/notifications/queue.js"
+        },
+        {
+          "pattern": "new\\s+SmtpClient\\(",
+          "flags": "i",
+          "message": "tự mở kết nối gửi thư - phải đẩy vào hàng đợi ở src/notifications/queue.js"
+        }
+      ],
+      "allow": {}
+    },
+
+    {
+      "id": "ARCH-02",
+      "title": "không gọi dịch vụ ngoài trong vòng lặp",
+      "why": "một trăm dòng thành một trăm lượt gọi mạng; một màn danh sách gọi dịch vụ tỷ giá trong vòng lặp và chạm trần hạn ngạch - 2026-05-07",
+      "files": ["src/**/*.js"],
+      "forbid": [
+        {
+          "pattern": "for\\s*\\([^)]{0,80}\\)\\s*\\{[^}]{0,300}?\\bawait\\s+\\w*(client|api|http|fetch)",
+          "flags": "i",
+          "message": "gọi dịch vụ ngoài trong vòng lặp - gom thành một lượt gọi theo lô"
+        }
+      ]
+    },
+
+    {
+      "id": "DATA-01",
+      "title": "mọi bảng nghiệp vụ có cột theo dõi",
+      "why": "thiếu cột người tạo thì không truy được ai làm, và không thể hoàn tác có kiểm soát; phát hiện muộn thì phải vá dữ liệu cũ bằng tay",
+      "files": ["migrations/**/*.js"],
+      "exclude": ["migrations/**/*_log.js"],
+      "require": [
+        { "pattern": "created_at", "message": "migration thiếu cột created_at" },
+        { "pattern": "created_by", "message": "migration thiếu cột created_by" }
+      ],
+      "allow": {
+        "migrations/0001_init.js": "bảng hệ thống dựng trước khi có luật này - 2026-01-15"
+      }
+    },
+
+    {
+      "id": "INFRA-01",
+      "title": "file cấu hình dùng chung ở nhiều gói phải giống hệt",
+      "why": "hai bản lệch nhau thì lỗi chỉ xuất hiện ở một gói và rất khó tìm, vì ai cũng tin hai bên giống nhau. Đây là kiểu luật dành cho MỌI chỗ có hai bản chép tay - không riêng gì cấu hình",
+      "identical": [
+        ["packages/cli/eslint.config.js", "packages/web/eslint.config.js"],
+        ["packages/cli/tsconfig.base.json", "packages/web/tsconfig.base.json"]
+      ]
+    },
+
+    {
+      "id": "DOC-01",
+      "title": "file luật con trỏ phải ngắn",
+      "why": "file luật chép tay sẽ lệch bản gốc mà không ai biết, vì không có gì hỏng khi nó lệch",
+      "files": ["CLAUDE.md", "**/CLAUDE.md"],
+      "keepComments": true,
+      "maxLines": 10,
+      "require": [{ "pattern": "AGENTS\\.md", "message": "không nói luật thật nằm ở đâu" }]
+    }
+  ]
+}

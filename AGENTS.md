@@ -1,0 +1,110 @@
+# AGENTS.md - rules-to-tests
+
+> **Đây là file luật THẬT của repo này.** Mọi file luật khác (`CLAUDE.md`, và file của công cụ
+> agent bạn dùng) chỉ là con trỏ ngắn về đây. Đừng chép nội dung sang - hai bản sẽ lệch, và sẽ
+> không có gì hỏng lúc nó lệch.
+
+Repo này là một plugin Claude Code giúp biến luật hay bị quên thành bài kiểm tự động chạy được.
+
+## Trước khi gửi thay đổi
+
+```bash
+node --test "tests/*.test.mjs"
+claude plugin validate . --profile directory
+node tests/lib/feature-usage.mjs          # bảng tính năng phải khớp repo
+```
+
+Phải xanh hết. Bài kiểm chạy bằng Node có sẵn, không cài gì.
+
+## Ba luật của gói này
+
+1. **Không thêm phụ thuộc.** Script phải chạy được trên một máy chỉ có Node 18.
+
+2. **Thêm hành vi là thêm bài kiểm** - và bài kiểm phải **thất bại được**. Trước khi tin một bài
+   kiểm mới, tạm làm sai chỗ nó canh và xem nó có đỏ không. Một bài kiểm luôn xanh trông giống hệt
+   một bài kiểm đang bảo vệ bạn.
+
+3. **Công cụ không được báo thành công trên thứ đang hỏng.** Thà đỏ oan còn hơn xanh giả: người ta
+   sửa cái đỏ oan, nhưng không ai sửa cái họ không biết là hỏng.
+
+## Ba luật của phần plugin
+
+1. **Thêm hoặc đổi khoá frontmatter thì tra tài liệu trước.** Claude Code **bỏ qua im lặng** khoá
+   nó không biết - một khoá gõ sai tên trông y hệt một tính năng đang chạy. Mọi khoá đang dùng có
+   mặt trong [docs/claude-code-features.md](docs/claude-code-features.md) kèm nguồn; khoá nào không
+   xác nhận được thì **không dùng**, và vẫn ghi vào bảng ở trạng thái *chưa xác nhận*.
+
+2. **Agent `rule-breaker` không bao giờ được cấp `Bash`** - cũng không `Task`, `Agent`,
+   `WebFetch`, hay công cụ MCP. Danh sách `tools:` của nó là một **danh sách trắng**:
+   `Read, Grep, Glob`, không hơn. Lý do không phải shell nguy hiểm, mà là shell **ghi được file**,
+   và uỷ quyền cũng ghi được file. `allowed-tools` ở skill **không** hạn chế công cụ.
+
+3. **Hook không bao giờ được chặn, và không bao giờ ghi vào dự án của người dùng.** Không
+   `process.exit` với số khác 0, ở bất kỳ đâu, kể cả nhánh lỗi. Hook chạy bằng quyền của người
+   dùng, trên sự kiện họ không gọi. Sự kiện đang dùng: `Stop`.
+
+## Luật riêng của repo này
+
+- **Hai công cụ phải cùng một chuẩn.** `rule-lint.mjs` và `new-rule-test.mjs` nói về cùng một
+  khái niệm (mẫu dò, cờ regex, phạm vi, ngoại lệ). Thêm một phép kiểm ở bên này thì bên kia
+  cũng phải có, nếu không người dùng chuyển luật qua lại sẽ mất phép kiểm mà không có gì báo.
+- **Không có đường nào ra "xanh giả".** Phạm vi quét rỗng, `--only` không khớp mã nào, mẫu dò
+  hỏng, `maxLines` sai kiểu - tất cả phải ĐỎ. Một công cụ luôn xanh trông giống hệt một công
+  cụ đang bảo vệ bạn.
+- **Ví dụ trong `examples/loyalty-service/` phải còn nguyên hai vi phạm cài sẵn.** CI có một
+  bước `grep` đòi chúng còn đó.
+
+## Viết tài liệu
+
+- Viết cho người sắp làm việc đó, không viết cho người đang đánh giá.
+- Mỗi luật kèm **vì sao** - tốt nhất là kèm chỗ nó đã hỏng thật.
+- **Ví dụ phải tự đứng được.** Người đọc không cần biết gì ngoài chính ví dụ mới hiểu được nó.
+  Ví dụ ở đây để minh hoạ PHƯƠNG PHÁP; mọi chữ không phục vụ phương pháp đều là chữ làm loãng.
+- **Lệnh trong `skills/` và `hooks/` phải đi qua `${CLAUDE_PLUGIN_ROOT}`**; lệnh trong khối
+  CI mẫu thì KHÔNG, vì CI của người dùng không có plugin - chỗ đó phải nói rõ là script đã được
+  chép vào kho mã của họ. Có bài kiểm canh.
+
+## Một ngoại lệ đã biết của `claude plugin validate --strict`
+
+```
+root: CLAUDE.md at the plugin root is not loaded as project context.
+```
+
+**Chấp nhận, có lý do, gắn mốc: bản v0.2.0.**
+
+Cảnh báo này đúng - với **người cài plugin**. Người cài không mở repo này như một dự án, nên
+`CLAUDE.md` ở đây không tới được họ; muốn gửi ngữ cảnh cho họ thì phải dùng một skill.
+
+Nhưng `CLAUDE.md` ở đây không nhắm vào người cài. Nó nhắm vào **người đóng góp** - người clone
+repo này và mở nó như một dự án, lúc đó Claude Code đọc nó thật. Giữ nó là cách repo này tự áp
+luật một-nguồn-luật cho chính mình, và đó là thứ không nên bỏ để làm vừa lòng một dòng cảnh báo.
+
+Vì vậy lệnh kiểm chuẩn của repo là **không có `--strict`**:
+
+```bash
+claude plugin validate . --profile directory
+```
+
+Phần mà `--strict` thêm vào và repo này cần - **khoá lạ trong manifest bị loại bỏ im lặng** -
+đã có một bài kiểm riêng canh (`manifest không có khoá lạ`), nên bỏ cờ đó không mất phép kiểm nào.
+
+Rà lại ngoại lệ này khi nâng Claude Code: nếu có thêm cảnh báo **mới** thì phải xem lại, đừng gộp
+chung vào ngoại lệ này.
+
+## Một chỗ chưa canh được, nói thẳng
+
+`tests/lib/skill-suite.mjs` và `tests/lib/feature-usage.mjs` **giống hệt nhau** ở cả ba repo của
+bộ (`html-to-code-handoff`, `ai-rules-setup`, `rules-to-tests`). Sửa ở đây thì chép sang hai
+repo kia, và khai lại `suiteSha` trong `tests/skill-meta.test.mjs` của **từng** repo.
+
+**Nói chính xác phép kiểm đó bắt được gì** - vì bản trước của chính đoạn này nói sai, và một người
+duyệt bác bỏ nó trong 30 giây:
+
+| Tình huống | Có đỏ không |
+|---|---|
+| Sửa `skill-suite.mjs` trong một repo mà quên khai lại `suiteSha` | **có**, ngay repo đó |
+| Sửa ở một repo, khai lại sha ở đó, **quên chép sang hai repo kia** | **KHÔNG** - hai repo kia vẫn tự khớp với bản cũ của chúng |
+
+Ba repo nằm rời nhau, không có vùng quét chung, nên vế thứ hai **không canh được** - chép tay là
+chép tay. Cách chặn thật là gộp vào một kho đa gói; đó là việc của v0.3. Trước mắt: sửa file dùng
+chung thì chép sang cả ba **trong cùng một lượt**, và chạy bài kiểm của cả ba.

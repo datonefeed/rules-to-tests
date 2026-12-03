@@ -1,0 +1,64 @@
+{
+  "$comment": [
+    "Luật của CHÍNH repo này, chạy bằng chính công cụ repo này bán.",
+    "",
+    "Trước v0.2 repo này không có file này, nên `rule-lint.mjs` và hook của nó CHƯA BAO GIỜ chạy",
+    "trên chính nó - một người duyệt độc lập gọi đó là 'hook chết lâm sàng ở nhà mình'. CI nay",
+    "chạy `node scripts/rule-lint.mjs` lên repo, nên mỗi luật dưới đây là một luật sống.",
+    "",
+    "Mỗi luật ở đây CŨNG được bộ kiểm trong tests/ canh. Hai lớp là cố ý: bộ kiểm canh kỹ hơn,",
+    "còn những luật này chứng minh công cụ chạy được trên một dự án thật - là chính nó."
+  ],
+
+  "rules": [
+    {
+      "id": "HOOK-01",
+      "title": "hook không bao giờ được thoát với mã khác 0",
+      "why": "hook chạy bằng quyền người dùng, trên sự kiện họ không gọi; mã khác 0 CHẶN được ở các sự kiện chặn được (Stop, PreToolUse). Một hook chặn lượt trả lời vì một luật kiến trúc là hook sẽ bị gỡ trong tuần đầu - và kéo theo cả plugin. Vòng duyệt v0.2.0 tìm ra đúng chuyện này: hook gọi một hàm dùng chung mà hàm đó process.exit(2) khi JSON hỏng",
+      "files": ["hooks/**/*.mjs"],
+      "forbid": [
+        {
+          "pattern": "process\\.exit\\(\\s*(?!0\\s*\\))",
+          "message": "hook thoát với mã khác 0 - chỉ được process.exit(0), kể cả ở nhánh lỗi"
+        },
+        {
+          "pattern": "process\\.exitCode",
+          "message": "process.exitCode cũng đặt được mã thoát - không dùng trong hook"
+        }
+      ]
+    },
+
+    {
+      "id": "HOOK-02",
+      "title": "hook không gọi mạng và không chạy tiến trình con",
+      "why": "hook chạy mỗi lượt, trong dự án của người dùng, không ai bấm nút nào. Một lượt gọi mạng ở đó là gửi dữ liệu của họ đi mà họ không biết; một tiến trình con là một đường chạy mã tuỳ ý. README của gói hứa 'không gọi mạng' - lời hứa đó phải có gì đỏ khi bị phá",
+      "files": ["hooks/**/*.mjs"],
+      "forbid": [
+        { "pattern": "\\bfetch\\s*\\(", "message": "hook gọi mạng" },
+        { "pattern": "node:(https?|net|dgram|dns)", "message": "hook nạp mô-đun mạng" },
+        { "pattern": "node:child_process", "message": "hook chạy tiến trình con" }
+      ]
+    },
+
+    {
+      "id": "DOC-01",
+      "title": "file luật con trỏ phải ngắn và phải nói luật thật nằm ở đâu",
+      "why": "file luật chép tay sẽ lệch bản gốc mà không ai biết, vì không có gì hỏng khi nó lệch. Đây đúng là luật mà gói anh em ai-rules-setup bán - repo này tự áp nó cho mình",
+      "files": ["CLAUDE.md"],
+      "keepComments": true,
+      "maxLines": 10,
+      "require": [{ "pattern": "AGENTS\\.md", "message": "con trỏ không nói luật thật nằm ở đâu" }]
+    },
+
+    {
+      "id": "CLI-01",
+      "title": "mọi script đều phải có cờ --exit-zero",
+      "why": "kết quả script được chèn thẳng vào thân skill; mã thoát khác 0 có thể làm hỏng lượt gọi. CHANGELOG khai 'cho mọi script', và một lời khai không có gì canh thì sớm muộn sai - lần trước nó sai thật, new-rule-test.mjs thiếu cờ này suốt một bản",
+      "files": ["scripts/**/*.mjs"],
+      "require": [
+        { "pattern": "--exit-zero", "message": "script thiếu cờ --exit-zero" },
+        { "pattern": "exitZero", "message": "script khai cờ trong trợ giúp mà không xử lý" }
+      ]
+    }
+  ]
+}

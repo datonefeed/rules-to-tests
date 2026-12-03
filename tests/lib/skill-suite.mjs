@@ -1,0 +1,834 @@
+/**
+ * Bộ kiểm phần ĐÓNG GÓI của một plugin-skill: manifest, frontmatter, lệnh chèn, agent, hook,
+ * bản portable, liên kết, và bảng tính năng.
+ *
+ * File này giống hệt nhau ở cả ba repo của bộ. Sửa thì chép sang cả ba VÀ bump `SUITE_VERSION`
+ * rồi khai lại `suiteSha` trong `tests/skill-meta.test.mjs` của từng repo.
+ *
+ * Phép kiểm `suiteSha` bắt được chuyện **sửa một bản mà quên khai lại**. Nó KHÔNG bắt được chuyện
+ * ba repo lệch nhau - ba repo nằm rời, không có vùng quét chung. Giới hạn đó được ghi ra chứ
+ * không giả vờ đã canh.
+ *
+ * Nhiều phép kiểm ở đây sinh ra từ một vòng duyệt độc lập đã CHỨNG MINH bản cũ mù: nó kiểm
+ * `tools` bằng danh sách đen 4 tên (thêm `Task` là lọt), và kiểm hook bằng cách dò chuỗi
+ * `process.exit(2)` (viết `process.exit(1+1)` hay thêm `fetch(...)` là lọt). Mỗi chỗ như vậy có
+ * một chú thích nói rõ nó đã mù thế nào.
+ */
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync, existsSync, readdirSync, statSync, mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { join, dirname, resolve, relative, basename } from 'node:path'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { tmpdir } from 'node:os'
+import { createHash } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
+
+export const SUITE_VERSION = '2'
+
+/* ---------------------------------------------------------------- dùng chung */
+
+export const read = (p) => readFileSync(p, 'utf8').replaceAll('\r\n', '\n')
+
+const SKIP_DIRS = ['node_modules', '.git', 'results']
+
+/** Mọi khoá frontmatter Claude Code công nhận cho SKILL.md (tài liệu skills.md). */
+export const SKILL_KEYS = new Set([
+  'name', 'description', 'allowed-tools', 'disable-model-invocation', 'context', 'agent',
+  'hooks', 'effort', 'paths', 'argument-hint', 'arguments', 'model', 'license',
+  'compatibility', 'metadata', 'when_to_use', 'user-invocable', 'shell',
+])
+
+/** Khoá hợp lệ khi tải lên claude.ai / Skills API. Thừa một khoá là HỎNG HẲN lượt tải. */
+export const PORTABLE_KEYS = new Set([
+  'name', 'description', 'license', 'compatibility', 'metadata', 'allowed-tools',
+])
+
+/** Khoá agent mà plugin dùng được (components.md). */
+export const AGENT_KEYS = new Set([
+  'name', 'description', 'model', 'effort', 'maxTurns', 'autoCompactWindow', 'tools',
+  'disallowedTools', 'skills', 'memory', 'background', 'omitClaudeMd', 'isolation', 'color',
+  'experimental',
+])
+
+/** Vai soát chỉ được có đúng ba công cụ này. DANH SÁCH TRẮNG, không phải danh sách đen. */
+export const READ_ONLY_TOOLS = new Set(['Read', 'Grep', 'Glob'])
+
+export function markdownFiles(dir, out = []) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (SKIP_DIRS.includes(entry.name)) continue
+    const full = join(dir, entry.name)
+    if (entry.isDirectory()) markdownFiles(full, out)
+    else if (entry.name.endsWith('.md')) out.push(full)
+  }
+  return out
+}
+
+export function stripCodeBlocks(text) {
+  return text.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '')
+}
+
+const isPlaceholder = (target) => /[<>$]/.test(target)
+
+export function parseFrontmatter(text) {
+  const m = text.match(/^---\n([\s\S]*?)\n---\n/)
+  if (!m) return null
+  const fields = {}
+  const keys = []
+  let key = null
+  for (const line of m[1].split('\n')) {
+    if (!line.trim() || line.trim().startsWith('#')) continue
+    const kv = line.match(/^([A-Za-z_][\w-]*):\s*(.*)$/)
+    if (kv) {
+      key = kv[1]
+      keys.push(key)
+      fields[key] = kv[2]
+    } else if (key && /^\s+/.test(line)) {
+      fields[key] = `${fields[key]} ${line.trim()}`.trim()
+    }
+  }
+  return { keys, fields }
+}
+
+const lineCount = (text) => text.trimEnd().split('\n').length
+
+/** Mọi đường dẫn tương đối dưới một thư mục, đã sắp xếp - để so trước/sau một lượt chạy hook. */
+function listAll(dir, base = dir, out = []) {
+  for (const e of readdirSync(dir, { withFileTypes: true })) {
+    const full = join(dir, e.name)
+    if (e.isDirectory()) listAll(full, base, out)
+    else out.push(relative(base, full).replace(/\\/g, '/'))
+  }
+  return out.sort()
+}
+
+/** Tách `allowed-tools` thành từng quy tắc, tôn trọng ngoặc (tài liệu cho phép cách nhau bằng dấu cách). */
+export function parseAllowedTools(value) {
+  const out = []
+  let depth = 0
+  let cur = ''
+  for (const ch of String(value ?? '')) {
+    if (ch === '(') depth += 1
+    if (ch === ')') depth = Math.max(0, depth - 1)
+    if (depth === 0 && (ch === ' ' || ch === ',')) {
+      if (cur.trim()) out.push(cur.trim())
+      cur = ''
+    } else cur += ch
+  }
+  if (cur.trim()) out.push(cur.trim())
+  return out
+}
+
+/**
+ * Gỡ chú thích trước khi dò mã nguồn, GIỮ NGUYÊN SỐ DÒNG.
+ *
+ * Không gỡ thì một câu chú thích giải thích đúng thứ bị cấm (*"hook không được `process.exit(2)`"*)
+ * làm phép kiểm đỏ - và người ta sẽ nới phép kiểm cho khỏi phiền. Đó là cách một luật chết.
+ * Giữ số dòng vì câu báo lỗi có in số dòng; xoá hẳn thì mọi số dòng phía dưới lệch.
+ */
+export function stripComments(source) {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, (m) => '\n'.repeat((m.match(/\n/g) || []).length))
+    .replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1')
+}
+
+
+/** Đối số đầu tiên của một lời gọi, cắt theo dấu phẩy ở ĐỘ SÂU 0 (không cắt giữa `dirname(store)`). */
+function firstArg(text, from) {
+  let depth = 0
+  let out = ''
+  for (let k = from; k < text.length; k += 1) {
+    const ch = text[k]
+    if (ch === '(') depth += 1
+    else if (ch === ')') {
+      if (depth === 0) break
+      depth -= 1
+    } else if (ch === ',' && depth === 0) break
+    out += ch
+  }
+  return out.trim()
+}
+
+/**
+ * Kiểm mã nguồn của CHÍNH file hook.
+ *
+ * Mô-đun mà hook `import` vào được kiểm riêng, nhẹ hơn (xem `checkHookDependency`): một script
+ * vừa là thư viện vừa là CLI thì nó CÓ quyền `process.exit(2)` ở đường CLI, và dò mã nguồn không
+ * phân biệt được hai đường đó. Thứ phân biệt được là **chạy thật** - xem bài kiểm "hook chạy thật
+ * với đầu vào xấu".
+ */
+export function checkHookSource(label, src) {
+  /* (a) KHÔNG CHẶN: mọi process.exit phải là hằng 0 viết thẳng.
+     Bản cũ chỉ dò chuỗi "process.exit(2)", nên process.exit(1+1), process.exit(c) và
+     process.exitCode = 2 đều lọt. */
+  for (const m of src.matchAll(/process\.exit\(([^)]*)\)/g)) {
+    assert.equal(
+      m[1].trim(),
+      '0',
+      `${label}: process.exit(${m[1].trim()}) - hook chỉ được thoát 0, kể cả ở nhánh lỗi. ` +
+        'Mã khác 0 CHẶN được ở các sự kiện chặn được.'
+    )
+  }
+  assert.ok(!/process\.exitCode/.test(src), `${label}: process.exitCode cũng đặt được mã thoát`)
+
+  checkHookDependency(label, src)
+
+  /* (c) KHÔNG GHI VÀO DỰ ÁN CỦA NGƯỜI DÙNG.
+     Bản cũ chỉ từ chối lệnh ghi CÙNG DÒNG có chữ `cwd`, nên gán biến ở dòng trên là lọt, và một
+     đường dẫn tương đối trần (`writeFileSync('LEAK.json', …)`) cũng lọt - mà đường dẫn tương đối
+     ghi thẳng vào thư mục làm việc.
+     Luật nay hẹp và kiểm được: đối số thứ nhất phải là `store` (hoặc một hàm bọc quanh nó), và
+     `store` phải được tính từ thư mục dữ liệu của plugin hoặc thư mục tạm. */
+  const WRITE = /\b(writeFileSync|appendFileSync|rmSync|unlinkSync|renameSync|cpSync|mkdirSync)\s*\(/g
+  const ALLOWED_TARGET = /^(store|dirname\(store\)|dataDir\(\))$/
+  const lines = src.split('\n')
+  const declaresStore = lines.some(
+    (l) =>
+      /\b(const|let)\s+store\s*=/.test(l) &&
+      /(CLAUDE_PLUGIN_DATA|tmpdir\(\)|dataDir\(\))/.test(l)
+  )
+  const declaresDataDir = /function dataDir\(/.test(src)
+  lines.forEach((line, i) => {
+    for (const m of line.matchAll(WRITE)) {
+      const arg = firstArg(line, m.index + m[0].length)
+      assert.match(
+        arg,
+        ALLOWED_TARGET,
+        `${label}:${i + 1}: ${m[1]}(${arg}…) - hook chỉ được ghi vào \`store\` hoặc thư mục của ` +
+          'nó. Ghi vào dự án của người dùng là thứ README của gói hứa là không bao giờ xảy ra.'
+      )
+      assert.ok(
+        declaresStore || declaresDataDir,
+        `${label}: có lệnh ghi mà không chỗ nào tính đường dẫn từ thư mục dữ liệu của plugin`
+      )
+    }
+  })
+}
+
+/**
+ * Kiểm một mô-đun mà hook nạp vào. Nhẹ hơn: chỉ cấm mạng và tiến trình con.
+ *
+ * Không cấm `process.exit` khác 0 ở đây, vì mô-đun đó thường vừa là thư viện vừa là CLI. Phần
+ * "hook không bao giờ thoát khác 0" được chứng minh bằng CHẠY THẬT, không bằng dò chữ.
+ */
+export function checkHookDependency(label, src) {
+  for (const bad of [
+    'fetch(', "'node:http", "'node:https", "'node:net", "'node:dgram", "'node:dns",
+    "'node:child_process", 'XMLHttpRequest', 'WebSocket',
+  ]) {
+    assert.ok(!src.includes(bad), `${label}: đường chạy của hook không được dùng ${bad}`)
+  }
+  assert.ok(
+    !/globalThis\s*\[/.test(src),
+    `${label}: tra cứu động trên globalThis làm mọi phép dò tên trở nên vô nghĩa`
+  )
+  assert.ok(!/import\(\s*[^)]*\+/.test(src), `${label}: đường dẫn import ghép chuỗi - cũng vậy`)
+}
+
+/** Lệnh chèn trong thân skill. */
+export function injectedCommands(text) {
+  const out = []
+  const re = /(^|\s)!`([^`]+)`/g
+  let m
+  while ((m = re.exec(text)) !== null) out.push(m[2].trim())
+  return out
+}
+
+/* -------------------------------------------------------------------- bộ kiểm */
+
+export function registerSkillMetaTests(cfg) {
+  const { root, pluginName, marketplace, skills, agents, scripts, readOnlyAgents } = cfg
+  const at = (...p) => join(root, ...p)
+
+  /* ----------------------------------------------- bản thân bộ kiểm dùng chung */
+
+  test('bộ kiểm dùng chung khớp với bản được khai trong repo này', () => {
+    assert.equal(cfg.suiteVersion, SUITE_VERSION, 'sửa skill-suite.mjs thì bump SUITE_VERSION và khai lại ở cả ba repo')
+    const self = readFileSync(fileURLToPath(new URL('skill-suite.mjs', import.meta.url)))
+    const sha = createHash('sha256').update(self).digest('hex').slice(0, 16)
+    assert.equal(
+      sha,
+      cfg.suiteSha,
+      'skill-suite.mjs đã đổi mà suiteSha trong tests/skill-meta.test.mjs chưa khai lại.\n' +
+        `  sha hiện tại: ${sha}\n` +
+        '  Sửa file dùng chung thì phải chép sang cả ba repo của bộ - phép kiểm này chỉ bắt được\n' +
+        '  chuyện quên khai lại, KHÔNG bắt được chuyện ba repo lệch nhau (xem AGENTS.md).'
+    )
+  })
+
+  /* ------------------------------------------------------------ manifest plugin */
+
+  test('plugin.json hợp lệ và khớp tên thư mục', () => {
+    const p = JSON.parse(read(at('.claude-plugin', 'plugin.json')))
+    assert.equal(p.name, pluginName, 'name phải trùng tên thư mục repo')
+    assert.match(p.name, /^[a-z0-9]+(-[a-z0-9]+)*$/, 'name phải kebab-case')
+    assert.match(p.version, /^\d+\.\d+\.\d+$/, 'version phải dạng x.y.z')
+    assert.ok(p.description?.length > 40, 'description phải nói đủ plugin làm gì')
+    assert.ok(
+      typeof p.author === 'object' && p.author !== null && typeof p.author.name === 'string',
+      'author phải là ĐỐI TƯỢNG có name - dạng chuỗi không có trong tài liệu'
+    )
+    assert.ok(p.author.name.trim().length > 0, 'author.name rỗng thì claude plugin validate đỏ')
+    assert.ok(Array.isArray(p.keywords) && p.keywords.length >= 3, 'cần ít nhất 3 từ khoá')
+    assert.ok(existsSync(at(p.icon)), `icon trỏ vào file không có: ${p.icon}`)
+  })
+
+  test('chỗ còn để TRỐNG phải được khai ra, không được im', () => {
+    /*
+     * Bản cũ khẳng định `author.name.trim().length > 0` như thể đã canh - mà `"TBD"` thì qua.
+     * Một phép kiểm đọc như lời hứa nhưng chỉ chặn chuỗi rỗng thì tệ hơn không có: nó làm người
+     * đọc tin rằng chỗ đó đã xong.
+     */
+    const p = JSON.parse(read(at('.claude-plugin', 'plugin.json')))
+    const m = JSON.parse(read(at('.claude-plugin', 'marketplace.json')))
+    const changelog = read(at('CHANGELOG.md'))
+    const placeholders = []
+    if (p.author.name === 'TBD') placeholders.push('plugin.json author.name')
+    if (m.owner?.name === 'TBD') placeholders.push('marketplace.json owner.name')
+    if (/TBD|chưa chọn/i.test(read(at('LICENSE')))) placeholders.push('LICENSE')
+    if (placeholders.length === 0) return
+    assert.match(
+      changelog,
+      /Biết nhưng chưa làm/,
+      'repo còn chỗ để trống (' + placeholders.join(', ') + ') nhưng CHANGELOG không có mục "Biết nhưng chưa làm"'
+    )
+    for (const what of placeholders) {
+      const key = what.includes('LICENSE') ? 'LICENSE' : what.includes('owner') ? 'owner.name' : 'author.name'
+      assert.ok(
+        changelog.includes(key),
+        `${what} đang là chỗ trống mà CHANGELOG không nhắc "${key}" - chỗ trống phải được khai ra`
+      )
+    }
+  })
+
+  test('manifest không có khoá lạ', () => {
+    /*
+     * Khoá lạ ở cấp cao nhất bị Claude Code **loại bỏ im lặng** - gõ sai tên một khoá thì tính
+     * năng đó không bao giờ bật, và không có gì báo. `claude plugin validate --strict` bắt được
+     * chuyện này, nhưng CI của repo không chắc có lệnh `claude`, nên bộ kiểm phải tự canh.
+     */
+    const PLUGIN_KEYS = new Set([
+      '$schema', 'name', 'displayName', 'version', 'description', 'author', 'homepage',
+      'repository', 'license', 'keywords', 'metadata', 'icon', 'documentationUrl', 'supportUrl',
+      'privacyPolicyUrl', 'termsOfServiceUrl', 'defaultEnabled', 'engines', 'dependencies',
+      'network', 'userConfig', 'types', 'channels', 'skills', 'commands', 'agents', 'hooks',
+      'mcpServers', 'lspServers', 'outputStyles', 'workflows', 'experimental',
+    ])
+    const MARKET_KEYS = new Set(['$schema', 'name', 'description', 'owner', 'plugins', 'metadata'])
+    const ENTRY_KEYS = new Set([
+      'name', 'source', 'description', 'version', 'author', 'keywords', 'license', 'homepage',
+      'repository', 'category', 'strict', 'icon',
+    ])
+
+    const p = JSON.parse(read(at('.claude-plugin', 'plugin.json')))
+    for (const k of Object.keys(p)) {
+      assert.ok(PLUGIN_KEYS.has(k), `plugin.json: khoá "${k}" không có trong tài liệu - sẽ bị loại bỏ im lặng`)
+    }
+    const m = JSON.parse(read(at('.claude-plugin', 'marketplace.json')))
+    for (const k of Object.keys(m)) {
+      assert.ok(MARKET_KEYS.has(k), `marketplace.json: khoá "${k}" không có trong tài liệu`)
+    }
+    for (const entry of m.plugins) {
+      for (const k of Object.keys(entry)) {
+        assert.ok(ENTRY_KEYS.has(k), `marketplace.json plugins[]: khoá "${k}" không có trong tài liệu`)
+      }
+    }
+  })
+
+  test('marketplace.json cài được plugin trong chính repo này', () => {
+    const m = JSON.parse(read(at('.claude-plugin', 'marketplace.json')))
+    assert.equal(m.name, marketplace)
+    assert.ok(m.owner?.name?.trim(), 'owner.name rỗng thì validate đỏ')
+    assert.equal(m.plugins.length, 1)
+    assert.equal(m.plugins[0].name, pluginName, 'tên entry phải trùng tên trong plugin.json')
+    assert.equal(m.plugins[0].source, './', 'plugin ở gốc marketplace thì source là "./"')
+  })
+
+  test('README nói đúng mã cài, và có dòng cài một bước', () => {
+    const readme = read(at('README.md'))
+    assert.ok(readme.includes(`${pluginName}@${marketplace}`), `README phải có mã cài ${pluginName}@${marketplace}`)
+    assert.ok(
+      readme.includes(`/plugin install ${pluginName} --marketplace`),
+      'thiếu dòng cài một bước mà trình kiểm của plugin directory đòi'
+    )
+  })
+
+  /* ---------------------------------------- gói tự áp luật một-nguồn-luật cho mình */
+
+  test('repo có file luật thật và một con trỏ ngắn', () => {
+    assert.ok(existsSync(at('AGENTS.md')), 'thiếu AGENTS.md - gói bán luật cho dự án khác thì phải có luật của chính nó')
+    const pointer = read(at('CLAUDE.md'))
+    const n = lineCount(pointer)
+    assert.ok(n <= 10, `CLAUDE.md dài ${n} dòng - con trỏ phải ngắn, không chép nội dung`)
+    assert.ok(pointer.includes('AGENTS.md'), 'CLAUDE.md không nói luật thật nằm ở đâu')
+  })
+
+  /* --------------------------------------------------------------- từng skill */
+
+  test('mỗi skill có frontmatter hợp lệ, không có khoá lạ', () => {
+    assert.ok(skills.length > 0, 'cấu hình bài kiểm phải liệt kê ít nhất một skill')
+    for (const name of skills) {
+      const file = at('skills', name, 'SKILL.md')
+      assert.ok(existsSync(file), `thiếu skills/${name}/SKILL.md`)
+      const fm = parseFrontmatter(read(file))
+      assert.ok(fm, `${name}: phải có frontmatter ở ngay dòng 1`)
+      assert.equal(fm.fields.name, name, `${name}: name phải trùng tên thư mục`)
+      assert.match(fm.fields.name, /^[a-z0-9]+(-[a-z0-9]+)*$/, `${name}: name phải kebab-case`)
+      const d = fm.fields.description ?? ''
+      assert.ok(d.length >= 120, `${name}: description quá ngắn để agent biết khi nào dùng`)
+      assert.ok(d.length <= 1024, `${name}: description ${d.length} ký tự, trần của spec là 1024`)
+      for (const k of fm.keys) {
+        assert.ok(
+          SKILL_KEYS.has(k),
+          `${name}: khoá "${k}" không có trong tài liệu - Claude Code BỎ QUA IM LẶNG, ` +
+            'nên một khoá viết sai tên trông y hệt một tính năng đang chạy'
+        )
+      }
+      assert.ok(!fm.keys.includes('when-to-use'), `${name}: phải là when_to_use (gạch DƯỚI)`)
+      const listing = d.length + (fm.fields.when_to_use ?? '').length
+      assert.ok(listing <= 1536, `${name}: description + when_to_use = ${listing} ký tự, trần 1536`)
+    }
+  })
+
+  test('đối số khai ra thì phải được DÙNG', () => {
+    /*
+     * Khai `argument-hint` / `arguments` mà thân skill không có `$0` / `$ARGUMENTS` nào là tệ hơn
+     * không khai: trình gợi ý nói với người dùng rằng lệnh nhận tham số, họ gõ vào, và tham số đó
+     * rơi vào hư không - không có gì báo.
+     */
+    for (const name of skills) {
+      const text = read(at('skills', name, 'SKILL.md'))
+      const fm = parseFrontmatter(text)
+      const declares = fm.fields['argument-hint'] || fm.fields.arguments
+      if (!declares) continue
+      const body = text.split(/\n---\n/).slice(1).join('\n---\n')
+      assert.match(
+        body,
+        /\$ARGUMENTS|\$\d|\$[a-z][\w]*/,
+        `${name}: khai đối số mà thân skill không dùng $0 / $ARGUMENTS / $tên ở đâu cả`
+      )
+    }
+  })
+
+  test('skill GHI FILE thì không được tự kích hoạt', () => {
+    const writers = cfg.writesFiles ?? []
+    for (const name of writers) {
+      assert.ok(skills.includes(name), `writesFiles nhắc tới skill không có: ${name}`)
+      const fm = parseFrontmatter(read(at('skills', name, 'SKILL.md')))
+      assert.equal(
+        fm.fields['disable-model-invocation'],
+        'true',
+        `${name}: skill này ghi file nên phải có disable-model-invocation: true`
+      )
+    }
+    for (const name of skills) {
+      if (writers.includes(name)) continue
+      for (const cmd of injectedCommands(read(at('skills', name, 'SKILL.md')))) {
+        assert.ok(
+          !/--out\b|--out-auto\b|>\s*\S/.test(cmd),
+          `${name}: lệnh chèn GHI FILE nhưng skill không khai trong writesFiles - "${cmd}"`
+        )
+      }
+    }
+  })
+
+  test('mỗi SKILL.md đủ ngắn để nạp mỗi phiên', () => {
+    for (const name of skills) {
+      const n = lineCount(read(at('skills', name, 'SKILL.md')))
+      assert.ok(n <= 300, `skills/${name}: ${n} dòng, trần của gói là 300 (tài liệu khuyên 500)`)
+    }
+  })
+
+  /* ------------------------------------------ lệnh chèn, allowed-tools, đường dẫn */
+
+  test('mọi lệnh chèn trỏ đúng script, không phải lệnh ghép, và được allowed-tools phủ', () => {
+    for (const name of skills) {
+      const text = read(at('skills', name, 'SKILL.md'))
+      const fm = parseFrontmatter(text)
+      const rules = parseAllowedTools(fm.fields['allowed-tools'])
+      for (const cmd of injectedCommands(text)) {
+        assert.ok(
+          !/(\|\||&&|;|\|)/.test(cmd),
+          `${name}: lệnh chèn là lệnh GHÉP - "${cmd}". Quy tắc Bash(... *) không phủ lệnh ghép. ` +
+            'Dùng cờ --exit-zero trong chính script thay cho "|| true".'
+        )
+        const ref = cmd.match(/\$\{CLAUDE_PLUGIN_ROOT\}\/([\w./-]+)/)
+        assert.ok(ref, `${name}: lệnh chèn phải trỏ qua \${CLAUDE_PLUGIN_ROOT} - "${cmd}"`)
+        assert.ok(existsSync(at(ref[1])), `${name}: lệnh chèn trỏ vào file không có - ${ref[1]}`)
+        assert.ok(
+          !cmd.includes('${CLAUDE_SKILL_DIR}/scripts'),
+          `${name}: \${CLAUDE_SKILL_DIR} trỏ vào skills/${name}/, KHÔNG phải gốc plugin`
+        )
+        // Quy tắc phải khớp PHẦN ĐẦU của lệnh, không chỉ chứa chữ "Bash(node".
+        const covered = rules.some((r) => {
+          const m = r.match(/^Bash\((.*)\)$/s)
+          if (!m) return false
+          const prefix = m[1].replace(/\s*\*\s*$/, '').trim()
+          return cmd.startsWith(prefix)
+        })
+        assert.ok(
+          covered,
+          `${name}: không quy tắc allowed-tools nào phủ lệnh chèn.\n  lệnh: ${cmd}\n  quy tắc: ${JSON.stringify(rules)}`
+        )
+      }
+    }
+  })
+
+  test('lệnh trong skills/ và hooks/ không được gọi script bằng đường dẫn tương đối', () => {
+    /*
+     * Cài plugin rồi thì thư mục làm việc là DỰ ÁN CỦA NGƯỜI DÙNG - ở đó không có `scripts/`.
+     * Đây là lỗi làm người dùng mới bỏ gói ngay lượt đầu: lệnh in ra rất tự tin mà chạy là
+     * "Cannot find module". Khối CI mẫu thì ngược lại: CI không có plugin, nên ở đó đường dẫn
+     * tương đối mới đúng, và nó phải đi kèm câu nói rõ script đã được chép vào kho mã.
+     */
+    const bad = []
+    /*
+     * Phạm vi cũ chỉ có `skills/` + `hooks/`. Người duyệt chỉ ra bốn chỗ còn lại ở
+     * `agents/`, `references/`, `templates/` - đều là chỗ model đọc rồi làm theo.
+     * Một phép kiểm hẹp hơn lời hứa của nó còn tệ hơn không có: nó làm người ta thôi kiểm lại.
+     *
+     * `examples/` cố ý NẰM NGOÀI: ví dụ được chạy từ trong repo, nên `../../scripts/…` ở đó
+     * mới là đúng.
+     */
+    for (const sub of ['skills', 'hooks', 'agents', 'references', 'templates']) {
+      const dir = at(sub)
+      if (!existsSync(dir)) continue
+      const walk = (d) => {
+        for (const e of readdirSync(d, { withFileTypes: true })) {
+          const p = join(d, e.name)
+          if (e.isDirectory()) walk(p)
+          else {
+            const text = read(p)
+            const hasVendorNote =
+              /Máy chạy CI không có plugin|kho mã của bạn|repo gốc|script CUA BAN/.test(text)
+            text.split('\n').forEach((line, i) => {
+              if (!/node\s+scripts\//.test(line)) return
+              if (/-\s*run:|^\s*#/.test(line)) return // khối CI mẫu
+              // Trong references/ và templates/, lệnh tương đối được phép NẾU trang đó nói rõ
+              // script phải nằm trong kho mã của người dùng.
+              if (hasVendorNote && /[\\/](references|templates)[\\/]/.test(p)) return
+              bad.push(`${relative(root, p).replace(/\\/g, '/')}:${i + 1}  ${line.trim()}`)
+            })
+          }
+        }
+      }
+      walk(dir)
+    }
+    assert.deepEqual(bad, [], 'lệnh gọi script bằng đường dẫn tương đối - phải qua ${CLAUDE_PLUGIN_ROOT}')
+  })
+
+  test('mọi script đều có --exit-zero, và cờ đó thật sự thoát 0', () => {
+    for (const s of scripts) {
+      const out = execFileSync(process.execPath, [at('scripts', s), '--help'], { encoding: 'utf8' })
+      assert.match(out, /node scripts\//, `${s} --help phải in cách dùng`)
+      assert.ok(
+        out.includes('--exit-zero'),
+        `${s} thiếu --exit-zero. CHANGELOG nói "cho mọi script", và bản kiểm cũ viết sao cho ` +
+          'không bao giờ bắt được chuyện này (nó bỏ qua script nào không có cờ).'
+      )
+      // Gọi script với đúng một cờ --exit-zero: mọi script đều thiếu thứ nó cần, nên đây là
+      // đường đi lỗi. Nó phải NÓI RA lý do trên stdout và vẫn thoát 0 (execFileSync ném nếu khác 0).
+      const r = execFileSync(process.execPath, [at('scripts', s), '--exit-zero'], {
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+      })
+      assert.ok(r.length > 0, `${s} --exit-zero phải in lý do ra stdout, không im lặng`)
+    }
+  })
+
+  /* ---------------------------------------------------------------- agent soát */
+
+  test('agent soát chỉ có đúng ba công cụ chỉ-đọc (danh sách TRẮNG)', () => {
+    /*
+     * Bản cũ dùng danh sách ĐEN bốn tên (Write, Edit, NotebookEdit, Bash). Một vòng duyệt độc lập
+     * đã chứng minh nó mù: thêm `Task` (mở được subagent có Write) hay `WebFetch` (gửi mã nguồn ra
+     * ngoài) thì toàn bộ bài kiểm vẫn xanh. Lời hứa là "không có ĐƯỜNG NÀO ghi file", mà đường thì
+     * đếm không hết - nên phải liệt kê thứ ĐƯỢC PHÉP, không liệt kê thứ bị cấm.
+     */
+    for (const name of agents) {
+      const fm = parseFrontmatter(read(at('agents', `${name}.md`)))
+      assert.ok(fm, `agents/${name}.md phải có frontmatter`)
+      assert.equal(fm.fields.name, name, `agents/${name}.md: name phải trùng tên file`)
+      assert.ok(fm.fields.description?.length > 60, `agents/${name}.md: description quá ngắn`)
+      for (const k of fm.keys) {
+        assert.ok(AGENT_KEYS.has(k), `agents/${name}.md: khoá "${k}" plugin không dùng được`)
+      }
+      if (!readOnlyAgents.includes(name)) continue
+      // `tools` nhận chuỗi cách nhau bằng dấu phẩy HOẶC một danh sách YAML. Bản trước cắt thô
+      // nên danh sách YAML hợp lệ (`- Read`) thành "Thừa: -, -, -" - đỏ oan, và đỏ oan thì người
+      // ta nới phép kiểm.
+      const tools = (fm.fields.tools ?? '')
+        .split(/[,\s]+/)
+        .map((t) => t.replace(/^-\s*/, '').trim())
+        .filter((t) => t && t !== '-')
+      assert.ok(tools.length > 0, `agents/${name}.md: bỏ trống tools là THỪA HƯỞNG HẾT, kể cả Write`)
+      const extra = tools.filter((t) => !READ_ONLY_TOOLS.has(t))
+      assert.deepEqual(
+        extra,
+        [],
+        `agents/${name}.md: chỉ được có ${[...READ_ONLY_TOOLS].join(', ')}. Thừa: ${extra.join(', ')}`
+      )
+    }
+  })
+
+  /* ---------------------------------------------------------------------- hook */
+
+  test('hook không chặn, không ghi vào dự án, không gọi mạng', () => {
+    const file = at('hooks', 'hooks.json')
+    if (!existsSync(file)) return
+    const conf = JSON.parse(read(file))
+    assert.ok(conf.hooks, 'hooks.json phải có khoá "hooks" ở cấp cao nhất')
+    let n = 0
+    for (const [event, groups] of Object.entries(conf.hooks)) {
+      for (const g of groups) {
+        for (const h of g.hooks) {
+          n += 1
+          assert.equal(h.type, 'command')
+          assert.ok(h.timeout > 0 && h.timeout <= 10, `${event}: timeout phải có và ngắn`)
+          const ref = h.command.match(/\$\{CLAUDE_PLUGIN_ROOT\}\/([\w./-]+)/)
+          assert.ok(ref, `${event}: lệnh hook phải trỏ qua \${CLAUDE_PLUGIN_ROOT}`)
+          assert.ok(existsSync(at(ref[1])), `${event}: hook trỏ vào file không có - ${ref[1]}`)
+
+          /*
+           * Quét CẢ MÔ-ĐUN HOOK NẠP VÀO, không chỉ file hook.
+           *
+           * Bản trước chỉ đọc file hook. Một người duyệt độc lập chứng minh được lỗ đó: hook
+           * `await import` một script dùng chung, và chính script ấy gọi `process.exit(2)` khi
+           * cấu hình của người dùng hỏng - tức là hook THOÁT 2 thật, trong khi cả chú thích lẫn
+           * bài kiểm đều khẳng định nó không bao giờ làm vậy.
+           */
+          const files = [ref[1]]
+          for (const m2 of read(at(ref[1])).matchAll(/import\(\s*new URL\(\s*['"]([^'"]+)['"]/g)) {
+            const rel = join('hooks', m2[1]).replace(/\\/g, '/')
+            if (existsSync(at(rel))) files.push(rel)
+          }
+          checkHookSource(ref[1], stripComments(read(at(ref[1]))))
+          for (const f of files.slice(1)) checkHookDependency(f, stripComments(read(at(f))))
+          assert.ok(
+            /systemMessage/.test(read(at(ref[1]))),
+            `${ref[1]}: hook cảnh báo phải nói qua systemMessage`
+          )
+
+        }
+      }
+    }
+    assert.ok(n > 0, 'hooks.json có mà không khai hook nào')
+  })
+
+  test('hook CHẠY THẬT với đầu vào xấu: luôn thoát 0, và không ghi gì vào dự án', () => {
+    /*
+     * Đây là phép kiểm quan trọng nhất của mục hook, và nó là phép kiểm HÀNH VI, không phải dò mã.
+     *
+     * Dò mã nguồn không phân biệt được một mô-đun vừa-là-thư-viện-vừa-là-CLI: nó CÓ quyền
+     * `process.exit(2)` ở đường CLI, nhưng hook gọi nó qua đường thư viện. Bản trước vì vậy vừa
+     * bỏ lọt một lỗi thật (hook thoát 2 khi `.rules-allow.json` hỏng - người duyệt tìm ra bằng
+     * cách CHẠY), vừa báo đỏ oan khi siết lại bằng cách dò chữ.
+     *
+     * Cách duy nhất đúng là chạy nó, với đúng những đầu vào xấu mà người dùng sẽ vô tình tạo ra.
+     */
+    const file = at('hooks', 'hooks.json')
+    if (!existsSync(file)) return
+    const conf = JSON.parse(read(file))
+    const entry = Object.values(conf.hooks)[0][0].hooks[0]
+    const script = at(entry.command.match(/\$\{CLAUDE_PLUGIN_ROOT\}\/([\w./-]+)/)[1])
+
+    const fixtures = cfg.hookFixtures ?? []
+    assert.ok(fixtures.length >= 3, 'phải có ít nhất 3 tình huống, trong đó có tình huống đầu vào HỎNG')
+
+    for (const fx of fixtures) {
+      const dir = mkdtempSync(join(tmpdir(), 'hook-run-'))
+      const data = mkdtempSync(join(tmpdir(), 'hook-data-'))
+      for (const [rel, content] of Object.entries(fx.files)) {
+        const full = join(dir, rel)
+        mkdirSync(dirname(full), { recursive: true })
+        writeFileSync(full, content, 'utf8')
+      }
+      const before = listAll(dir)
+
+      const env = { ...process.env, CLAUDE_PLUGIN_ROOT: root, CLAUDE_PLUGIN_DATA: data }
+      delete env.NODE_TEST_CONTEXT
+      const r = spawnSync(process.execPath, [script], { cwd: dir, encoding: 'utf8', env })
+
+      assert.equal(
+        r.status,
+        0,
+        `[${fx.name}] hook thoát ${r.status} - phải LUÔN là 0.\n` +
+          `  stderr: ${(r.stderr ?? '').trim().slice(0, 300)}`
+      )
+      assert.deepEqual(
+        listAll(dir),
+        before,
+        `[${fx.name}] hook đã thay đổi thư mục dự án - nó chỉ được ĐỌC`
+      )
+      if (fx.mustSpeak) {
+        assert.match(r.stdout ?? '', /systemMessage/, `[${fx.name}] hook phải nói ra`)
+      }
+      if (fx.mustBeQuiet) {
+        assert.equal((r.stdout ?? '').trim(), '', `[${fx.name}] hook phải im`)
+      }
+    }
+  })
+
+  /* ------------------------------------------------------------------ portable */
+
+  test('bản portable chỉ dùng khoá mà claude.ai và Skills API nhận', () => {
+    const dir = at('portable', pluginName)
+    const file = join(dir, 'SKILL.md')
+    assert.ok(existsSync(file), `thiếu portable/${pluginName}/SKILL.md`)
+    const fm = parseFrontmatter(read(file))
+    assert.ok(fm, 'portable: phải có frontmatter')
+    assert.equal(fm.fields.name, basename(dir), 'spec đòi name trùng tên thư mục cha')
+    for (const k of fm.keys) {
+      assert.ok(PORTABLE_KEYS.has(k), `portable: khoá "${k}" làm HỎNG HẲN lượt tải lên`)
+    }
+    assert.ok((fm.fields.description ?? '').length <= 1024, 'portable: description trần 1024')
+    assert.ok((fm.fields.compatibility ?? '').length <= 500, 'portable: compatibility trần 500')
+    const body = read(file).split(/\n---\n/).slice(1).join('\n---\n')
+    assert.ok(
+      !/\]\(\.\.\//.test(stripCodeBlocks(body)),
+      'portable phải tự đứng được: không trỏ ra ngoài thư mục của nó'
+    )
+    for (const s of scripts) {
+      if (!body.includes(s)) continue
+      assert.match(
+        body,
+        /repo gốc|kho mã của bạn|chép .*scripts/i,
+        `portable nhắc tới ${s} mà không nói lấy nó ở đâu - người đọc bản một file sẽ vào ngõ cụt`
+      )
+    }
+  })
+
+  /* ---------------------------------------------------------- tài liệu, liên kết */
+
+  test('mọi liên kết tương đối trong tài liệu đều trỏ tới file có thật', () => {
+    const broken = []
+    for (const file of markdownFiles(root)) {
+      const text = stripCodeBlocks(read(file))
+      const re = /\[[^\]]*\]\(([^)\s]+)\)/g
+      let m
+      while ((m = re.exec(text)) !== null) {
+        const target = m[1]
+        if (/^(https?:|mailto:|#)/.test(target) || isPlaceholder(target)) continue
+        const clean = target.split('#')[0]
+        if (!clean) continue
+        if (!existsSync(resolve(dirname(file), clean))) {
+          broken.push(`${relative(root, file)} -> ${target}`)
+        }
+      }
+    }
+    assert.deepEqual(broken, [], 'liên kết chết trong tài liệu skill')
+  })
+
+  test('mọi ảnh được nhắc tới đều tồn tại và không rỗng', () => {
+    const missing = []
+    for (const file of markdownFiles(root)) {
+      const text = stripCodeBlocks(read(file))
+      const re = /!\[[^\]]*\]\(([^)\s]+)\)|<img[^>]+src="([^"]+)"/g
+      let m
+      while ((m = re.exec(text)) !== null) {
+        const target = m[1] ?? m[2]
+        if (!target || /^https?:/.test(target) || isPlaceholder(target)) continue
+        const abs = resolve(dirname(file), target.split('#')[0])
+        if (!existsSync(abs) || statSync(abs).size === 0) missing.push(`${relative(root, file)} -> ${target}`)
+      }
+    }
+    assert.deepEqual(missing, [], 'ảnh được nhắc tới nhưng không có hoặc rỗng')
+  })
+
+  test('repo có đủ file bắt buộc của một plugin-skill đóng gói', () => {
+    for (const f of [
+      'README.md', 'LICENSE', 'CHANGELOG.md', 'CONTRIBUTING.md', 'AGENTS.md', 'CLAUDE.md',
+      '.gitignore', 'package.json', '.claude-plugin/plugin.json', '.claude-plugin/marketplace.json',
+      'docs/claude-code-features.md', 'tests/lib/feature-usage.mjs',
+    ]) {
+      assert.ok(existsSync(at(f)), `thiếu ${f}`)
+    }
+    for (const d of [
+      'references', 'templates', 'scripts', 'examples', 'tests', 'assets',
+      'skills', 'agents', 'portable', 'docs', 'evals', '.github/workflows',
+      ...(cfg.extraDirs ?? []),
+    ]) {
+      assert.ok(existsSync(at(d)), `thiếu thư mục ${d}`)
+    }
+    assert.ok(!existsSync(at('SKILL.md')), 'SKILL.md ở gốc repo sẽ nạp thành một skill thừa')
+  })
+
+  test('mọi file trong references/ và templates/ đều được một tài liệu nào đó trỏ tới', () => {
+    const docs = markdownFiles(root).map((f) => read(f)).join('\n')
+    const orphans = []
+    for (const dir of ['references', 'templates']) {
+      for (const name of readdirSync(at(dir))) {
+        if (!docs.includes(`${dir}/${name}`)) orphans.push(`${dir}/${name}`)
+      }
+    }
+    assert.deepEqual(orphans, [], 'file không ai trỏ tới - hoặc thêm liên kết, hoặc xoá file')
+  })
+
+  /* ---------------------------------------------------------------------- eval */
+
+  test('bộ ca kiểm plugin đúng khuôn mà claude plugin eval đòi', () => {
+    const dir = at('evals')
+    const cases = readdirSync(dir, { withFileTypes: true }).filter((e) => e.isDirectory())
+    assert.ok(cases.length >= 2, 'cần ít nhất 2 ca kiểm')
+    let negatives = 0
+    for (const c of cases) {
+      const cdir = join(dir, c.name)
+      assert.ok(
+        existsSync(join(cdir, 'prompt.md')) || existsSync(join(cdir, 'case.yaml')),
+        `evals/${c.name}: thiếu prompt.md`
+      )
+      const graders = join(cdir, 'graders')
+      assert.ok(existsSync(graders), `evals/${c.name}: thiếu graders/ - ca không có grader sẽ KHÔNG NẠP ĐƯỢC`)
+      const files = readdirSync(graders).filter((f) => f.endsWith('.md'))
+      assert.ok(files.length > 0, `evals/${c.name}/graders: phải có ít nhất một file .md`)
+      assert.ok(
+        files.some((f) => !/tool_used/.test(read(join(graders, f)))),
+        `evals/${c.name}: phải có ít nhất một grader chấm KẾT QUẢ, không chỉ chấm skill có chạy hay không`
+      )
+      if (c.name.includes('neg')) negatives += 1
+    }
+    assert.ok(negatives >= 1, 'bộ ca kiểm phải có ít nhất một ca mà skill KHÔNG nên kích hoạt')
+  })
+
+  /* ------------------------------------------ bảng tính năng phải khớp với repo */
+
+  test('bảng tính năng khớp với những gì repo thật sự dùng', async () => {
+    /*
+     * Cột "Dùng ở đâu" không được viết tay. Ở vòng duyệt độc lập, cột đó mô tả một gói KHÁC với
+     * gói đang ship - trong khi chính trang đó tự quảng cáo "mọi dòng đều đã đối chiếu".
+     */
+    const { renderDoc } = await import(new URL('feature-usage.mjs', import.meta.url).href)
+    const expected = renderDoc(root).replaceAll('\r\n', '\n')
+    const actual = read(at('docs', 'claude-code-features.md'))
+    assert.equal(
+      actual,
+      expected,
+      'docs/claude-code-features.md không khớp repo. Sinh lại: node tests/lib/feature-usage.mjs --write'
+    )
+  })
+
+  test('con số trong tài liệu khớp với con số thật', () => {
+    /*
+     * "50 tính năng" trong khi bảng có 56 dòng là loại sai không ai sửa, vì không có gì đỏ vì nó -
+     * và nó làm người đọc bớt tin những con số khác trong cùng tài liệu. Gói này bán ý tưởng
+     * "biến luật hay quên thành bài kiểm", nên nó phải tự áp cho chính mình.
+     */
+    const rows = read(at('docs', 'claude-code-features.md')).split('\n').filter((l) => /^\| F\d+ \|/.test(l)).length
+    for (const file of ['CHANGELOG.md', 'README.md', 'CONTRIBUTING.md', 'AGENTS.md']) {
+      const text = read(at(file))
+      for (const m of text.matchAll(/(\d+)\s+tính năng/g)) {
+        assert.equal(Number(m[1]), rows, `${file}: nói "${m[0]}" nhưng bảng có ${rows} dòng`)
+      }
+    }
+  })
+
+  /* ----------------------------------------- tài liệu và công cụ nói cùng một bộ từ */
+
+  test('tài liệu và công cụ nói CÙNG một bộ khái niệm', () => {
+    for (const [source, mustAppear] of cfg.sharedVocabulary ?? []) {
+      const text = read(at(source))
+      for (const word of mustAppear) {
+        assert.ok(text.includes(word), `${source} không nhắc tới "${word}"`)
+      }
+    }
+  })
+}

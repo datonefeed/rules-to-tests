@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Hỏi cách dùng
+    url: https://github.com/datonefeed/rules-to-tests/discussions
+    about: Câu hỏi về cách dùng - hỏi ở Discussions, đừng mở issue.
+  - name: Báo lỗ hổng bảo mật
+    url: https://github.com/datonefeed/rules-to-tests/security/advisories/new
+    about: ĐỪNG mở issue công khai cho vấn đề bảo mật.

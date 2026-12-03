@@ -1,0 +1,24 @@
+{
+  "name": "rules-to-tests",
+  "version": "0.2.0",
+  "description": "Biến những luật hay bị quên thành bài kiểm tự động chạy được - luật kiến trúc, luật dữ liệu, luật tài liệu - để vi phạm đỏ ngay trên máy thay vì chờ người soát.",
+  "author": {
+    "name": "Phạm Thành Đạt",
+    "url": "https://github.com/datonefeed"
+  },
+  "keywords": [
+    "architecture-tests",
+    "fitness-function",
+    "lint",
+    "ci",
+    "code-rules",
+    "guardrails"
+  ],
+  "license": "MIT",
+  "icon": ".claude-plugin/icon.png",
+  "network": {
+    "hosts": []
+  },
+  "homepage": "https://github.com/datonefeed/rules-to-tests",
+  "repository": "https://github.com/datonefeed/rules-to-tests"
+}

@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 310" width="900" height="310" role="img" aria-label="Từ luật bị quên tới bài kiểm chạy trong CI">
+  <style>
+    .t { font-family: system-ui,-apple-system,sans-serif; fill: #2a1c2e; }
+    .h { font-size: 15px; font-weight: 700; }
+    .s { font-size: 12.5px; fill: #5d4a63; }
+    .box { fill: #ffffff; stroke: #d6c2dc; stroke-width: 1.5; }
+    .hot { fill: #fdf4f6; stroke: #d79aa8; stroke-width: 1.5; }
+    .arrow { stroke: #9b7ea6; stroke-width: 2; fill: none; marker-end: url(#c); }
+  </style>
+  <defs>
+    <marker id="c" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#9b7ea6"/>
+    </marker>
+  </defs>
+
+  <rect width="900" height="310" fill="#fdfbfd"/>
+
+  <rect class="box" x="24" y="28" width="182" height="84" rx="10"/>
+  <text class="t h" x="40" y="54">Luật bị quên lần 3</text>
+  <text class="t s" x="40" y="76">đã nhắc, đã viết tài liệu</text>
+  <text class="t s" x="40" y="94">vẫn vi phạm - không gì đỏ</text>
+
+  <rect class="box" x="240" y="28" width="182" height="84" rx="10"/>
+  <text class="t h" x="256" y="54">Chọn cách kiểm</text>
+  <text class="t s" x="256" y="76">cấm mẫu · bắt buộc mẫu</text>
+  <text class="t s" x="256" y="94">giống hệt · ngưỡng</text>
+
+  <rect class="box" x="456" y="28" width="182" height="84" rx="10"/>
+  <text class="t h" x="472" y="54">Dựng</text>
+  <text class="t s" x="472" y="76">rules.json (khai báo)</text>
+  <text class="t s" x="472" y="94">hoặc sinh file bài kiểm</text>
+
+  <rect class="hot" x="672" y="28" width="204" height="84" rx="10"/>
+  <text class="t h" x="688" y="54">KIỂM NGƯỢC</text>
+  <text class="t s" x="688" y="76">tạm làm sai → PHẢI đỏ</text>
+  <text class="t s" x="688" y="94">rồi khôi phục</text>
+
+  <path class="arrow" d="M206,70 L238,70"/>
+  <path class="arrow" d="M422,70 L454,70"/>
+  <path class="arrow" d="M638,70 L670,70"/>
+
+  <path class="arrow" d="M774,114 C774,150 460,150 460,180"/>
+
+  <rect class="box" x="300" y="182" width="320" height="52" rx="10"/>
+  <text class="t h" x="318" y="206">CI · công việc riêng, không cần cơ sở dữ liệu</text>
+  <text class="t s" x="318" y="224">vài giây, chạy mọi lượt - không gộp với bài kiểm chức năng</text>
+
+  <rect class="box" x="24" y="182" width="248" height="52" rx="10"/>
+  <text class="t h" x="40" y="206">Ngoại lệ</text>
+  <text class="t s" x="40" y="224">khai vào allow, bắt buộc có NGÀY</text>
+
+  <rect class="box" x="648" y="182" width="228" height="52" rx="10"/>
+  <text class="t h" x="664" y="206">Hồ sơ luật</text>
+  <text class="t s" x="664" y="224">vì sao · đã hỏng sao · không bắt gì</text>
+
+  <rect class="box" x="24" y="254" width="852" height="40" rx="10"/>
+  <text class="t s" x="44" y="279">Luật về thứ hỏng khi bạn không làm gì (bản vá, chứng chỉ, hạn ngạch) cần một lượt chạy ĐỊNH KỲ - lượt kiểm gắn với việc gửi thay đổi không bao giờ bắt được chúng.</text>
+</svg>
