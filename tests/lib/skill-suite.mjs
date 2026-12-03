@@ -23,9 +23,9 @@ import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-export const SUITE_VERSION = '12'
+export const SUITE_VERSION = '13'
 
-/** SÁU file GIỐNG HỆT NHAU ở cả ba repo của bộ. Xem AGENTS.md mục "Một chỗ chưa canh được". */
+/** TÁM file GIỐNG HỆT NHAU ở cả ba repo của bộ. Xem AGENTS.md mục "Một chỗ chưa canh được". */
 export const SHARED_FILES = [
   'tests/lib/skill-suite.mjs',
   'tests/lib/feature-usage.mjs',
@@ -34,6 +34,7 @@ export const SHARED_FILES = [
   'docs/roadmap.md',
   'scripts/trio-hint.mjs',
   'scripts/read-doc.mjs',
+  'docs/decisions/0001-dong-bo-file-dung-chung.md',
 ]
 
 /* ---------------------------------------------------------------- dùng chung */
@@ -130,18 +131,50 @@ export function parseAllowedTools(value) {
 }
 
 /**
- * Gỡ chú thích trước khi dò mã nguồn, GIỮ NGUYÊN SỐ DÒNG.
+ * Tài liệu `.md` không mang dấu vết của một lần thay chuỗi hỏng.
  *
- * Không gỡ thì một câu chú thích giải thích đúng thứ bị cấm (*"hook không được `process.exit(2)`"*)
- * làm phép kiểm đỏ - và người ta sẽ nới phép kiểm cho khỏi phiền. Đó là cách một luật chết.
- * Giữ số dòng vì câu báo lỗi có in số dòng; xoá hẳn thì mọi số dòng phía dưới lệch.
+ * VÌ SAO (v0.3.0, hội đồng soát m1, V2): đồng bộ một file dùng chung bằng `String.replace` với nội
+ * dung chứa `` $` `` đã chèn 7909 ký tự ĐẦU FILE vào giữa bảng khoá của `docs/interop.md` - 180 dòng
+ * lặp, một dòng bảng gãy, một luật biến mất. Cả ba bộ kiểm vẫn xanh vì mã băm được khai lại theo
+ * bản hỏng. `$'` chèn phần SAU, `$&` chèn lại chỗ khớp. Hai phép đo dưới bắt đúng dấu vết đó và
+ * không báo nhầm trên mọi `.md` của ba repo lúc viết (157 file):
+ *   - 120 ký tự đầu (hoặc cuối) file xuất hiện lần thứ hai;
+ *   - một dòng bảng ngoài khối code có số ô khác hàng tiêu đề, hoặc không đóng bằng `|`.
  */
-export function stripComments(source) {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, (m) => '\n'.repeat((m.match(/\n/g) || []).length))
-    .replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1')
+export function markdownIntegrity(text) {
+  const problems = []
+  const t = text.replaceAll('\r\n', '\n')
+  if (t.length >= 240) {
+    const head = t.slice(0, 120)
+    const again = t.indexOf(head, 1)
+    if (again !== -1) problems.push(`120 ký tự đầu file lặp lại ở ký tự ${again}`)
+    const tail = t.slice(-120)
+    const before = t.lastIndexOf(tail, t.length - 121)
+    if (before !== -1) problems.push(`120 ký tự cuối file đã có ở ký tự ${before}`)
+  }
+  const cells = (l) => l.trim().replace(/\\\|/g, '').replace(/`[^`]*`/g, 'x').split('|').length
+  let fence = false
+  let want = 0
+  t.split('\n').forEach((line, i) => {
+    if (/^\s*(```|~~~)/.test(line)) {
+      fence = !fence
+      want = 0
+      return
+    }
+    if (fence) return
+    if (!/^\s*\|/.test(line)) {
+      want = 0
+      return
+    }
+    if (!/\|\s*$/.test(line)) problems.push(`dòng ${i + 1}: dòng bảng không đóng bằng |`)
+    if (!want) {
+      want = cells(line)
+      return
+    }
+    if (cells(line) !== want) problems.push(`dòng ${i + 1}: ${cells(line) - 1} ô, hàng tiêu đề có ${want - 1}`)
+  })
+  return problems
 }
-
 
 /** Đối số đầu tiên của một lời gọi, cắt theo dấu phẩy ở ĐỘ SÂU 0 (không cắt giữa `dirname(store)`). */
 function firstArg(text, from) {
@@ -891,8 +924,11 @@ export function registerSkillMetaTests(cfg) {
             const rel = join('hooks', m2[1]).replace(/\\/g, '/')
             if (existsSync(at(rel))) files.push(rel)
           }
-          checkHookSource(ref[1], stripComments(read(at(ref[1]))))
-          for (const f of files.slice(1)) checkHookDependency(f, stripComments(read(at(f))))
+          /* Dò TOÀN VĂN, kể cả chú thích (hội đồng soát m1, P3): gỡ chú thích bằng regex có lúc nuốt
+             nhầm code, và phần bị nuốt là phần không ai dò. Chú thích chép nguyên văn thứ bị cấm thì
+             viết lại câu đó. */
+          checkHookSource(ref[1], read(at(ref[1])))
+          for (const f of files.slice(1)) checkHookDependency(f, read(at(f)))
           assert.ok(
             /systemMessage/.test(read(at(ref[1]))),
             `${ref[1]}: hook cảnh báo phải nói qua systemMessage`
@@ -1006,6 +1042,31 @@ export function registerSkillMetaTests(cfg) {
       }
     }
     assert.deepEqual(broken, [], 'liên kết chết trong tài liệu skill')
+  })
+
+  test('markdownIntegrity bắt đúng dấu vết của một lần thay chuỗi hỏng', () => {
+    const body = ['# Tiêu đề', '', 'Đoạn mở đầu đủ dài để làm mốc so khớp cho phép đo đầu file. '.repeat(3),
+      '', '| Khoá | Bắt buộc | Kiểu |', '|---|---|---|', '| `a` | có | chuỗi |', '| `b|c` | không | số \\| chữ |',
+      '', 'Đoạn kết nói một điều chỉ có ở đây: bảng trên liệt kê các khoá mà công cụ đọc, mỗi khoá một dòng.',
+      'Câu cuối cũng không lặp lại ở bất kỳ chỗ nào khác của văn bản mẫu này.'].join('\n')
+    assert.deepEqual(markdownIntegrity(body), [], 'bản lành phải sạch - kể cả | trong code nội dòng và \\|')
+    const at$ = body.indexOf('`a`')
+    const dollarBacktick = body.slice(0, at$) + body.slice(0, at$) + body.slice(at$)
+    assert.ok(markdownIntegrity(dollarBacktick).some((p) => /đầu file lặp/.test(p)), '$` (chèn phần trước) phải đỏ')
+    const dollarQuote = body.slice(0, at$) + body.slice(at$) + body.slice(at$)
+    assert.ok(markdownIntegrity(dollarQuote).some((p) => /cuối file/.test(p)), "$' (chèn phần sau) phải đỏ")
+    const broken = body.replace('| `a` | có | chuỗi |', '| `a` | có |')
+    assert.ok(markdownIntegrity(broken).some((p) => /ô, hàng tiêu đề/.test(p)), 'dòng bảng thiếu ô phải đỏ')
+    const unclosed = body.replace('| `a` | có | chuỗi |', '| `a` | có | chuỗi')
+    assert.ok(markdownIntegrity(unclosed).some((p) => /không đóng/.test(p)), 'dòng bảng không đóng phải đỏ')
+  })
+
+  test('mọi tài liệu .md: không lặp đầu / đuôi file, bảng đủ ô', () => {
+    const bad = []
+    for (const file of markdownFiles(root)) {
+      for (const p of markdownIntegrity(read(file))) bad.push(`${relative(root, file)}: ${p}`)
+    }
+    assert.deepEqual(bad, [], 'tài liệu mang dấu vết thay chuỗi hỏng hoặc bảng gãy - xem markdownIntegrity')
   })
 
   test('mọi ảnh được nhắc tới đều tồn tại và không rỗng', () => {

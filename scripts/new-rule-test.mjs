@@ -198,8 +198,9 @@ function listFiles(dir, out = []) {
   return out
 }
 
-/** Gỡ chú thích: một câu giải thích nhắc tên thứ bị cấm không được làm luật đỏ. Đây là ĐÚNG
-    hàm của rule-lint.mjs, chèn vào lúc sinh file - hai công cụ dùng một bản, không phải hai. */
+/** Gỡ chú thích - CHỈ cho mẫu bắt buộc, và gỡ THỪA: mẫu chỉ nằm trong chú thích không được tính
+    là "có". Mẫu cấm dò TOÀN VĂN: đoán nhầm code thành chú thích thì vi phạm đó không ai dò nữa.
+    Đây là ĐÚNG hàm của rule-lint.mjs, chèn vào lúc sinh file - hai công cụ dùng một bản. */
 ${stripComments.toString()}
 
 function targetFiles() {
@@ -215,13 +216,14 @@ test(${jsString(args.id + ': ' + args.title)}, () => {
 
   for (const { abs, rel } of targetFiles()) {
     if (ALLOW[rel]) continue
-    const source = stripComments(readFileSync(abs, 'utf8').replaceAll('\\r\\n', '\\n'))
+    const raw = readFileSync(abs, 'utf8').replaceAll('\\r\\n', '\\n')
+    const required = stripComments(raw)
 
     for (const pattern of FORBID) {
-      if (new RegExp(pattern, FLAGS).test(source)) found.push(\`\${rel} ~ cấm /\${pattern}/\${FLAGS}\`)
+      if (new RegExp(pattern, FLAGS).test(raw)) found.push(\`\${rel} ~ cấm /\${pattern}/\${FLAGS}\`)
     }
     for (const pattern of REQUIRE) {
-      if (!new RegExp(pattern, FLAGS).test(source)) found.push(\`\${rel} ~ thiếu /\${pattern}/\${FLAGS}\`)
+      if (!new RegExp(pattern, FLAGS).test(required)) found.push(\`\${rel} ~ thiếu /\${pattern}/\${FLAGS}\`)
     }
   }
 

@@ -93,18 +93,27 @@ chung vào ngoại lệ này.
 
 ## Một chỗ chưa canh được, nói thẳng
 
-**BẢY file giống hệt nhau** ở cả ba repo của bộ (`html-to-code-handoff`, `ai-rules-setup`,
+**TÁM file giống hệt nhau** ở cả ba repo của bộ (`html-to-code-handoff`, `ai-rules-setup`,
 `rules-to-tests`):
 
 ```
 tests/lib/skill-suite.mjs     tests/lib/feature-usage.mjs     tests/trio-hint.test.mjs
 docs/interop.md               docs/roadmap.md                 scripts/trio-hint.mjs
-scripts/read-doc.mjs
+scripts/read-doc.mjs          docs/decisions/0001-dong-bo-file-dung-chung.md
 ```
 
-Sửa một trong bảy file đó thì **chép sang hai repo kia trong cùng một lượt**, rồi khai lại
+Sửa một trong tám file đó thì **chép sang hai repo kia trong cùng một lượt**, rồi khai lại
 `sharedSha` (và `suiteVersion` nếu đụng `skill-suite.mjs`) trong `tests/skill-meta.test.mjs`
 của **từng** repo.
+
+**Chép bằng chép nguyên file** (`cp`, `copyFileSync`) - **không bao giờ** đồng bộ bằng
+`String.replace` với nội dung file làm chuỗi thay thế. Trong chuỗi thay thế, `` $` `` nghĩa là "phần
+trước chỗ khớp", `$'` là "phần sau", `$&` là "chỗ khớp" - và tài liệu ở đây có viết những ký tự
+đó. Đó là cách `docs/interop.md` bị chèn 7909 ký tự đầu file vào giữa bảng khoá ở v0.3.0, mất luật
+"khoá `$` là ghi chú", trong khi cả ba bộ kiểm vẫn xanh vì mã băm được khai lại theo bản hỏng. Từ
+đó có hai phép canh: `markdownIntegrity` trong `skill-suite.mjs` (đầu / đuôi file không lặp, bảng
+đủ ô - chạy trên mọi `.md`) và bài kiểm nội dung của `rules-to-tests` (mọi khoá `rule-lint` nhận
+phải có dòng trong bảng hợp đồng). Chúng **không** canh file `.mjs` - chép nguyên file vẫn là luật.
 
 **Nói chính xác phép kiểm đó bắt được gì** - vì bản trước của chính đoạn này nói sai hai lần, và
 cả hai lần đều bị một người duyệt độc lập bác trong vài phút:
@@ -114,6 +123,7 @@ cả hai lần đều bị một người duyệt độc lập bác trong vài p
 | Sửa một file dùng chung trong một repo mà quên khai lại `sharedSha` | **có**, ngay repo đó |
 | Thêm một script mới vào `scripts/` mà quên khai vào `scripts:` | **có** (từ v0.3.0) |
 | Sửa ở một repo, khai lại sha ở đó, **quên chép sang hai repo kia** | **KHÔNG** |
+| Đồng bộ bằng thay chuỗi làm chèn nhầm nội dung vào một file `.md` | **có** (từ v0.3.0 - xem trên) |
 
 Ba repo nằm rời nhau, không có vùng quét chung, nên vế thứ ba **không canh được** - chép tay là
 chép tay.

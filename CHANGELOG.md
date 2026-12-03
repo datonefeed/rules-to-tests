@@ -151,10 +151,39 @@ phần dưới đây là những lỗi kiểm lại trên code hiện tại thì
   chuỗi là gì: `"image/*"` (hay `"**/*.js"`) mở một "chú thích" kéo tới khối `/** … */` gần nhất, và
   mọi code ở giữa bị gỡ khỏi phép dò. Lượt thử dựng lại được: hai file vi phạm y hệt, chỉ một file bị
   báo. Bộ đọc mới biết chuỗi `'…'` / `"…"` / template literal / regex literal, chỉ gỡ thứ chắc chắn là
-  chú thích, và giữ nguyên số dòng. Đọc nhầm chỉ có thể làm BỚT thứ bị gỡ - tức đỏ oan, không xanh giả.
+  chú thích, và giữ nguyên số dòng. *(Khẳng định "đọc nhầm chỉ làm đỏ oan, không xanh giả" của bản
+  này hoá ra SAI - xem mục hội đồng soát ngay dưới, bộ đọc này đã bị thay.)*
 - **`new-rule-test.mjs` chèn CHÍNH hàm đó** (`stripComments.toString()`) vào file kiểm nó sinh ra, thay
   cho một bản chép tay của hai regex cũ - bản chép đó mắc cùng lỗi, cộng lệch số dòng. Hai công cụ nay
   dùng một bản.
+
+### Sửa sau hội đồng soát trước phát hành (cùng ngày)
+
+- **Bản sửa "biết chuỗi" ở mục trên vẫn XANH GIẢ - thay hẳn cách làm (lỗi NẶNG).** QA đối kháng phá
+  được bộ đọc đó bằng `/` sau `return`, template lồng `${…}`, `//` trong Python, `http://` trong CSS /
+  JSX. Hội đồng đo bảy cách trên 69 ca phá: mọi cách còn gỡ chú thích ở luật cấm đều còn đường lọt.
+  Nay **`forbid` dò toàn văn** (kể cả chú thích) và **`require` gỡ chú thích theo hướng gỡ thừa** - 0/54
+  và 0/30 xanh giả; trên 8 luật thật không đỏ thêm chỗ nào. Giá phải trả: câu chú thích chép nguyên văn
+  thứ bị cấm làm luật cấm đỏ. Áp cho `rule-lint`, bài kiểm `new-rule-test` sinh ra, mẫu viết tay
+  `templates/architecture-rules.test.template.mjs` và `references/writing-source-reading-tests.md`.
+  `keepComments` nay chỉ tác động `require`. Xem `docs/decisions/0002-chu-thich-forbid-require.md`.
+- **Bài kiểm nội dung hợp đồng:** mọi khoá `rule-lint` nhận phải có dòng trong bảng `rules.json v1` của
+  `docs/interop.md` - dòng khoá `$` đã mất mà không bài nào đỏ.
+- **`docs/interop.md` được khôi phục (file dùng chung).** Một lần đồng bộ bằng `String.replace` đã chèn
+  7909 ký tự đầu file vào giữa bảng khoá `rules.json v1`: 180 dòng lặp, một dòng bảng gãy, mất luật
+  "khoá `$` là ghi chú" - trong khi cả ba bộ kiểm vẫn xanh vì mã băm được khai lại theo bản hỏng.
+  Khôi phục bằng máy (bốn lần độc lập ra cùng một mã băm). Hai phép canh mới: `markdownIntegrity`
+  trong bộ kiểm dùng chung (đầu / đuôi file không lặp, bảng đủ ô - trên mọi `.md`), và luật đồng bộ
+  bằng chép nguyên file trong `AGENTS.md`. Xem `docs/decisions/0001-dong-bo-file-dung-chung.md`.
+- **Phép canh hook của bộ kiểm dùng chung dò toàn văn**, không gỡ chú thích trước - cùng lý do với
+  `rules-to-tests` (gỡ chú thích bằng regex có lúc nuốt nhầm code).
+- **`docs/known-issues.md`** (lỗi vừa / nhẹ còn mở, kèm cách tránh) và **`docs/decisions/`** (ADR:
+  bối cảnh, phương án, số đo, ý kiến bất đồng). README có mục trỏ tới cả hai.
+
+### Đã biết, dự kiến sửa ở 0.3.1
+
+Không lỗi nặng nào còn mở. Hai chỗ nhẹ (`new` dưới `-p` tự đặt mã luật; mẫu dò sinh ra khó đọc) và
+các giới hạn có chủ ý của cách xử lý chú thích: `docs/known-issues.md`.
 
 ## [0.2.0] - 2026-12-02
 

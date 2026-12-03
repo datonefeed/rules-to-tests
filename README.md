@@ -208,6 +208,14 @@ anything, so three things behave differently - measured, not assumed, by an inde
   outside your working directory, so reading them directly is refused too; skills print them with
   `scripts/read-doc.mjs` instead.
 
+## Known issues
+
+Open medium and minor issues for this version - each with what happens, why it is not fixed yet, and
+how to work around it - are listed in [docs/known-issues.md](docs/known-issues.md). Severe issues
+(a green result on something broken, lost or overwritten user data, a main command that does not run)
+are fixed before a release, not listed there. Decisions behind recent changes, with the measurements
+and the dissent, are in [docs/decisions/](docs/decisions/).
+
 ## Contributing
 
 Start with [docs/issues-draft.md](docs/issues-draft.md) — five scoped tasks with the file to change

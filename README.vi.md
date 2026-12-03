@@ -254,6 +254,13 @@ khác đi - đã đo bằng một lượt dùng thử độc lập, không phả
 
 ---
 
+## Lỗi đã biết
+
+Lỗi vừa và nhẹ còn mở của bản này - mỗi lỗi kèm chuyện gì xảy ra, vì sao chưa sửa, cách tránh - ở
+[docs/known-issues.md](docs/known-issues.md). Lỗi nặng (báo xanh trên thứ hỏng, mất hoặc ghi đè dữ
+liệu người dùng, lệnh chính không chạy) được sửa trước khi phát hành, không ghi ở đó. Các quyết định
+gần đây, kèm số đo và ý kiến bất đồng, ở [docs/decisions/](docs/decisions/).
+
 ## FAQ
 
 **Khác gì bộ lọc mã (linter) sẵn có?** Bộ lọc mã canh luật của **ngôn ngữ**. Gói này canh luật của

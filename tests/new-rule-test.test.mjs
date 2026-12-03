@@ -71,12 +71,32 @@ test('bài kiểm sinh ra ĐỎ khi có vi phạm, và nói đúng file', () => 
   assert.ok(!out.includes('src/ledger.js ~'), 'file trong danh sách loại trừ không được báo')
 })
 
-test('bài kiểm sinh ra gỡ chú thích - câu giải thích không làm nó đỏ', () => {
-  const { code } = runGeneratedTest({
+test('bài kiểm sinh ra: mẫu CẤM dò toàn văn - code sau một "chú thích" đoán nhầm vẫn bị bắt', () => {
+  /* Cùng hợp đồng với rule-lint (hội đồng soát m1, P3): đoán nhầm code thành chú thích thì vi phạm
+     không ai dò nữa. Chuỗi "image/*" từng nuốt code phía sau tới khối /** kế tiếp. */
+  const hidden = runGeneratedTest({
+    'src/ledger.js': "export const w = (db) => db.table('points_ledger').insert({})\n",
+    'src/bad.js': 'const a = "image/*"\nexport const b = (db) => db.table(\'points_ledger\').insert({})\n/** x */\n',
+  })
+  assert.equal(hidden.code, 1, 'vi phạm sau "image/*" phải bị bắt')
+  assert.match(hidden.out, /src\/bad\.js/)
+
+  /* Giá có chủ ý: chép nguyên văn mẫu cấm vào chú thích thì cũng đỏ. */
+  const inComment = runGeneratedTest({
     'src/ledger.js': "export const w = (db) => db.table('points_ledger').insert({})\n",
     'src/ok.js': "// đừng gọi db.table('points_ledger') ở đây\nexport const a = 1\n",
   })
-  assert.equal(code, 0)
+  assert.equal(inComment.code, 1)
+})
+
+test('bài kiểm sinh ra: mẫu BẮT BUỘC chỉ nằm trong chú thích là THIẾU', () => {
+  const args = {
+    ...BASE, id: 'DATA-02', title: 't', why: 'w - 2026-12-03', files: ['m/**/*.js'], exclude: [],
+    forbid: [], require: ['created_by'],
+  }
+  assert.equal(runGeneratedTest({ 'm/1.js': '// created_by\ntable.timestamp("x")\n' }, args).code, 1)
+  assert.equal(runGeneratedTest({ 'm/1.js': 'table.timestamp("x")\n/* created_by\n' }, args).code, 1)
+  assert.equal(runGeneratedTest({ 'm/1.js': 'table.integer("created_by")\n' }, args).code, 0)
 })
 
 test('bài kiểm sinh ra ĐỎ khi phạm vi quét rỗng - lưới không được biến mất trong im lặng', () => {

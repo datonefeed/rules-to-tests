@@ -86,9 +86,14 @@ bẫy mà bước 3 ngay dưới đây tồn tại để bắt.
 Luật cần phân biệt hoa thường thì thêm `--flags i`. `rules.json` có trường `flags`, và chuyển một
 luật từ Cách A sang Cách B mà quên cờ đó thì mẫu âm thầm siết lại, không có gì báo.
 
-File sinh ra chạy bằng `node --test`, không phụ thuộc gì, đã có sẵn: gỡ chú thích (giữ đúng số
-dòng), danh sách ngoại lệ, câu báo lỗi mang theo `why`, và **hai ca canh chính nó** - ngoại lệ phải
-có ngày, và phạm vi quét không được rỗng. **Đừng xoá hai ca đó khi dọn code.**
+File sinh ra chạy bằng `node --test`, không phụ thuộc gì, đã có sẵn: mẫu cấm dò toàn văn (kể cả
+chú thích), mẫu bắt buộc dò sau khi gỡ chú thích, danh sách ngoại lệ, câu báo lỗi mang theo `why`,
+và **hai ca canh chính nó** - ngoại lệ phải có ngày, và phạm vi quét không được rỗng. **Đừng xoá hai
+ca đó khi dọn code.**
+
+Mẫu cấm đỏ vì một câu chú thích chép nguyên văn thứ bị cấm: viết lại câu đó (tả thứ bị cấm thay vì
+chép nó), đừng thêm bước gỡ chú thích - gỡ đoán bằng regex có lúc nuốt cả code, và vi phạm nằm trong
+phần bị nuốt thì luật xanh.
 
 Gốc dự án suy từ độ sâu của `--out`. Đặt chỗ khác thì truyền `--root` (tính từ thư mục chứa file
 bài kiểm). Công cụ tự chạy `node --check` trên file vừa ghi; file không biên dịch được thì nó
@@ -96,7 +101,7 @@ thoát 2 thay vì báo thành công.
 
 Luật phức tạp hơn nữa thì viết tay từ
 [architecture-rules.test.template.mjs](../../templates/architecture-rules.test.template.mjs). Cách
-viết cho đúng - gỡ chú thích, mẫu hẹp, câu báo nói vì sao:
+viết cho đúng - chú thích xử lý thế nào, mẫu hẹp, câu báo nói vì sao:
 [writing-source-reading-tests.md](../../references/writing-source-reading-tests.md).
 
 ---

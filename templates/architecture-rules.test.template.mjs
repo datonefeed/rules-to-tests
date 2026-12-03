@@ -34,18 +34,45 @@ function listFiles(dir, ext = /\.(js|mjs|ts)$/, out = []) {
   return out
 }
 
-/** Gỡ chú thích: một câu giải thích nhắc tên thứ bị cấm KHÔNG được làm luật đỏ. */
-function stripComments(source) {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1')
-}
-
+/**
+ * Mẫu CẤM dò TOÀN VĂN, kể cả chú thích - KHÔNG gỡ chú thích trước.
+ *
+ * Gỡ chú thích bằng regex có lúc nuốt nhầm code: chuỗi `"image/*"` mở một "chú thích" kéo tới khối
+ * `/**` kế tiếp, và vi phạm nằm trong phần bị nuốt thì luật XANH. Một câu chú thích chép nguyên văn
+ * thứ bị cấm sẽ làm luật đỏ - viết lại câu đó; đỏ oan thì thấy được, xanh giả thì không.
+ */
 function violations(files, patterns, allow = {}) {
   const found = []
   for (const file of files) {
     if (allow[rel(file)]) continue
-    const source = stripComments(read(file))
+    const source = read(file)
     for (const pattern of patterns) {
       if (pattern.test(source)) found.push(`${rel(file)}  ~  ${pattern}`)
+    }
+  }
+  return found
+}
+
+/**
+ * Mẫu BẮT BUỘC thì ngược lại: phải gỡ chú thích, và gỡ THỪA - nếu không, mẫu chỉ nằm trong một câu
+ * chú thích được tính là "có". Gỡ thừa (kể cả `//` trong chuỗi, khối chưa đóng) chỉ làm đỏ oan.
+ */
+function stripCommentsGreedy(source) {
+  const blank = (m) => m.replace(/[^\n]/g, '')
+  return source
+    .replace(/\/\*[\s\S]*?(?:\*\/|$)/g, blank)
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, blank)
+    .replace(/\/\/[^\n]*/g, '')
+    .replace(/(^|[ \t])#[^\n]*/gm, (m, before) => before)
+}
+
+function missing(files, patterns, allow = {}) {
+  const found = []
+  for (const file of files) {
+    if (allow[rel(file)]) continue
+    const source = stripCommentsGreedy(read(file))
+    for (const pattern of patterns) {
+      if (!pattern.test(source)) found.push(`${rel(file)}  ~ thiếu ${pattern}`)
     }
   }
   return found
@@ -85,6 +112,13 @@ test('ARCH-02: hai bản khung hạ tầng phải GIỐNG HỆT', () => {
     assert.ok(existsSync(pa) && existsSync(pb), `thiếu một trong hai: ${a} / ${b}`)
     assert.equal(read(pa).trimEnd(), read(pb).trimEnd(), `${a} và ${b} phải giống hệt nhau`)
   }
+})
+
+test('ARCH-03: mọi migration phải có cột <người tạo>', () => {
+  /* Vì sao: <thiếu cột đó thì không truy được ai tạo dòng nào - chuyện đã xảy ra>. Mẫu bắt buộc dò
+     sau khi gỡ chú thích: một dòng `// created_by` không phải là cột. */
+  const found = missing(listFiles(join(ROOT, 'migrations')), [/created_by/])
+  assert.deepEqual(found, [], 'migration thiếu cột người tạo')
 })
 
 /* ------------------------------------------- bài kiểm canh chính bài kiểm */

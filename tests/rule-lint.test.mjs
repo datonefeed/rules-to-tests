@@ -13,6 +13,9 @@ import {
   stripComments,
   checkContract,
   CONTRACT,
+  TOP_KEYS,
+  RULE_KEYS,
+  ITEM_KEYS,
 } from '../scripts/rule-lint.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -58,18 +61,68 @@ test('glob không để dấu chấm thành ký tự đại diện', () => {
 
 /* ----------------------------------------------------------- chú thích */
 
-test('chú thích bị gỡ trước khi dò - câu giải thích không làm luật đỏ', () => {
-  const source = `
-    // Không được gọi ledger.write() ở đây
-    /* ledger.write() cũng không được viết trong khối chú thích này */
-    export const ok = 1
-  `
-  assert.ok(!stripComments(source).includes('ledger.write'))
+/*
+ * HỢP ĐỒNG (hội đồng soát m1, P3 - docs/decisions): `forbid` dò TOÀN VĂN, `require` dò bản đã gỡ
+ * chú thích theo hướng gỡ THỪA. Mỗi hướng gỡ sai đều có thể thành xanh giả ở đúng một kiểu luật:
+ * gỡ nhầm code ở `forbid` thì vi phạm không ai dò; gỡ thiếu chú thích ở `require` thì mẫu chỉ nằm
+ * trong chú thích được tính là "có".
+ */
+const HIDE_FORBID = {
+  id: 'F1', title: 'không đọc cờ canSubmit', why: 'cờ quyền rải rác - 2026-12-03',
+  files: ['src/**'], forbid: [{ pattern: 'canSubmit' }],
+}
+const HIDE_REQUIRE = {
+  id: 'R1', title: 'phải kiểm đầu vào', why: 'nhập liệu không kiểm - 2026-12-03',
+  files: ['src/**'], require: [{ pattern: 'validate\\(' }],
+}
+const hits = (rule, files) =>
+  runRules({ contract: CONTRACT, rules: [rule] }, makeProject(files)).violations.map((v) => v.file).sort()
+
+test('forbid: MỌI cách giấu code sau một "chú thích" đoán nhầm đều vẫn bị bắt (0 xanh giả)', () => {
+  /* Các ca phá thật của hội đồng: bản gỡ "biết chuỗi" v0.3.0 bỏ lọt 23/54, các bản sửa vẫn lọt 1-11. */
+  const attacks = {
+    'src/image.js': 'const accept = "image/*"\nexport const a = (p) => p.canSubmit\n/** doc */\n',
+    'src/return-regex.js': 'function f(s) { return /x/.test(s) }\nconst c = "/*"\nlet z = p.canSubmit // */\n',
+    'src/nested-tpl.js': 'const t = `a ${`b ${"/*"}`} c`\nexport const b = (p) => p.canSubmit\n/* */\n',
+    'src/py.py': 'url = "//x"\ncan = p.canSubmit\n',
+    'src/style.css': '.a { background: url(http://x/y.png) } .b { --flag: canSubmit; }\n',
+    'src/view.jsx': 'const v = <a href="http://x">link</a>; const ok = p.canSubmit\n',
+    'src/multi.js': 'const s = `\n/* ${x} `\n* p.canSubmit\n* */`\n',
+  }
+  assert.deepEqual(hits(HIDE_FORBID, attacks), Object.keys(attacks).sort())
 })
 
-test('chuỗi chứa dấu gạch chéo đôi không bị cắt nhầm thành chú thích', () => {
-  const source = `const url = 'https://example.test/path'\nconst x = 1`
-  assert.ok(stripComments(source).includes('https://example.test/path'))
+test('forbid: tên bị cấm nằm trong chú thích CŨNG đỏ - giá có chủ ý của "không gỡ"', () => {
+  /* Đổi so với v0.2: câu giải thích chép nguyên văn thứ bị cấm sẽ làm luật đỏ. Đỏ oan thấy được và
+     sửa được (viết lại câu); xanh giả thì không ai thấy. */
+  assert.deepEqual(hits(HIDE_FORBID, { 'src/a.js': '// đừng đọc canSubmit ở đây\nexport const x = 1\n' }), ['src/a.js'])
+})
+
+test('require: mẫu CHỈ nằm trong chú thích thì là THIẾU (gỡ thừa, mọi kiểu chú thích)', () => {
+  const onlyInComment = {
+    'src/line.js': '// validate(input)\nexport const x = 1\n',
+    'src/block.js': '/* validate(input) */\nexport const x = 1\n',
+    'src/unclosed.js': 'export const x = 1\n/* validate(input)\n',
+    'src/hash.py': 'x = 1  # validate(input)\n',
+    'src/page.html': '<!-- validate(input) -->\n<p>x</p>\n',
+    'src/in-string.js': 'const u = "http://x"; // validate(input)\n',
+  }
+  assert.deepEqual(hits(HIDE_REQUIRE, onlyInComment), Object.keys(onlyInComment).sort())
+  assert.deepEqual(hits(HIDE_REQUIRE, { 'src/ok.js': 'export const x = validate(input)\n' }), [])
+})
+
+test('require + keepComments: true - chữ trong chú thích được tính là có (luật về chính chú thích)', () => {
+  const rule = { ...HIDE_REQUIRE, require: [{ pattern: '@parity: M\\d+' }], keepComments: true }
+  assert.deepEqual(hits(rule, { 'src/a.js': '// @parity: M3\nexport const x = 1\n' }), [])
+  assert.deepEqual(hits({ ...rule, keepComments: false }, { 'src/a.js': '// @parity: M3\nexport const x = 1\n' }), ['src/a.js'])
+})
+
+test('stripComments gỡ thừa và GIỮ SỐ DÒNG', () => {
+  const src = 'a /* x\ny */ b\n// c\nd # e\n<!-- f\n-->g\n/* open\nh'
+  const out = stripComments(src)
+  assert.equal(out.split('\n').length, src.split('\n').length, 'lệch số dòng')
+  for (const gone of ['x', 'y', ' c', ' e', ' f', 'open', 'h']) assert.ok(!out.includes(gone), `còn "${gone}": ${JSON.stringify(out)}`)
+  for (const kept of ['a', 'b', 'd', 'g']) assert.ok(out.includes(kept), `mất "${kept}"`)
 })
 
 /* ------------------------------------------------------- kiểm cấu hình */
@@ -534,26 +587,6 @@ test('HỒI QUY: "image/*" trong chuỗi KHÔNG được nuốt code phía sau t
   )
 })
 
-test('stripComments: gỡ đúng chú thích, giữ nguyên chuỗi, template, regex, và giữ số dòng', () => {
-  const keep = [
-    ['const g = "**/*.js"\nbad()\n/* x */', 'bad()'],
-    ["const g = '**/*.js'\nbad()\n/* x */", 'bad()'],
-    ['const t = `a /* b`; z()\n/* c */', 'z()'],
-    ['const r = /\\/*/; y()\n/* c */', 'y()'],
-    ['const re = /[/*]/; q()\n/* c */', 'q()'],
-    ['const u = "http://x.y"; w()', 'http://x.y'],
-  ]
-  for (const [src, must] of keep) {
-    const out = stripComments(src)
-    assert.ok(out.includes(must), `mất "${must}" khi gỡ chú thích:\n${src}\n=>\n${out}`)
-    assert.equal(out.split('\n').length, src.split('\n').length, `lệch số dòng:\n${src}`)
-  }
-  const gone = stripComments('// console.log a\n/* console.log b\n*/ x()\n/** console.log c */')
-  assert.ok(!gone.includes('console.log'), `chú thích không được gỡ hết: ${gone}`)
-  assert.ok(gone.includes('x()'))
-  assert.equal(gone.split('\n').length, 4, 'gỡ khối chú thích nhiều dòng phải giữ đủ số dòng')
-})
-
 test('new-rule-test chèn ĐÚNG hàm stripComments của rule-lint vào file kiểm nó sinh ra', () => {
   /* Bản trước có một bản chép tay của hai regex cũ trong mẫu sinh bài kiểm - cùng lỗi xanh giả, cộng
      lệch số dòng. Hai công cụ phải dùng MỘT hàm, không phải hai bản. */
@@ -565,4 +598,27 @@ test('new-rule-test chèn ĐÚNG hàm stripComments của rule-lint vào file ki
   ], { encoding: 'utf8' })
   const generated = readFileSync(out, 'utf8')
   assert.ok(generated.includes(stripComments.toString()), 'file kiểm sinh ra không chứa đúng hàm stripComments của rule-lint')
+})
+
+/* ------------------------------ hợp đồng tài liệu phải nói đủ mọi khoá (hội đồng soát m1, P2 / V2) */
+
+test('docs/interop.md mục rules.json v1 nói đủ MỌI khoá rule-lint nhận, kể cả dòng khoá `$`', () => {
+  /* V2: một lần đồng bộ hỏng đã làm mất dòng "khoá bắt đầu bằng `$` là ghi chú" khỏi bảng, trong
+     khi rule-lint vẫn nhận khoá đó - và không bài kiểm nào đỏ. Bảng hợp đồng là thứ người viết
+     rules.json đọc; khoá công cụ nhận mà bảng không nói là khoá không ai biết dùng. */
+  const doc = readFileSync(join(ROOT, 'docs', 'interop.md'), 'utf8').replaceAll('\r\n', '\n')
+  const start = doc.indexOf('## 2. `rules.json v1`')
+  assert.ok(start >= 0, 'không thấy mục rules.json v1')
+  const section = doc.slice(start, doc.indexOf('\n## ', start + 1))
+  const firstCells = section
+    .split('\n')
+    .filter((l) => /^\|/.test(l))
+    .map((l) => l.split('|')[1] ?? '')
+  for (const key of RULE_KEYS) {
+    assert.ok(firstCells.some((c) => c.includes('`' + key + '`')), `bảng khoá thiếu dòng cho \`${key}\``)
+  }
+  assert.ok(firstCells.some((c) => /khoá bắt đầu bằng `\$`/.test(c)), 'bảng khoá thiếu dòng khoá `$` (ghi chú)')
+  for (const key of [...TOP_KEYS, ...ITEM_KEYS]) {
+    assert.ok(section.includes(key), `mục rules.json v1 không nhắc khoá \`${key}\``)
+  }
 })

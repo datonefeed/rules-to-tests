@@ -8,30 +8,50 @@ mọi lượt kiểm được.
 
 ```
 1. Liệt kê file trong phạm vi      → bỏ node_modules, bản dựng, thư mục tạm
-2. Gỡ chú thích                    → một câu giải thích không được làm luật đỏ
+2. Chú thích: cấm thì KHÔNG gỡ     → bắt buộc thì gỡ THỪA
 3. Dò mẫu                          → forbid / require
 4. Trừ danh sách ngoại lệ          → mỗi ngoại lệ có lý do VÀ ngày
 5. So sánh với mảng rỗng           → câu báo lỗi nói VÌ SAO luật tồn tại
 6. Hai bài kiểm canh chính nó      → phạm vi không rỗng; ngoại lệ có ngày
 ```
 
-Bước 2 và bước 6 là hai bước hay bị bỏ, và cả hai đều từng gây hỏng thật.
+Bước 2 và bước 6 là hai bước hay làm sai, và cả hai đều từng gây hỏng thật.
 
-## Bước 2 - gỡ chú thích, không thì luật sẽ bị nới
+## Bước 2 - chú thích: mẫu cấm không gỡ, mẫu bắt buộc gỡ thừa
 
-Nếu không gỡ chú thích, một dòng giải thích như `// không được gọi ledger.write() ở đây` sẽ làm luật
-đỏ. Người gặp cảnh đó hai lần sẽ làm một trong hai việc: thêm ngoại lệ bừa, hoặc sửa mẫu dò lỏng ra.
-Cả hai đều giết luật.
+Hai kiểu luật nguy hiểm theo hai hướng ngược nhau, nên xử lý chú thích ngược nhau.
+
+**Mẫu cấm (`forbid`): dò toàn văn, KHÔNG gỡ chú thích.** Gỡ chú thích cho đúng cần một bộ phân tích
+cú pháp cho từng ngôn ngữ. Đoán bằng regex thì có lúc đoán nhầm code thành chú thích, và phần bị gỡ
+nhầm là phần không ai dò nữa:
 
 ```js
-function stripComments(source) {
-  return source
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1')
-}
+const accept = "image/*"          // regex gỡ chú thích tưởng đây là chỗ mở /* ...
+export const bad = () => ledger.write(x)   // ... nên dòng này bị gỡ - vi phạm không ai thấy
+/** tài liệu */                   // ... tới dấu đóng của khối này
 ```
 
-Phần `[^:'"`\\]` ở trước `//` để không cắt nhầm `https://` trong một chuỗi.
+Bộ gỡ "biết chuỗi" vẫn bị phá theo cách khác (`/` sau `return`, template lồng nhau, `//` trong
+Python, `http://` trong CSS). Một luật cấm xanh vì công cụ nuốt mất vi phạm là đúng loại hỏng tệ nhất.
+
+Giá phải trả: dòng giải thích `// không được gọi ledger.write() ở đây` làm luật đỏ. Cách xử lý: viết
+lại câu đó - tả thứ bị cấm thay vì chép nó ("không ghi thẳng vào sổ cái ở đây"), hoặc làm mẫu hẹp hơn
+(dò lời gọi `ledger\.write\(` thay vì tên trần). Đỏ oan thì người ta thấy và sửa được.
+
+**Mẫu bắt buộc (`require`): gỡ chú thích trước, và gỡ THỪA.** Không gỡ thì một dòng `// created_by`
+được tính là đã có cột. Gỡ thừa - kể cả `//` nằm trong chuỗi, khối chưa đóng tới hết file - chỉ có
+thể làm luật đỏ oan, không làm nó xanh giả:
+
+```js
+function stripCommentsGreedy(source) {
+  const blank = (m) => m.replace(/[^\n]/g, '')     // giữ đúng số dòng
+  return source
+    .replace(/\/\*[\s\S]*?(?:\*\/|$)/g, blank)     // /* ... */ và khối chưa đóng
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, blank)       // <!-- ... -->
+    .replace(/\/\/[^\n]*/g, '')                     // // ... kể cả trong chuỗi
+    .replace(/(^|[ \t])#[^\n]*/gm, (m, before) => before) // # ... (Python, shell)
+}
+```
 
 ## Bước 5 - câu báo lỗi phải nói vì sao
 

@@ -188,95 +188,35 @@ function selectFiles(allFiles, root, include = [], exclude = []) {
 /* --------------------------------------------------------- đọc mã nguồn */
 
 /**
- * Gỡ chú thích trước khi dò. Không gỡ thì một câu giải thích nhắc đúng tên thứ bị cấm sẽ làm luật
- * đỏ - và người ta sẽ nới luật cho khỏi phiền, đó là cách luật chết.
+ * Gỡ chú thích - CHỈ dùng cho `require`, và gỡ THỪA chứ không gỡ thiếu.
  *
- * GIỮ NGUYÊN SỐ DÒNG: chú thích khối bị thay bằng đúng số dòng trống nó chiếm. Nếu xoá hẳn, mọi số
- * dòng phía dưới lệch đúng bằng chiều dài chú thích, và người dùng nhảy tới sai chỗ - đủ vài lần là
- * họ thôi tin con số đó.
- */
-/*
- * GỠ CHÚ THÍCH BẰNG MỘT BỘ ĐỌC TUẦN TỰ, KHÔNG BẰNG REGEX.
+ * VÌ SAO `forbid` KHÔNG GỠ GÌ. Gỡ chú thích cho đúng cần một bộ phân tích cú pháp cho từng ngôn ngữ.
+ * Đoán bằng regex hay một bộ đọc tự viết thì có lúc đoán nhầm code thành chú thích, và với `forbid`
+ * phần bị gỡ nhầm là phần KHÔNG AI DÒ NỮA - vi phạm nằm đó, luật xanh. v0.2 dùng hai regex và
+ * `"image/*"` nuốt mọi code tới khối `/** … *\/` kế tiếp. Bản "biết chuỗi" thay cho nó (v0.3.0, lượt
+ * dùng thử 5) vẫn bị phá bằng `/` sau `return`, template lồng `${…}`, `//` trong Python, `http://`
+ * trong CSS / JSX. Hội đồng soát đo bốn bản sửa trên 69 ca phá: mọi bản còn gỡ thì còn đường lọt;
+ * chỉ "không gỡ" ra 0 xanh giả, và trên 8 luật thật của hai dự án nó không làm đỏ thêm chỗ nào.
+ * Giá phải trả: một câu giải thích chép nguyên văn thứ bị cấm sẽ làm luật đỏ - người ta thấy và
+ * viết lại câu đó. Đỏ oan thì thấy được; xanh giả thì không.
  *
- * Bản trước dùng hai regex: `/\/\*[\s\S]*?\*\//g` rồi `\/\/[^\n]*`. Chúng không biết chuỗi là gì,
- * nên `"image/*"` (hay `"**\/*.js"`) mở một "chú thích" kéo tới `*\/` của khối `/** … *\/` gần nhất,
- * và mọi đoạn code nằm giữa bị gỡ khỏi phép dò. Một người dùng thử dựng lại được: hai file vi phạm
- * y hệt, chỉ một file bị báo - XANH GIẢ, đúng lớp lỗi gói này sinh ra để chặn.
+ * VÌ SAO `require` GỠ THỪA. Với `require` hướng nguy hiểm đảo lại: gỡ THIẾU thì một mẫu chỉ nằm
+ * trong chú thích được tính là "có" - xanh giả. Gỡ thừa (kể cả `//` trong chuỗi, khối chưa đóng
+ * tới hết file, `#` sau khoảng trắng) chỉ có thể làm luật bắt buộc đỏ oan. Bản "không chắc thì không
+ * gỡ" của hội đồng ra 5/30 xanh giả ở `require` đúng vì lý do này.
  *
- * Bộ đọc này đi từng ký tự, biết khi nào đang ở trong chuỗi '…' / "…" / template literal / regex
- * literal, và CHỈ gỡ thứ chắc chắn là chú thích. Tính chất an toàn: đọc nhầm chỉ có thể làm BỚT
- * thứ bị gỡ - tức đỏ oan, không bao giờ xanh giả. Mọi dấu xuống dòng được giữ nguyên, nên số dòng
- * không lệch (bản sinh bài kiểm trước đây gỡ khối chú thích thành '' và làm lệch số dòng).
+ * GIỮ NGUYÊN SỐ DÒNG: phần gỡ được thay bằng đúng số dấu xuống dòng nó chiếm.
  *
  * `new-rule-test.mjs` chèn CHÍNH hàm này (qua `stripComments.toString()`) vào file kiểm nó sinh ra,
- * nên hai công cụ không bao giờ có hai bản khác nhau. Hàm phải tự chứa: không dùng gì ngoài thân nó.
+ * nên hai công cụ không có hai bản khác nhau. Hàm phải tự chứa: không dùng gì ngoài thân nó.
  */
 export function stripComments(source) {
-  let out = ''
-  let i = 0
-  const n = source.length
-  let prev = '' // ký tự có nghĩa gần nhất ngoài chú thích / khoảng trắng - để đoán `/` là regex hay phép chia
-  while (i < n) {
-    const c = source[i]
-    const d = source[i + 1]
-    if (c === '/' && d === '/') {
-      while (i < n && source[i] !== '\n') i += 1
-      continue
-    }
-    if (c === '/' && d === '*') {
-      i += 2
-      while (i < n && !(source[i] === '*' && source[i + 1] === '/')) {
-        if (source[i] === '\n') out += '\n'
-        i += 1
-      }
-      i += 2
-      continue
-    }
-    if (c === '"' || c === "'") {
-      /* Chuỗi một dòng: dừng ở dấu đóng hoặc ở cuối dòng (dấu nháy lẻ trong văn bản thường không
-         được nuốt cả file). */
-      let j = i + 1
-      while (j < n && source[j] !== c && source[j] !== '\n') j += source[j] === '\\' ? 2 : 1
-      out += source.slice(i, Math.min(j + 1, n))
-      i = j + 1
-      prev = c
-      continue
-    }
-    if (c === '`') {
-      let j = i + 1
-      while (j < n && source[j] !== '`') j += source[j] === '\\' ? 2 : 1
-      out += source.slice(i, Math.min(j + 1, n))
-      i = j + 1
-      prev = c
-      continue
-    }
-    if (c === '/' && (prev === '' || '(,=:[!&|?{};+-*%<>~^'.includes(prev))) {
-      /* Regex literal: bỏ qua tới `/` đóng, không tính `/` trong lớp ký tự `[...]`. */
-      let j = i + 1
-      let inClass = false
-      while (j < n && source[j] !== '\n') {
-        const ch = source[j]
-        if (ch === '\\') {
-          j += 2
-          continue
-        }
-        if (ch === '[') inClass = true
-        else if (ch === ']') inClass = false
-        else if (ch === '/' && !inClass) break
-        j += 1
-      }
-      if (j < n && source[j] === '/') {
-        out += source.slice(i, j + 1)
-        i = j + 1
-        prev = '/'
-        continue
-      }
-    }
-    out += c
-    if (!/\s/.test(c)) prev = c
-    i += 1
-  }
-  return out
+  const blank = (m) => m.replace(/[^\n]/g, '')
+  return source
+    .replace(/\/\*[\s\S]*?(?:\*\/|$)/g, blank)
+    .replace(/<!--[\s\S]*?(?:-->|$)/g, blank)
+    .replace(/\/\/[^\n]*/g, '')
+    .replace(/(^|[ \t])#[^\n]*/gm, (m, before) => before)
 }
 
 const read = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n')
@@ -333,7 +273,8 @@ function checkRule(rule, allFiles, root) {
     } catch {
       continue
     }
-    const source = rule.keepComments ? raw : stripComments(raw)
+    /* `forbid` dò toàn văn; `require` dò bản đã gỡ chú thích - xem stripComments. */
+    const required = rule.keepComments ? raw : stripComments(raw)
 
     for (const f of rule.forbid ?? []) {
       /* Báo MỌI khớp trong file, không chỉ khớp đầu tiên: một file ba chỗ vi phạm mà chỉ báo một
@@ -342,11 +283,11 @@ function checkRule(rule, allFiles, root) {
       const flags = (f.flags ?? '').includes('g') ? f.flags : `${f.flags ?? ''}g`
       const re = new RegExp(f.pattern, flags)
       let m
-      while ((m = re.exec(source)) !== null) {
+      while ((m = re.exec(raw)) !== null) {
         violations.push({
           rule: rule.id,
           file: rel,
-          line: lineOf(source, m.index),
+          line: lineOf(raw, m.index),
           match: m[0].slice(0, 90).replace(/\n/g, ' '),
           message: f.message ?? `khớp mẫu bị cấm: ${f.pattern}`,
         })
@@ -356,7 +297,7 @@ function checkRule(rule, allFiles, root) {
 
     for (const r of rule.require ?? []) {
       const re = new RegExp(r.pattern, r.flags ?? '')
-      if (!re.test(source)) {
+      if (!re.test(required)) {
         violations.push({
           rule: rule.id,
           file: rel,
