@@ -22,7 +22,7 @@ nhau bằng **một dòng chữ** thay vì gọi nhau.
   lệnh cài.
 - **Mỗi plugin vẫn chạy đủ một mình.** Không cài hai cái kia thì không lỗi, không cảnh báo, không
   mất chức năng nào.
-- **`docs/roadmap.md`** - tám thứ cố ý chưa làm, mỗi thứ kèm lý do hoãn và dấu hiệu đã tới lúc làm.
+- **`docs/roadmap.md`** - mười thứ cố ý chưa làm, mỗi thứ kèm lý do hoãn và dấu hiệu đã tới lúc làm.
 - **Repo marketplace chung** `datonefeed/claude-plugins` - liệt kê cả ba, mỗi cái trỏ về repo
   riêng bằng `source: github` có ghim thẻ. Đã cài thử thật từ đó, không chỉ `validate`.
   **Không có lệnh nào cài cả bộ bằng một lệnh** - tài liệu chính thức nói rõ

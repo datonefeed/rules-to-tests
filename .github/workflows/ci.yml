@@ -95,14 +95,22 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # TÊN BƯỚC NÓI ĐÚNG THỨ NÓ LÀM. Runner mặc định không có `claude`, nên bước này gần như
-      # luôn rơi vào nhánh "bỏ qua" - một bước tên "validate" mà không validate gì là đúng lớp
-      # "công cụ báo thành công trên thứ chưa kiểm" mà AGENTS.md của chính repo cấm.
-      - name: claude plugin validate (BỎ QUA nếu runner không có claude)
-        run: |
-          if command -v claude >/dev/null 2>&1; then
-            claude plugin validate . --profile directory
-          else
-            echo "BỎ QUA: runner không có lệnh claude. Bước này KHÔNG kiểm gì cả."
-            echo "Chạy tay trước khi gửi: claude plugin validate . --profile directory"
-          fi
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # `claude plugin validate` chỉ ĐỌC file trên đĩa - không gọi model, không cần dự án mở. Tài
+      # liệu chính thức nói thẳng rằng lệnh này dành cho CI: *"Pass `--strict` to turn warnings
+      # into failures in CI"* (code.claude.com/docs/en/plugins-reference, mục "Validate the
+      # manifest"). Không dùng `--strict` ở đây vì repo có một cảnh báo đã chấp nhận, lý do ghi
+      # trong AGENTS.md.
+      #
+      # CHƯA XÁC NHẬN TẠI CHỖ: máy soạn bước này không có `claude`, nên chưa ai chạy thử xem bản
+      # npm có đòi đăng nhập trên một runner sạch không. Bước này CỐ Ý không có `|| true` và
+      # không có nhánh "bỏ qua": lượt chạy CI đầu tiên CHÍNH LÀ phép thử. Nếu nó đòi đăng nhập
+      # thì XOÁ hẳn job này - đừng cho nó luôn xanh. Một bước luôn xanh và một bước không tồn tại
+      # bảo vệ như nhau, nhưng bước luôn xanh còn làm người đọc tưởng đã có.
+      #
+      # Cố ý dùng @latest, không ghim: AGENTS.md đòi rà lại ngoại lệ cảnh báo mỗi khi nâng Claude
+      # Code, và cách rẻ nhất để biết có cảnh báo MỚI là để CI gặp bản mới trước người dùng.
+      - name: claude plugin validate
+        run: npx -y @anthropic-ai/claude-code@latest plugin validate . --profile directory

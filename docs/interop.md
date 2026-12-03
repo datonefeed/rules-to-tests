@@ -62,6 +62,17 @@ Dòng trong bảng thông tin ở đầu file:
 | Hợp đồng | parity-table v1 |
 ```
 
+Nhãn phải là đúng chữ **`Hợp đồng`** (không phân biệt hoa thường, bỏ qua `*`, `_`, `` ` ``, dấu
+cách thừa và thụt lề). Nhãn gần giống thì **không** được nhận - `| Hợp đồng ngoài | … |` là một
+dòng khác, không phải dòng khai.
+
+> **Một lớp sai còn mở, nói thẳng.** Vì nhãn phải khớp tuyệt đối, một bảng khai
+> `| Hợp đồng (bản) | parity-table v9 |` sẽ rơi vào nhánh *thiếu khai → coi là v1 → chạy tiếp*,
+> tức đọc một bảng v9 bằng luật v1 - đúng lớp sai nguy hiểm nhất mà cả trang này sinh ra để chặn.
+> Nhận nhãn lỏng hơn thì đổi lấy một lớp sai khác (nhận nhầm một dòng không phải dòng khai), nên
+> v0.3.0 chọn chặt và **ghi lại giới hạn** thay vì vá nửa vời. Hai bên đọc (script và hook) cùng
+> sai một kiểu ở đây, nên ít nhất chúng không mâu thuẫn nhau. Hướng đóng hẳn: `docs/roadmap.md`.
+
 ### Bắt buộc
 
 1. Một **bảng thông tin** ở đầu, hai cột, chứa ít nhất `Nguồn thiết kế` và `Hợp đồng`.

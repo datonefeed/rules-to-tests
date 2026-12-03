@@ -206,7 +206,7 @@ request. `node --check` passing is not evidence — this repo's CI generates a t
 *requires it to be red*.
 
 - [CONTRIBUTING.md](CONTRIBUTING.md) · [AGENTS.md](AGENTS.md) (the real rules of this repo)
-- [docs/roadmap.md](docs/roadmap.md) — eight things deliberately **not** built, each with its reason
+- [docs/roadmap.md](docs/roadmap.md) — ten things deliberately **not** built, each with its reason
 - [SECURITY.md](SECURITY.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 
 ## Licence

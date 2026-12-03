@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
-export const SUITE_VERSION = '7'
+export const SUITE_VERSION = '8'
 
 /** SÁU file GIỐNG HỆT NHAU ở cả ba repo của bộ. Xem AGENTS.md mục "Một chỗ chưa canh được". */
 export const SHARED_FILES = [
@@ -977,6 +977,51 @@ export function registerSkillMetaTests(cfg) {
          Code features" vào README.md mà cả bộ vẫn xanh. */
       for (const m of text.matchAll(/(\d+)\s+(?:tính năng|(?:verified\s+)?(?:Claude Code\s+)?features?)/gi)) {
         assert.equal(Number(m[1]), rows, `${file}: nói "${m[0]}" nhưng bảng có ${rows} dòng`)
+      }
+    }
+  })
+
+  test('con số về roadmap khớp số mục roadmap - kể cả khi viết bằng chữ', () => {
+    /*
+     * Vì sao có bài kiểm này, kể riêng: ở vòng sửa trước, chính bản vá thêm một mục vào
+     * `roadmap.md` đã làm SÁU câu trong tài liệu nói sai - ba README tiếng Anh ("eight things")
+     * và ba CHANGELOG tiếng Việt ("tám thứ"). Bài kiểm con số đang có không bắt được, vì nó dò
+     * `(\d+) tính năng|features` - không bắt số viết bằng CHỮ, và không bắt danh từ khác.
+     *
+     * Một con số sai do chính bản sửa đẻ ra, lọt qua đúng vòng vừa siết, là bằng chứng rằng vòng
+     * ấy chưa tự áp luật của nó. Nên phép kiểm dò theo LIÊN KẾT, không theo danh từ: bất kỳ dòng
+     * nào trỏ tới `docs/roadmap.md` và có kèm một lượng đếm thì lượng đó phải đúng.
+     */
+    const WORDS = {
+      one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9,
+      ten: 10, eleven: 11, twelve: 12,
+      một: 1, hai: 2, ba: 3, bốn: 4, năm: 5, sáu: 6, bảy: 7, tám: 8, chín: 9, mười: 10,
+    }
+    const roadmap = at('docs', 'roadmap.md')
+    if (!existsSync(roadmap)) return
+    const items = read(roadmap).split('\n').filter((l) => /^\| \d+ \|/.test(l)).length
+    assert.ok(items > 0, 'roadmap.md phải có ít nhất một mục đánh số')
+
+    /*
+     * KHÔNG dùng `\b`. Trong JavaScript `\b` dựng trên `\w`, tức chỉ [A-Za-z0-9_] - chữ có dấu
+     * không phải ký tự từ, nên `thứ,` KHÔNG tạo ranh giới và `\btám\s+thứ\b` không khớp gì cả.
+     * Bản đầu của chính bài kiểm này mắc đúng lỗi đó: nó bắt được "eight things" mà để lọt
+     * "tám thứ" - một phép kiểm nửa mù, đúng loại sai nó sinh ra để chặn. Lộ ra lúc tạm làm sai
+     * cả hai vế rồi xem vế nào đỏ.
+     */
+    const COUNT = new RegExp(
+      `(?<![\\p{L}\\d])(\\d+|${Object.keys(WORDS).join('|')})\\s+` +
+        `(?:things?|items?|entries|mục|thứ|việc)(?![\\p{L}])`,
+      'iu'
+    )
+    for (const file of ['README.md', 'README.vi.md', 'CHANGELOG.md', 'AGENTS.md', 'CONTRIBUTING.md']) {
+      if (!existsSync(at(file))) continue
+      for (const line of read(at(file)).split('\n')) {
+        if (!line.includes('docs/roadmap.md')) continue
+        const m = line.match(COUNT)
+        if (!m) continue
+        const said = WORDS[m[1].toLowerCase()] ?? Number(m[1])
+        assert.equal(said, items, `${file}: nói "${m[0]}" nhưng roadmap.md có ${items} mục`)
       }
     }
   })
