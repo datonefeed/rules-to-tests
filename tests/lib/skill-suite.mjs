@@ -23,9 +23,9 @@ import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
-export const SUITE_VERSION = '6'
+export const SUITE_VERSION = '7'
 
-/** Năm file GIỐNG HỆT NHAU ở cả ba repo của bộ. Xem AGENTS.md mục "Một chỗ chưa canh được". */
+/** SÁU file GIỐNG HỆT NHAU ở cả ba repo của bộ. Xem AGENTS.md mục "Một chỗ chưa canh được". */
 export const SHARED_FILES = [
   'tests/lib/skill-suite.mjs',
   'tests/lib/feature-usage.mjs',
@@ -255,7 +255,7 @@ export function registerSkillMetaTests(cfg) {
    * `skill-suite.mjs`. Một người duyệt độc lập sửa từng file còn lại rồi chạy - xanh hết.
    * Tệ hơn: AGENTS.md khai rằng `feature-usage.mjs` cũng được `suiteSha` canh. Không hề.
    *
-   * Phép kiểm này băm CẢ NĂM. Nó vẫn KHÔNG bắt được "sửa ở một repo rồi quên chép sang hai repo
+   * Phép kiểm này băm CẢ SÁU. Nó vẫn KHÔNG bắt được "sửa ở một repo rồi quên chép sang hai repo
    * kia" - ba repo nằm rời nhau, không có vùng quét chung. Đó là giới hạn thật, và AGENTS.md
    * phải nói đúng như vậy.
    */
@@ -290,7 +290,27 @@ export function registerSkillMetaTests(cfg) {
     } catch {
       onDisk = []
     }
-    const declared = [...(cfg.scripts ?? []), ...(cfg.scriptsNotChecked ?? [])].sort()
+    /* `scriptsNotChecked` là CỬA THOÁT. Cửa thoát không ai canh thì sớm muộn thành chỗ gỡ
+       bất kỳ script nào khỏi phép kiểm mà không ai biết - một người duyệt chuyển `check-parity.mjs`
+       sang danh sách này và cả bộ vẫn xanh. Chuẩn của chính gói (`rules.json` khoá `allow`,
+       `references/allow-list.md`) đòi "lý do - ngày"; cửa thoát của bộ kiểm phải theo cùng chuẩn. */
+    const skipped = cfg.scriptsNotChecked ?? {}
+    assert.ok(
+      !Array.isArray(skipped) && typeof skipped === 'object',
+      'scriptsNotChecked phải là đối tượng { "tên.mjs": "lý do - YYYY-MM-DD" }, không phải mảng'
+    )
+    for (const [name, reason] of Object.entries(skipped)) {
+      assert.ok(
+        typeof reason === 'string' && reason.trim().length >= 10,
+        `scriptsNotChecked["${name}"] phải ghi LÝ DO, không để trống`
+      )
+      assert.match(
+        reason,
+        /\d{4}-\d{2}-\d{2}/,
+        `scriptsNotChecked["${name}"] phải kèm NGÀY (YYYY-MM-DD) - ngoại lệ không có ngày thì không ai rà lại`
+      )
+    }
+    const declared = [...(cfg.scripts ?? []), ...Object.keys(skipped)].sort()
     assert.deepEqual(
       onDisk,
       declared,
@@ -952,7 +972,10 @@ export function registerSkillMetaTests(cfg) {
     for (const file of ['CHANGELOG.md', 'README.md', 'README.vi.md', 'CONTRIBUTING.md', 'AGENTS.md']) {
       if (!existsSync(at(file))) continue
       const text = read(at(file))
-      for (const m of text.matchAll(/(\d+)\s+tính năng/g)) {
+      /* Bắt CẢ hai thứ tiếng. Sau khi README chính chuyển sang tiếng Anh ở v0.3.0, mẫu chỉ
+         bắt "tính năng" đã làm bản nhiều người đọc nhất nằm ngoài tầm: chèn "120 verified Claude
+         Code features" vào README.md mà cả bộ vẫn xanh. */
+      for (const m of text.matchAll(/(\d+)\s+(?:tính năng|(?:verified\s+)?(?:Claude Code\s+)?features?)/gi)) {
         assert.equal(Number(m[1]), rows, `${file}: nói "${m[0]}" nhưng bảng có ${rows} dòng`)
       }
     }

@@ -34,8 +34,12 @@ không được đoán:
 | `check-parity.mjs` | in **một** dòng NHẮC | một lượt chạy đọc một hoặc vài bảng, một dòng nhắc là vừa |
 | `rule-lint.mjs` | in **một** dòng NHẮC | một dự án có đúng một `rules.json` |
 | `check-memory-links.mjs` | **im lặng** | một kho ghi nhớ có hàng chục file; nhắc từng file một biến cả kho thành một trang cảnh báo, và một công cụ ồn thì bị tắt |
+| `hooks/parity-reminder.mjs` | **im lặng** | hook chạy ở cuối MỖI lượt trả lời; một dòng nhắc lặp lại cả buổi là một dòng bị học cách phớt lờ |
+| `hooks/rule-lint-warning.mjs` | **im lặng** | như trên |
 
-Khác version thì **cả ba đều DỪNG**, không có ngoại lệ nào.
+Khác version thì **cả năm đều dừng đọc**, không có ngoại lệ nào. Hai script thoát khác 0; hai
+hook thì **nói ra rồi bỏ qua file đó** - hook không bao giờ được chặn, nhưng im ở đây nghĩa là
+người dùng tưởng mọi file đều sạch.
 
 Trường hợp thứ ba là điều quan trọng nhất của cả trang này. Một công cụ đọc nhầm định dạng mới
 bằng luật cũ sẽ ra kết quả **trông hợp lý mà sai** - và đó là loại sai không ai kiểm.
@@ -203,7 +207,7 @@ Liên quan [[mot-ghi-nho-khac]].
 | `name` | có | phải **trùng tên file**, nếu không mọi liên kết `[[name]]` tới nó sẽ hỏng |
 | `description` | có | |
 | `metadata.type` | có | `user` · `feedback` · `project` · `reference` |
-| `metadata.contract` | nên có | thiếu thì coi là `lessons v1` kèm một dòng NHẮC |
+| `metadata.contract` | nên có | thiếu thì **im lặng** coi là `lessons v1` - xem bảng "bên nào nói, bên nào im" ở đầu trang |
 | `metadata.source` | không | nơi bài học đến từ - để truy ngược |
 | `**Why:**` | với `feedback` / `project` | chấp nhận cả `**Vì sao:**` |
 | `**How to apply:**` | với `feedback` / `project` | chấp nhận cả `**Áp dụng:**` |
