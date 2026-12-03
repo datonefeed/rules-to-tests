@@ -123,7 +123,8 @@ cả hai lần đều bị một người duyệt độc lập bác trong vài p
 | Sửa một file dùng chung trong một repo mà quên khai lại `sharedSha` | **có**, ngay repo đó |
 | Thêm một script mới vào `scripts/` mà quên khai vào `scripts:` | **có** (từ v0.3.0) |
 | Sửa ở một repo, khai lại sha ở đó, **quên chép sang hai repo kia** | **KHÔNG** |
-| Đồng bộ bằng thay chuỗi làm chèn nhầm nội dung vào một file `.md` | **có** (từ v0.3.0 - xem trên) |
+| Thay chuỗi chèn nhầm **≥ 120 ký tự đầu / cuối file** vào một `.md`, hoặc làm gãy một dòng bảng | **có** (từ v0.3.0 - xem trên) |
+| Thay chuỗi chèn nhầm `$&` / `$$`, hay chèn đoạn ngắn hơn thế vào giữa một đoạn văn | **KHÔNG** |
 
 Ba repo nằm rời nhau, không có vùng quét chung, nên vế thứ ba **không canh được** - chép tay là
 chép tay.

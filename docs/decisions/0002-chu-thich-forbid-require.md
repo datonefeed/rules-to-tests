@@ -3,6 +3,8 @@
 - **Ngày:** 2026-12-03
 - **Trạng thái:** đã quyết, đã làm (v0.3.0)
 - **Thay cho:** cách gỡ chú thích "biết chuỗi" thêm ở v0.3.0 (lượt dùng thử 5), và hai regex của v0.2.0.
+- **Bổ sung bởi:** [0003](0003-cu-phap-chu-thich-theo-duoi-file.md) - danh sách cú pháp chú thích của `require` ở
+  đây chưa đủ; một người kiểm độc lập dựng được 12 đường xanh giả.
 
 ## Bối cảnh
 

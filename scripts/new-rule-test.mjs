@@ -23,7 +23,7 @@
 import { writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
-import { stripComments } from './rule-lint.mjs'
+import { stripComments, decodeSource, SKIP_DIRS } from './rule-lint.mjs'
 
 /*
  * `--exit-zero` phải được tôn trọng KỂ CẢ ở nhánh lỗi đối số.
@@ -166,7 +166,8 @@ const ALLOW = {
   // 'src/legacy/thing.js': 'mã cũ, gỡ khi bỏ nhánh legacy - ${today()}',
 }
 
-const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', 'tmp'])
+/* Đúng danh sách của rule-lint.mjs, chèn lúc sinh file: chỉ bỏ thứ không bao giờ là mã của dự án. */
+const SKIP_DIRS = new Set(${JSON.stringify([...SKIP_DIRS])})
 
 function globToRegExp(pattern) {
   let out = ''
@@ -200,8 +201,12 @@ function listFiles(dir, out = []) {
 
 /** Gỡ chú thích - CHỈ cho mẫu bắt buộc, và gỡ THỪA: mẫu chỉ nằm trong chú thích không được tính
     là "có". Mẫu cấm dò TOÀN VĂN: đoán nhầm code thành chú thích thì vi phạm đó không ai dò nữa.
-    Đây là ĐÚNG hàm của rule-lint.mjs, chèn vào lúc sinh file - hai công cụ dùng một bản. */
+    Cú pháp chú thích tra theo đuôi file; đuôi lạ thì in cảnh báo. Đây là ĐÚNG hàm của rule-lint.mjs,
+    chèn vào lúc sinh file - hai công cụ dùng một bản. */
 ${stripComments.toString()}
+
+/** Đọc file biết BOM (UTF-16 từ Windows). Đúng hàm của rule-lint.mjs. */
+${decodeSource.toString()}
 
 function targetFiles() {
   const inc = INCLUDE.map(globToRegExp)
@@ -213,11 +218,14 @@ function targetFiles() {
 
 test(${jsString(args.id + ': ' + args.title)}, () => {
   const found = []
+  const unknownSyntax = new Set()
 
   for (const { abs, rel } of targetFiles()) {
     if (ALLOW[rel]) continue
-    const raw = readFileSync(abs, 'utf8').replaceAll('\\r\\n', '\\n')
-    const required = stripComments(raw)
+    const raw = decodeSource(readFileSync(abs)).replaceAll('\\r\\n', '\\n')
+    const info = {}
+    const required = stripComments(raw, rel, info)
+    if (REQUIRE.length > 0 && info.known === false) unknownSyntax.add(rel)
 
     for (const pattern of FORBID) {
       if (new RegExp(pattern, FLAGS).test(raw)) found.push(\`\${rel} ~ cấm /\${pattern}/\${FLAGS}\`)
@@ -227,6 +235,12 @@ test(${jsString(args.id + ': ' + args.title)}, () => {
     }
   }
 
+  if (unknownSyntax.size > 0) {
+    console.warn(
+      'Không biết cú pháp chú thích của: ' + [...unknownSyntax].join(', ') +
+        ' - mẫu bắt buộc nằm trong một kiểu chú thích lạ có thể bị tính là "có".'
+    )
+  }
   assert.deepEqual(found, [], ${jsString(message)})
 })
 
@@ -283,6 +297,10 @@ function main() {
   }
   if (args.flags && !/^[dgimsuvy]*$/.test(args.flags)) {
     console.error(`--flags "${args.flags}" không phải cờ regex hợp lệ.`)
+    return bye(2)
+  }
+  if (args.flags.includes('y')) {
+    console.error('--flags có "y" (sticky): mẫu chỉ khớp liền nhau từ đầu file, bỏ lọt mọi vi phạm sau đó.')
     return bye(2)
   }
 

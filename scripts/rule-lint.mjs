@@ -36,13 +36,17 @@ const failExit = (code) => process.exit(ARGV_EXIT_ZERO ? 0 : code)
 
 
 /*
- * Thư mục bỏ qua. Danh sách này ngắn thì không sai kết quả, nhưng nó quyết định hook có kịp chạy
- * trong vài giây hay không: một kho Rust/Java/Python có target/, obj/, .venv/ chứa hàng vạn file.
+ * Thư mục bỏ qua: CHỈ thứ không bao giờ là mã của dự án - kho quản lý phiên bản, thư mục phụ thuộc
+ * cài về, bộ nhớ đệm của công cụ.
+ *
+ * Bản trước bỏ cả `bin`, `out`, `build`, `tmp`, `target`, `obj`, `dist`, `coverage` cho nhanh. Một người
+ * kiểm độc lập đặt `eval(` vào `src/bin/cli.js`, glob `src/**` phủ nó, và luật cấm ĐẠT - thư mục bị
+ * bỏ lặng lẽ, số file in ra không để lộ. Quét thừa chỉ có thể sinh đỏ oan (khai `exclude`); bỏ sót
+ * thì sinh xanh giả. `new-rule-test.mjs` chèn đúng danh sách này vào bài kiểm nó sinh ra.
  */
-const SKIP_DIRS = new Set([
-  'node_modules', '.git', '.hg', '.svn', 'dist', 'build', 'coverage', 'tmp', '.next', 'vendor',
-  'target', 'obj', 'bin', 'out', '.venv', 'venv', '__pycache__', '.gradle', '.idea', '.vscode',
-  '.cache', '.turbo', '.pytest_cache', '.mypy_cache', 'Pods', 'DerivedData',
+export const SKIP_DIRS = new Set([
+  'node_modules', '.git', '.hg', '.svn', '.venv', 'venv', '__pycache__', '.gradle', '.idea', '.vscode',
+  '.cache', '.turbo', '.next', '.pytest_cache', '.mypy_cache', 'Pods', 'DerivedData',
 ])
 
 /* File nhị phân: dò mẫu chuỗi trên chúng chỉ sinh ra khớp rác. */
@@ -191,35 +195,114 @@ function selectFiles(allFiles, root, include = [], exclude = []) {
  * Gỡ chú thích - CHỈ dùng cho `require`, và gỡ THỪA chứ không gỡ thiếu.
  *
  * VÌ SAO `forbid` KHÔNG GỠ GÌ. Gỡ chú thích cho đúng cần một bộ phân tích cú pháp cho từng ngôn ngữ.
- * Đoán bằng regex hay một bộ đọc tự viết thì có lúc đoán nhầm code thành chú thích, và với `forbid`
- * phần bị gỡ nhầm là phần KHÔNG AI DÒ NỮA - vi phạm nằm đó, luật xanh. v0.2 dùng hai regex và
- * `"image/*"` nuốt mọi code tới khối `/** … *\/` kế tiếp. Bản "biết chuỗi" thay cho nó (v0.3.0, lượt
- * dùng thử 5) vẫn bị phá bằng `/` sau `return`, template lồng `${…}`, `//` trong Python, `http://`
- * trong CSS / JSX. Hội đồng soát đo bốn bản sửa trên 69 ca phá: mọi bản còn gỡ thì còn đường lọt;
- * chỉ "không gỡ" ra 0 xanh giả, và trên 8 luật thật của hai dự án nó không làm đỏ thêm chỗ nào.
- * Giá phải trả: một câu giải thích chép nguyên văn thứ bị cấm sẽ làm luật đỏ - người ta thấy và
- * viết lại câu đó. Đỏ oan thì thấy được; xanh giả thì không.
+ * Đoán thì có lúc đoán nhầm code thành chú thích, và với `forbid` phần bị gỡ nhầm là phần KHÔNG AI
+ * DÒ NỮA - vi phạm nằm đó, luật xanh. v0.2 dùng hai regex và `"image/*"` nuốt mọi code tới khối
+ * `/** … *\/` kế tiếp. Bản "biết chuỗi" thay cho nó (v0.3.0, lượt dùng thử 5) vẫn bị phá bằng `/` sau
+ * `return`, template lồng `${…}`, `//` trong Python, `http://` trong CSS / JSX. Hội đồng soát đo bảy
+ * cách trên 69 ca phá: mọi cách còn gỡ thì còn đường lọt; chỉ "không gỡ" ra 0 xanh giả.
  *
- * VÌ SAO `require` GỠ THỪA. Với `require` hướng nguy hiểm đảo lại: gỡ THIẾU thì một mẫu chỉ nằm
- * trong chú thích được tính là "có" - xanh giả. Gỡ thừa (kể cả `//` trong chuỗi, khối chưa đóng
- * tới hết file, `#` sau khoảng trắng) chỉ có thể làm luật bắt buộc đỏ oan. Bản "không chắc thì không
- * gỡ" của hội đồng ra 5/30 xanh giả ở `require` đúng vì lý do này.
+ * VÌ SAO `require` GỠ THỪA, VÀ THEO ĐUÔI FILE. Với `require` hướng nguy hiểm đảo lại: gỡ THIẾU thì
+ * một mẫu chỉ nằm trong chú thích được tính là "có" - xanh giả. Bản chỉ biết `//`, `/* *\/`, `#`
+ * bị một người kiểm độc lập phá bằng `-- created_by` trong một migration SQL, `{- -}` của Haskell,
+ * `<# #>` của PowerShell, chú thích khối LỒNG NHAU của Rust / Kotlin / Swift… Nên cú pháp chú thích
+ * tra theo đuôi file; khối được đếm độ sâu ở ngôn ngữ lồng chú thích, khối chưa đóng gỡ tới hết file; dấu chú thích
+ * dòng gỡ từ chỗ nó xuất hiện tới hết dòng, kể cả khi nằm trong chuỗi. Gỡ thừa chỉ có thể làm luật
+ * bắt buộc ĐỎ oan. Đuôi lạ thì gỡ theo tập chung và đặt `info.known = false` để công cụ NÓI RA -
+ * không được im lặng tin rằng nó biết chú thích của mọi ngôn ngữ.
+ *
+ * Chuỗi nhiều dòng (docstring Python) là CHUỖI, không phải chú thích: không gỡ.
  *
  * GIỮ NGUYÊN SỐ DÒNG: phần gỡ được thay bằng đúng số dấu xuống dòng nó chiếm.
  *
  * `new-rule-test.mjs` chèn CHÍNH hàm này (qua `stripComments.toString()`) vào file kiểm nó sinh ra,
  * nên hai công cụ không có hai bản khác nhau. Hàm phải tự chứa: không dùng gì ngoài thân nó.
  */
-export function stripComments(source) {
+export function stripComments(source, file = '', info = {}) {
+  const name = String(file).split(/[\\/]/).pop().toLowerCase()
+  const dot = name.lastIndexOf('.')
+  const ext = dot > 0 ? name.slice(dot + 1) : name
+  const SYNTAX = {}
+  const add = (exts, blocks, lines) => {
+    for (const e of exts.split(' ')) SYNTAX[e] = { blocks, lines }
+  }
+  /* Phần tử thứ ba `true` = ngôn ngữ đó LỒNG chú thích khối, phải đếm độ sâu. Đừng đếm cho ngôn ngữ
+     không lồng: chú thích JS ghi `src/**` + `/*.js` mở một tầng giả, và code thật phía sau bị gỡ. */
+  const C = [['/*', '*/']]
+  add('js mjs cjs jsx ts tsx mts cts java c h cc cpp cxx hpp cs go groovy gradle', C, ['//'])
+  add('rs kt kts swift scala sc dart', [['/*', '*/', true]], ['//'])
+  add('scss less sass styl jsonc json5', C, ['//'])
+  add('css', C, [])
+  add('json csv tsv txt', [], [])
+  add('php', C, ['//', '#'])
+  add('html htm xhtml xml svg vue svelte astro md mdx', [['<!--', '-->'], ...C], ['//'])
+  add('njk twig jinja j2 jinja2 liquid hbs handlebars', [['<!--', '-->'], ['{#', '#}'], ['{{!--', '--}}'], ...C], ['//'])
+  add('py pyw sh bash zsh fish ksh yml yaml toml r tf hcl conf cfg env nix coffee ex exs cmake makefile dockerfile gitignore dockerignore editorconfig', [], ['#'])
+  add('rb', [['=begin', '=end']], ['#'])
+  add('pl pm', [['=pod', '=cut'], ['=begin', '=end']], ['#', '%'])
+  add('ps1 psm1 psd1', [['<#', '#>']], ['#'])
+  add('sql', C, ['--', '#'])
+  add('lua', [['--[[', ']]']], ['--'])
+  add('hs lhs elm', [['{-', '-}', true]], ['--'])
+  add('ada adb ads vhd vhdl', [], ['--'])
+  add('tex sty bib erl hrl', [], ['%'])
+  add('m', [['%{', '%}'], ...C], ['%', '//'])
+  add('vb vbs bas frm', [], ["'"])
+  add('bat cmd', [], ['::'])
+  add('ini asm lisp lsp el clj cljs edn scm rkt', [], [';', '#'])
+  const known = Object.prototype.hasOwnProperty.call(SYNTAX, ext)
+  info.known = known
+  const syn = known ? SYNTAX[ext] : { blocks: [['/*', '*/'], ['<!--', '-->']], lines: ['//', '#', '--'] }
+
   const blank = (m) => m.replace(/[^\n]/g, '')
-  return source
-    .replace(/\/\*[\s\S]*?(?:\*\/|$)/g, blank)
-    .replace(/<!--[\s\S]*?(?:-->|$)/g, blank)
-    .replace(/\/\/[^\n]*/g, '')
-    .replace(/(^|[ \t])#[^\n]*/gm, (m, before) => before)
+  let s = source
+  for (const [open, close, nests] of syn.blocks) {
+    let out = ''
+    let start = 0
+    let depth = 0
+    for (let i = 0; i < s.length; ) {
+      if ((depth === 0 || nests) && s.startsWith(open, i)) {
+        if (depth === 0) {
+          out += s.slice(start, i)
+          start = i
+        }
+        depth += 1
+        i += open.length
+      } else if (depth > 0 && s.startsWith(close, i)) {
+        depth -= 1
+        i += close.length
+        if (depth === 0) {
+          out += blank(s.slice(start, i))
+          start = i
+        }
+      } else i += 1
+    }
+    s = out + (depth > 0 ? blank(s.slice(start)) : s.slice(start))
+  }
+  if (syn.lines.length > 0) {
+    const esc = syn.lines.map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, (c) => '\\' + c))
+    s = s.replace(new RegExp('(?:' + esc.join('|') + ')[^\\n]*', 'g'), '')
+  }
+  if (ext === 'vb' || ext === 'vbs' || ext === 'bas' || ext === 'frm' || ext === 'bat' || ext === 'cmd') {
+    s = s.replace(/^[ \t]*rem\b[^\n]*/gim, '')
+  }
+  return s
 }
 
-const read = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n')
+/**
+ * Đọc nội dung một file thành chuỗi, biết BOM. File UTF-16 (PowerShell, file sinh từ Windows) đọc
+ * bằng utf8 ra toàn ký tự rỗng xen giữa, và mọi mẫu dò trượt - một người kiểm độc lập để `eval(`
+ * trong một `.ps1` UTF-16 và luật cấm vẫn ĐẠT. Tự chứa vì bài kiểm sinh ra chèn đúng thân hàm này.
+ */
+export function decodeSource(buf) {
+  if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) return buf.subarray(2).toString('utf16le')
+  if (buf.length >= 2 && buf[0] === 0xfe && buf[1] === 0xff) {
+    const body = Buffer.from(buf.subarray(2, 2 + ((buf.length - 2) & ~1)))
+    return body.swap16().toString('utf16le')
+  }
+  return buf.toString('utf8').replace(/^﻿/, '')
+}
+
+const read = (file) => decodeSource(readFileSync(file)).replaceAll('\r\n', '\n')
 
 function lineOf(text, index) {
   let line = 1
@@ -232,6 +315,7 @@ function lineOf(text, index) {
 function checkRule(rule, allFiles, root) {
   const violations = []
   const skipped = []
+  const commentUnknown = new Set()
 
   const files = selectFiles(allFiles, root, rule.files ?? [], rule.exclude ?? [])
   const allow = rule.allow ?? {}
@@ -274,7 +358,11 @@ function checkRule(rule, allFiles, root) {
       continue
     }
     /* `forbid` dò toàn văn; `require` dò bản đã gỡ chú thích - xem stripComments. */
-    const required = rule.keepComments ? raw : stripComments(raw)
+    const info = {}
+    const required = rule.keepComments ? raw : stripComments(raw, rel, info)
+    if ((rule.require ?? []).length > 0 && !rule.keepComments && info.known === false) {
+      commentUnknown.add(rel.includes('.') ? rel.slice(rel.lastIndexOf('.')) : rel)
+    }
 
     for (const f of rule.forbid ?? []) {
       /* Báo MỌI khớp trong file, không chỉ khớp đầu tiên: một file ba chỗ vi phạm mà chỉ báo một
@@ -337,7 +425,7 @@ function checkRule(rule, allFiles, root) {
     }
   }
 
-  return { violations, skipped, filesChecked: files.length }
+  return { violations, skipped, filesChecked: files.length, commentUnknown: [...commentUnknown] }
 }
 
 /* ------------------------------------------------------------ chạy tất cả */
@@ -499,6 +587,11 @@ export function validateConfig(config) {
           problems.push(`${where}: ${what} - mẫu rỗng khớp mọi vị trí và sinh ra hàng vạn vi phạm giả`)
           continue
         }
+        if (String(f.flags ?? '').includes('y')) {
+          problems.push(
+            `${where}: ${key}[${j}] có cờ "y" (sticky) - mẫu chỉ khớp liền nhau từ đầu file, bỏ lọt mọi vi phạm sau đó`
+          )
+        }
         try {
           new RegExp(f.pattern, f.flags ?? '')
         } catch (err) {
@@ -583,6 +676,12 @@ function main() {
     )
   }
   for (const r of out.results) {
+    if (r.commentUnknown.length > 0) {
+      console.log(
+        `  NHẮC  ${r.rule.id}: không biết cú pháp chú thích của ${r.commentUnknown.join(', ')} - mẫu bắt buộc ` +
+          'nằm trong một kiểu chú thích lạ có thể bị tính là "có". Xem docs/known-issues.md'
+      )
+    }
     if (r.violations.length === 0) {
       if (!args.quiet) {
         // Con số này là thứ skill bảo người dùng nhìn trước khi mừng vì màu xanh, nên nó phải

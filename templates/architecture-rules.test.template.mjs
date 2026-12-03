@@ -23,7 +23,7 @@ const ROOT = fileURLToPath(new URL('../..', import.meta.url))
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', 'tmp'])
 
 const rel = (file) => relative(ROOT, file).split(sep).join('/')
-const read = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n')
+const read = (file) => decodeSource(readFileSync(file)).replaceAll('\r\n', '\n')
 
 function listFiles(dir, ext = /\.(js|mjs|ts)$/, out = []) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -55,22 +55,98 @@ function violations(files, patterns, allow = {}) {
 
 /**
  * Mẫu BẮT BUỘC thì ngược lại: phải gỡ chú thích, và gỡ THỪA - nếu không, mẫu chỉ nằm trong một câu
- * chú thích được tính là "có". Gỡ thừa (kể cả `//` trong chuỗi, khối chưa đóng) chỉ làm đỏ oan.
+ * chú thích được tính là "có". Cú pháp chú thích tra theo đuôi file (`-- …` của SQL, `{- -}` của
+ * Haskell, khối lồng nhau của Rust…); đuôi lạ thì `info.known = false`.
+ * Hai hàm dưới là bản chép ĐÚNG từ `scripts/rule-lint.mjs` của rules-to-tests - đừng sửa ở đây,
+ * lấy bản mới từ đó. Bản chép tay tự viết lại là bản sẽ có lỗ.
  */
-function stripCommentsGreedy(source) {
+function stripComments(source, file = '', info = {}) {
+  const name = String(file).split(/[\\/]/).pop().toLowerCase()
+  const dot = name.lastIndexOf('.')
+  const ext = dot > 0 ? name.slice(dot + 1) : name
+  const SYNTAX = {}
+  const add = (exts, blocks, lines) => {
+    for (const e of exts.split(' ')) SYNTAX[e] = { blocks, lines }
+  }
+  /* Phần tử thứ ba `true` = ngôn ngữ đó LỒNG chú thích khối, phải đếm độ sâu. Đừng đếm cho ngôn ngữ
+     không lồng: chú thích JS ghi `src/**` + `/*.js` mở một tầng giả, và code thật phía sau bị gỡ. */
+  const C = [['/*', '*/']]
+  add('js mjs cjs jsx ts tsx mts cts java c h cc cpp cxx hpp cs go groovy gradle', C, ['//'])
+  add('rs kt kts swift scala sc dart', [['/*', '*/', true]], ['//'])
+  add('scss less sass styl jsonc json5', C, ['//'])
+  add('css', C, [])
+  add('json csv tsv txt', [], [])
+  add('php', C, ['//', '#'])
+  add('html htm xhtml xml svg vue svelte astro md mdx', [['<!--', '-->'], ...C], ['//'])
+  add('njk twig jinja j2 jinja2 liquid hbs handlebars', [['<!--', '-->'], ['{#', '#}'], ['{{!--', '--}}'], ...C], ['//'])
+  add('py pyw sh bash zsh fish ksh yml yaml toml r tf hcl conf cfg env nix coffee ex exs cmake makefile dockerfile gitignore dockerignore editorconfig', [], ['#'])
+  add('rb', [['=begin', '=end']], ['#'])
+  add('pl pm', [['=pod', '=cut'], ['=begin', '=end']], ['#', '%'])
+  add('ps1 psm1 psd1', [['<#', '#>']], ['#'])
+  add('sql', C, ['--', '#'])
+  add('lua', [['--[[', ']]']], ['--'])
+  add('hs lhs elm', [['{-', '-}', true]], ['--'])
+  add('ada adb ads vhd vhdl', [], ['--'])
+  add('tex sty bib erl hrl', [], ['%'])
+  add('m', [['%{', '%}'], ...C], ['%', '//'])
+  add('vb vbs bas frm', [], ["'"])
+  add('bat cmd', [], ['::'])
+  add('ini asm lisp lsp el clj cljs edn scm rkt', [], [';', '#'])
+  const known = Object.prototype.hasOwnProperty.call(SYNTAX, ext)
+  info.known = known
+  const syn = known ? SYNTAX[ext] : { blocks: [['/*', '*/'], ['<!--', '-->']], lines: ['//', '#', '--'] }
+
   const blank = (m) => m.replace(/[^\n]/g, '')
-  return source
-    .replace(/\/\*[\s\S]*?(?:\*\/|$)/g, blank)
-    .replace(/<!--[\s\S]*?(?:-->|$)/g, blank)
-    .replace(/\/\/[^\n]*/g, '')
-    .replace(/(^|[ \t])#[^\n]*/gm, (m, before) => before)
+  let s = source
+  for (const [open, close, nests] of syn.blocks) {
+    let out = ''
+    let start = 0
+    let depth = 0
+    for (let i = 0; i < s.length; ) {
+      if ((depth === 0 || nests) && s.startsWith(open, i)) {
+        if (depth === 0) {
+          out += s.slice(start, i)
+          start = i
+        }
+        depth += 1
+        i += open.length
+      } else if (depth > 0 && s.startsWith(close, i)) {
+        depth -= 1
+        i += close.length
+        if (depth === 0) {
+          out += blank(s.slice(start, i))
+          start = i
+        }
+      } else i += 1
+    }
+    s = out + (depth > 0 ? blank(s.slice(start)) : s.slice(start))
+  }
+  if (syn.lines.length > 0) {
+    const esc = syn.lines.map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, (c) => '\\' + c))
+    s = s.replace(new RegExp('(?:' + esc.join('|') + ')[^\\n]*', 'g'), '')
+  }
+  if (ext === 'vb' || ext === 'vbs' || ext === 'bas' || ext === 'frm' || ext === 'bat' || ext === 'cmd') {
+    s = s.replace(/^[ \t]*rem\b[^\n]*/gim, '')
+  }
+  return s
+}
+
+function decodeSource(buf) {
+  if (buf.length >= 2 && buf[0] === 0xff && buf[1] === 0xfe) return buf.subarray(2).toString('utf16le')
+  if (buf.length >= 2 && buf[0] === 0xfe && buf[1] === 0xff) {
+    const body = Buffer.from(buf.subarray(2, 2 + ((buf.length - 2) & ~1)))
+    return body.swap16().toString('utf16le')
+  }
+  return buf.toString('utf8').replace(/^﻿/, '')
 }
 
 function missing(files, patterns, allow = {}) {
   const found = []
   for (const file of files) {
     if (allow[rel(file)]) continue
-    const source = stripCommentsGreedy(read(file))
+    const info = {}
+    const source = stripComments(read(file), rel(file), info)
+    if (info.known === false) console.warn(`không biết cú pháp chú thích của ${rel(file)}`)
     for (const pattern of patterns) {
       if (!pattern.test(source)) found.push(`${rel(file)}  ~ thiếu ${pattern}`)
     }

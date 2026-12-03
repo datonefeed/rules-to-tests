@@ -180,6 +180,26 @@ phần dưới đây là những lỗi kiểm lại trên code hiện tại thì
 - **`docs/known-issues.md`** (lỗi vừa / nhẹ còn mở, kèm cách tránh) và **`docs/decisions/`** (ADR:
   bối cảnh, phương án, số đo, ý kiến bất đồng). README có mục trỏ tới cả hai.
 
+### Sửa sau lượt kiểm độc lập (cùng ngày)
+
+Một agent mới, không biết quá trình trước, thử phá phần vừa sửa và dựng lại được bốn đường xanh giả -
+ba có từ v0.2.0. Xem `docs/decisions/0003-cu-phap-chu-thich-theo-duoi-file.md`.
+
+- **`require`: cú pháp chú thích tra theo đuôi file** (lỗi NẶNG). 12 file, mỗi file chỉ có mẫu trong
+  chú thích - SQL `--`, Lua `--[[ ]]`, Haskell `{- -}`, PowerShell `<# #>`, Jinja `{# #}`, Ruby
+  `=begin`, VB `'`, LaTeX `%`, batch `REM`, khối lồng nhau của Rust… - trước đều ĐẠT. Khối đếm độ sâu ở ngôn ngữ lồng chú thích (không ở JS / C - nơi một glob `/*` trong
+  chú thích sẽ mở tầng giả).
+  Đuôi lạ thì gỡ theo tập chung và **in NHẮC**, không im lặng.
+- **`forbid` không còn bỏ qua `bin/`, `out/`, `build/`, `tmp/`, `target/`, `obj/`, `dist/`,
+  `coverage/`** (lỗi NẶNG, có từ v0.2.0) - chỉ bỏ thứ không bao giờ là mã của dự án. Hai công cụ dùng
+  chung một danh sách.
+- File UTF-16 (có BOM) được đọc đúng ở cả hai công cụ - trước đó mọi mẫu trượt.
+- Cờ `y` (sticky) là lỗi cấu hình / lỗi đối số.
+- Mẫu viết tay chép đúng `stripComments` và `decodeSource`, có bài kiểm canh; trang tham khảo thôi chép
+  bản rút gọn.
+- Bảng ở `AGENTS.md` nói đúng phép canh `.md` bắt được gì: chèn nhầm ≥ 120 ký tự đầu / cuối file hoặc
+  làm gãy dòng bảng - **có**; `$&`, `$$`, đoạn ngắn giữa đoạn văn - **không**.
+
 ### Đã biết, dự kiến sửa ở 0.3.1
 
 Không lỗi nặng nào còn mở. Hai chỗ nhẹ (`new` dưới `-p` tự đặt mã luật; mẫu dò sinh ra khó đọc) và

@@ -19,10 +19,17 @@ lệnh chính không chạy được. Lỗi nặng thì được sửa trước 
   Đó là giá có chủ ý: mọi cách gỡ chú thích đã thử đều có lúc nuốt nhầm code, và vi phạm nằm trong
   phần bị nuốt thì luật xanh. Viết lại câu chú thích, hoặc làm mẫu hẹp hơn. Xem
   [decisions/0002](decisions/0002-chu-thich-forbid-require.md).
-- **Mẫu bắt buộc (`require`) gỡ chú thích THỪA.** `//` trong chuỗi (`"http://…"`) và `#` sau khoảng
-  trắng (` #id` trong CSS) cũng bị gỡ, nên luật bắt buộc có thể đỏ oan ở đó - không bao giờ xanh giả.
-  Mẫu bắt buộc nằm đúng trên dòng như vậy thì đổi mẫu, hoặc khai `keepComments: true` nếu luật nói về
-  chính chú thích.
-- **Chưa đo trên `.vue`, `.svelte`, `.html`.** Bộ ca phá của hội đồng gồm JS, JSX, CSS, Python. Hướng
-  của hai quy tắc trên không phụ thuộc ngôn ngữ (không gỡ / gỡ thừa), nên không có đường xanh giả mới
-  được dự đoán - nhưng chưa có số đo.
+- **Mẫu bắt buộc (`require`) gỡ chú thích THỪA.** `//` trong chuỗi (`"http://…"`), `#` trong chuỗi
+  (`"#fff"`), `--` trong code SQL… cũng bị gỡ tới hết dòng, nên luật bắt buộc có thể đỏ oan ở đó -
+  không bao giờ xanh giả. Mẫu bắt buộc nằm đúng trên dòng như vậy thì đổi mẫu, hoặc khai
+  `keepComments: true` nếu luật nói về chính chú thích.
+- **Cú pháp chú thích tra theo đuôi file.** Đuôi `rule-lint` không biết thì gỡ theo tập chung
+  (`/* */`, `<!-- -->`, `//`, `#`, `--`) và in `NHẮC … không biết cú pháp chú thích của .xyz`: ở đuôi đó,
+  một mẫu bắt buộc nằm trong một kiểu chú thích lạ có thể bị tính là "có". Bài kiểm do `new-rule-test`
+  sinh ra in cùng cảnh báo đó.
+- **Chuỗi nhiều dòng là chuỗi.** Docstring Python (`"""…"""`) không bị gỡ: mẫu bắt buộc chỉ nằm trong
+  docstring được tính là "có". Gỡ nó thì SQL viết trong chuỗi của code thật thành "thiếu".
+- **Giá của "dò cả chú thích" tuỳ kho mã.** Trên 8 luật thật của hai dự án: 0 chỗ đỏ thêm. Nhưng trên
+  một kho TypeScript thật khoảng 1400 file, một mẫu là tên trần làm đỏ 3-4 file chỉ vì chú thích nhắc
+  tên đó; và trên 43 file `.mjs` của chính bộ này, 18/66 chỗ khớp `process.exit(` nằm ở dòng chú thích.
+  Kho nào hay giải thích thứ bị cấm bằng chú thích thì sẽ phải viết lại các câu đó khi bật luật.

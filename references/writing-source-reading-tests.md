@@ -39,19 +39,20 @@ lại câu đó - tả thứ bị cấm thay vì chép nó ("không ghi thẳng 
 (dò lời gọi `ledger\.write\(` thay vì tên trần). Đỏ oan thì người ta thấy và sửa được.
 
 **Mẫu bắt buộc (`require`): gỡ chú thích trước, và gỡ THỪA.** Không gỡ thì một dòng `// created_by`
-được tính là đã có cột. Gỡ thừa - kể cả `//` nằm trong chuỗi, khối chưa đóng tới hết file - chỉ có
-thể làm luật đỏ oan, không làm nó xanh giả:
+được tính là đã có cột. Gỡ thừa chỉ có thể làm luật đỏ oan, không làm nó xanh giả - nên:
 
-```js
-function stripCommentsGreedy(source) {
-  const blank = (m) => m.replace(/[^\n]/g, '')     // giữ đúng số dòng
-  return source
-    .replace(/\/\*[\s\S]*?(?:\*\/|$)/g, blank)     // /* ... */ và khối chưa đóng
-    .replace(/<!--[\s\S]*?(?:-->|$)/g, blank)       // <!-- ... -->
-    .replace(/\/\/[^\n]*/g, '')                     // // ... kể cả trong chuỗi
-    .replace(/(^|[ \t])#[^\n]*/gm, (m, before) => before) // # ... (Python, shell)
-}
-```
+- cú pháp chú thích **tra theo đuôi file**, không đoán một bộ chung cho mọi ngôn ngữ: `-- …` của
+  SQL / Lua / Haskell, `{- -}`, `<# #>` của PowerShell, `{# #}` của Jinja, `=begin` của Ruby, `'` của
+  VB, `%` của LaTeX… - một bộ chỉ biết `//`, `/* */`, `#` để lọt `-- TODO created_by` trong migration;
+- chú thích khối **đếm độ sâu chỉ ở ngôn ngữ lồng** (Rust, Kotlin, Swift…; JS và C không lồng, đếm ở
+  đó thì một glob `/*` trong chú thích nuốt code thật) và khối chưa đóng gỡ tới hết file;
+- dấu chú thích dòng gỡ từ chỗ nó xuất hiện tới hết dòng, kể cả khi nằm trong chuỗi;
+- đuôi lạ thì gỡ theo tập chung **và nói ra** - không im lặng tin rằng mình biết mọi ngôn ngữ;
+- giữ đúng số dòng.
+
+Đừng viết lại hàm này. Lấy nguyên `stripComments` (và `decodeSource`, để đọc được file UTF-16) từ
+`scripts/rule-lint.mjs` - mẫu `templates/architecture-rules.test.template.mjs` đã chép sẵn đúng hai
+hàm đó, và có bài kiểm canh hai bản không lệch nhau.
 
 ## Bước 5 - câu báo lỗi phải nói vì sao
 

@@ -88,9 +88,17 @@ duyệt. Một người dùng thử độc lập bị chặn ở đó và phải
 ### Tuỳ chọn, nhưng là điều kiện của cổng "màn xong"
 
 `| Chạy kiểm | <lệnh> · <kết quả> · <tên> - <YYYY-MM-DD> |` trong bảng thông tin. `scan` sinh sẵn
-`(chưa chạy)`; giá trị trống, `-`, `TODO` hoặc bắt đầu bằng "chưa" đều nghĩa là chưa chạy. Có dòng
-`DONE` mà trường này chưa có giá trị thì `check-parity` in NHẮC, và với `--require-done` thì ĐỎ.
-Không có cờ thì không chặn - nên thêm trường này cũng không đổi version hợp đồng.
+`(chưa chạy)`. Giá trị chỉ được tính khi **đúng khuôn**: đủ ba phần ngăn bằng `·`, phần cuối có ngày,
+không còn chỗ giữ chỗ `<…>`, và kết quả là chạy xanh - không có chữ "đỏ", "fail", "lỗi", "không",
+"chưa", "từ chối", "skip" (trừ dạng `0 fail`), và `a/b` thì `a = b`. Có dòng `DONE` mà trường này chưa
+đúng khuôn thì `check-parity` in NHẮC (kèm lý do), và với `--require-done` thì ĐỎ. Không có cờ thì
+không chặn - nên thêm trường này cũng không đổi version hợp đồng.
+
+Các dòng của bảng thông tin (`Người duyệt`, `Chạy kiểm`) chỉ được đọc ở **phần đầu file**, trước mục
+`##` đầu tiên, và không trong khối code hay `<!-- -->`.
+
+Một dòng có mã dòng và một ô trạng thái mà **không thuộc bảng nào có cột `Trạng thái`** - thường do
+một dòng trống giữa bảng, hoặc cột đặt tên khác - là LỖI: dòng đó không được đếm, nên không được im.
 
 Vì sao có: trước đó bằng chứng duy nhất rằng một dòng đã được chạy kiểm là chữ `DONE`. Một người
 dùng thử làm đúng lời `convert` dặn (chạy bộ kiểm, 48/48 xanh, đổi 13 dòng sang `DONE`), rồi
@@ -220,12 +228,19 @@ sửa của hội đồng soát, đo trên 69 ca phá, đều còn đường l�
 Nên từ v0.3.0:
 
 - `forbid` dò **toàn văn**, kể cả chú thích. Giá: một câu giải thích viết nguyên văn thứ bị cấm sẽ
-  làm luật đỏ - viết lại câu đó (tả thứ bị cấm thay vì chép nó), hoặc làm mẫu hẹp hơn. Đo trên 8 luật
-  thật của hai dự án: 0 chỗ đỏ thêm. Đỏ oan thì người ta thấy và sửa; xanh giả thì không ai thấy.
-- `require` gỡ chú thích **theo hướng gỡ thừa** - `/* … */` và `<!-- … -->` kể cả khối chưa đóng
-  (tới hết file), `// …` tới hết dòng kể cả khi `//` nằm trong chuỗi, và `# …` khi `#` đứng đầu dòng
-  hoặc sau khoảng trắng: gỡ thừa chỉ có thể làm luật bắt buộc ĐỎ oan, không làm nó xanh vì một mẫu
-  chỉ nằm trong chú thích.
+  làm luật đỏ - viết lại câu đó (tả thứ bị cấm thay vì chép nó), hoặc làm mẫu hẹp hơn. Trên 8 luật
+  thật của hai dự án: 0 chỗ đỏ thêm; nhưng mẫu là một TÊN trần (không kèm `(` hay `.`) thì chú thích
+  nhắc tên đó sẽ đỏ thường xuyên. Đỏ oan thì người ta thấy và sửa; xanh giả thì không ai thấy.
+- `require` gỡ chú thích **theo hướng gỡ thừa**, với cú pháp chú thích **tra theo đuôi file** (`-- …`
+  của SQL, `{- -}` của Haskell, `<# #>` của PowerShell, `=begin` của Ruby…). Khối được đếm độ sâu ở ngôn ngữ lồng chú thích (Rust, Kotlin, Swift, Scala, Dart, Haskell, Elm)
+  (lồng nhau, hoặc chưa đóng thì tới hết file); dấu chú thích dòng gỡ tới hết dòng kể cả khi nằm
+  trong chuỗi. Gỡ thừa chỉ có thể làm luật bắt buộc ĐỎ oan. **Đuôi file lạ** thì gỡ theo tập chung
+  (`/* */`, `<!-- -->`, `//`, `#`, `--`) và `rule-lint` in NHẮC tên đuôi đó - công cụ không được im
+  lặng tin rằng nó biết chú thích của mọi ngôn ngữ.
+
+`rule-lint` chỉ bỏ qua thư mục không bao giờ là mã của dự án (`.git`, `node_modules`, `.venv`, bộ nhớ
+đệm của công cụ…). `bin`, `out`, `build`, `dist`, `target`, `tmp` **được quét** nếu glob phủ chúng -
+không muốn thì khai `exclude`. File có BOM UTF-16 được đọc đúng.
 
 ---
 

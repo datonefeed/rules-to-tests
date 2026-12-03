@@ -16,6 +16,7 @@ import {
   TOP_KEYS,
   RULE_KEYS,
   ITEM_KEYS,
+  decodeSource,
 } from '../scripts/rule-lint.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -621,4 +622,91 @@ test('docs/interop.md mục rules.json v1 nói đủ MỌI khoá rule-lint nhậ
   for (const key of [...TOP_KEYS, ...ITEM_KEYS]) {
     assert.ok(section.includes(key), `mục rules.json v1 không nhắc khoá \`${key}\``)
   }
+})
+
+/* --------------------------- kiểm độc lập sau hội đồng m1: các đường xanh giả còn lại (ADR 0003) */
+
+const utf16 = (text) => Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text, 'utf16le')])
+
+test('require: chú thích của MỌI ngôn ngữ đã biết đều được gỡ - mẫu chỉ nằm trong đó là THIẾU', () => {
+  /* Người kiểm độc lập dựng 12 file, mỗi file chỉ có `created_by` trong chú thích, và luật bắt buộc
+     ĐẠT cả 12. Ví dụ đời thường nhất: một migration SQL có dòng `-- TODO created_by`. */
+  const rule = { ...HIDE_REQUIRE, files: ['m/**'], require: [{ pattern: 'created_by' }] }
+  const onlyInComment = {
+    'm/a.sql': '-- TODO created_by\nCREATE TABLE t (id int);\n',
+    'm/b.sql': '/* created_by */\nCREATE TABLE t (id int);\n',
+    'm/c.lua': '--[[\ncreated_by\n]]\nlocal x = 1\n',
+    'm/d.hs': '{- created_by -}\nmain = pure ()\n',
+    'm/e.ps1': '<#\ncreated_by\n#>\n$x = 1\n',
+    'm/f.njk': '{# created_by #}\n<p>x</p>\n',
+    'm/g.rb': '=begin\ncreated_by\n=end\nx = 1\n',
+    'm/h.vb': "' created_by\nDim x = 1\n",
+    'm/i.tex': '% created_by\n\section{x}\n',
+    'm/j.bat': 'REM created_by\necho x\n',
+    'm/k.rs': '/* a /* b */ created_by */\nfn main() {}\n',
+    'm/l.py': 'import os#created_by\n',
+    'm/n.sh': 'echo x;# created_by\n',
+  }
+  assert.deepEqual(hits(rule, onlyInComment), Object.keys(onlyInComment).sort())
+  const inCode = {
+    'm/a.sql': 'CREATE TABLE t (created_by int);\n',
+    'm/k.rs': 'fn main() { let created_by = 1; }\n',
+    'm/l.py': 'created_by = 1\n',
+  }
+  assert.deepEqual(hits(rule, inCode), [], 'mẫu nằm trong code thật phải được tính là có')
+})
+
+test('require: đuôi file lạ thì gỡ theo tập chung VÀ nói ra (NHẮC), không im lặng tin', () => {
+  const dir = makeProject({
+    'rules.json': JSON.stringify({ contract: CONTRACT, rules: [{ ...HIDE_REQUIRE, files: ['src/**'] }] }),
+    'src/a.zig': 'const x = validate(input);\n',
+  })
+  const out = execFileSync(process.execPath, [CLI, '--config', join(dir, 'rules.json'), '--root', dir, '--quiet'], {
+    encoding: 'utf8',
+  })
+  assert.match(out, /NHẮC\s+R1: không biết cú pháp chú thích của \.zig/)
+})
+
+test('forbid: thư mục bin / out / build / tmp / target / dist KHÔNG bị bỏ qua lặng lẽ', () => {
+  /* Người kiểm độc lập: `eval(` trong `src/bin/cli.js`, glob `src/**` phủ nó, luật ĐẠT. */
+  const files = {}
+  for (const d of ['bin', 'out', 'build', 'tmp', 'target', 'dist', 'obj', 'coverage']) {
+    files[`src/${d}/x.js`] = 'export const a = (p) => p.canSubmit\n'
+  }
+  assert.deepEqual(hits({ ...HIDE_FORBID, files: ['src/**'] }, files), Object.keys(files).sort())
+})
+
+test('forbid: file UTF-16 (có BOM) vẫn được dò', () => {
+  const dir = makeProject({})
+  mkdirSync(join(dir, 'src'), { recursive: true })
+  writeFileSync(join(dir, 'src', 'a.ps1'), utf16('$x = $p.canSubmit\r\n'))
+  const { violations } = runRules({ contract: CONTRACT, rules: [{ ...HIDE_FORBID, files: ['src/**'] }] }, dir)
+  assert.deepEqual(violations.map((v) => `${v.file}:${v.line}`), ['src/a.ps1:1'])
+})
+
+test('cờ "y" (sticky) là lỗi cấu hình - nó chỉ khớp liền nhau từ đầu file', () => {
+  const problems = validateConfig({
+    contract: CONTRACT,
+    rules: [{ ...HIDE_FORBID, forbid: [{ pattern: 'eval\(', flags: 'y' }] }],
+  })
+  assert.ok(problems.some((p) => /sticky/.test(p)), problems.join('\n'))
+})
+
+test('mẫu viết tay chứa ĐÚNG hàm stripComments và decodeSource của rule-lint', () => {
+  /* Bản chép tay trong mẫu là bản sẽ trôi khỏi bản thật mà không ai thấy - lần trước nó còn là hai
+     regex v0.2 sau khi rule-lint đã đổi. */
+  const tpl = readFileSync(join(ROOT, 'templates', 'architecture-rules.test.template.mjs'), 'utf8').replaceAll('\r\n', '\n')
+  assert.ok(tpl.includes(stripComments.toString()), 'mẫu viết tay lệch hàm stripComments của rule-lint')
+  assert.ok(tpl.includes(decodeSource.toString()), 'mẫu viết tay lệch hàm decodeSource của rule-lint')
+})
+
+test('require: chú thích JS chứa glob có dấu mở khối KHÔNG nuốt code thật phía sau (JS không lồng chú thích)', () => {
+  /* Bản đầu của bộ gỡ theo đuôi file đếm độ sâu cho mọi ngôn ngữ: `/*` trong một glob ở chú thích mở
+     một tầng giả, và code phía sau bị gỡ - chính luật CLI-01 của repo này đỏ oan. Chỉ Rust, Kotlin,
+     Swift, Scala, Dart, Haskell, Elm mới lồng chú thích. */
+  const rule = { ...HIDE_REQUIRE, files: ['src/**'] }
+  /* Chú thích hợp lệ có hai dấu mở khối bên trong (trong glob) và đúng một dấu đóng. */
+  const src = '/* quét "lib/*.mjs" và "src/*.js" */\nexport const x = validate(input)\n'
+  assert.deepEqual(hits(rule, { 'src/a.js': src, 'src/b.ts': src, 'src/c.css': '/* a/*b */ .x { validate(1) }\n' }), [])
+  assert.deepEqual(hits(rule, { 'src/k.rs': '/* a /* b */ validate( */\nfn main() {}\n' }), ['src/k.rs'], 'Rust thì lồng')
 })

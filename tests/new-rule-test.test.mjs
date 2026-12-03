@@ -290,3 +290,20 @@ test('HỒI QUY: --flags đi vào file sinh ra và thật sự đổi hành vi l
   assert.match(readFileSync(out, 'utf8'), /const FLAGS = "i"/, 'cờ phải nằm trong file sinh ra')
   assert.notEqual(runNodeTest(out).code, 0, 'có cờ i thì phải bắt được')
 })
+
+test('bài kiểm sinh ra: dò cả bin/ out/ build/, và đọc được file UTF-16 - cùng chuẩn với rule-lint', () => {
+  /* Hai công cụ từng lệch: bài sinh ra bỏ ít thư mục hơn rule-lint, và cả hai đọc UTF-16 bằng utf8. */
+  const args = { ...BASE, files: ['src/**'], exclude: [] }
+  for (const d of ['bin', 'out', 'build']) {
+    /* Có một file sạch để phạm vi không rỗng - nếu không, bài "phạm vi rỗng" làm nó đỏ nhầm lý do. */
+    const r = runGeneratedTest({
+      'src/ok.js': 'export const a = 1\n',
+      [`src/${d}/x.js`]: "export const b = (db) => db.table('points_ledger').insert({})\n",
+    }, args)
+    assert.equal(r.code, 1, `vi phạm trong src/${d}/ phải bị bắt`)
+    assert.ok(r.out.includes(`src/${d}/x.js ~ cấm`), `câu báo phải nêu src/${d}/x.js`)
+  }
+  const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("$x = db.table('points_ledger')\r\n", 'utf16le')])
+  const u = runGeneratedTest({ 'src/ok.js': 'export const a = 1\n', 'src/a.ps1': utf16 }, args)
+  assert.ok(u.out.includes('src/a.ps1 ~ cấm'), 'file UTF-16 phải được dò')
+})
