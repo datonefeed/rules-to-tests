@@ -39,7 +39,7 @@ lại câu đó - tả thứ bị cấm thay vì chép nó ("không ghi thẳng 
 (dò lời gọi `ledger\.write\(` thay vì tên trần). Đỏ oan thì người ta thấy và sửa được.
 
 **Mẫu bắt buộc (`require`): gỡ chú thích trước, và gỡ THỪA.** Không gỡ thì một dòng `// created_by`
-được tính là đã có cột. Gỡ thừa chỉ có thể làm luật đỏ oan, không làm nó xanh giả - nên:
+được tính là đã có cột. Gỡ THIẾU là xanh giả; gỡ thừa chỉ là đỏ oan - nên nghiêng về gỡ thừa:
 
 - cú pháp chú thích **tra theo đuôi file**, không đoán một bộ chung cho mọi ngôn ngữ: `-- …` của
   SQL / Lua / Haskell, `{- -}`, `<# #>` của PowerShell, `{# #}` của Jinja, `=begin` của Ruby, `'` của
@@ -49,6 +49,11 @@ lại câu đó - tả thứ bị cấm thay vì chép nó ("không ghi thẳng 
 - dấu chú thích dòng gỡ từ chỗ nó xuất hiện tới hết dòng, kể cả khi nằm trong chuỗi;
 - đuôi lạ thì gỡ theo tập chung **và nói ra** - không im lặng tin rằng mình biết mọi ngôn ngữ;
 - giữ đúng số dòng.
+
+Không có bộ phân tích cú pháp thì việc này **không khép kín được**: `#if 0` của C, `(comment …)` của
+Clojure, một cú pháp hiếm của một ngôn ngữ đã biết - mẫu nằm trong đó vẫn bị tính là "có". Ba vòng
+kiểm độc lập liên tiếp, vòng nào cũng tìm thêm một kiểu. Luật bắt buộc mà sai thì nguy hiểm, nên mẫu
+nên là cú pháp code chứ không phải một tên trần (`created_by\s*:` thay vì `created_by`).
 
 Đừng viết lại hàm này. Lấy nguyên `stripComments` (và `decodeSource`, để đọc được file UTF-16) từ
 `scripts/rule-lint.mjs` - mẫu `templates/architecture-rules.test.template.mjs` đã chép sẵn đúng hai

@@ -47,8 +47,9 @@ của 0002 khẳng định "gỡ thừa chỉ có thể làm đỏ oan", tức l
 
 ## Lý do, theo thứ tự tiêu chí
 
-1. **Không xanh giả:** B đóng mọi ca dựng được cho các đuôi đã biết; ca không biết thì không im lặng.
-   C giữ xanh giả im lặng - loại bỏ. Bỏ bớt thư mục bỏ qua chỉ có thể sinh đỏ oan (khai `exclude`).
+1. **Không xanh giả:** B đóng các ca đã dựng được cho các đuôi trong bảng; đuôi lạ thì không im lặng.
+   B **không khép kín** - xem "Bổ sung sau lượt kiểm lần 2". C giữ xanh giả im lặng - loại bỏ. Bỏ bớt
+   thư mục bỏ qua chỉ có thể sinh đỏ oan (khai `exclude`).
 2. **Có số đo:** mỗi ca của người kiểm thành một bài kiểm (13 file chú thích, 8 thư mục, một file
    UTF-16, cờ `y`, đuôi lạ có NHẮC); mã trong code thật vẫn được tính là có.
 3. **Giá trị / công sức:** khoảng 60 dòng, không phụ thuộc mới.
@@ -62,8 +63,32 @@ Không họp hội đồng cho đợt này: cả bốn lỗi đều là xanh gi�
 0002 (`require` gỡ thừa) và từ luật "không có đường nào ra xanh giả" của repo. Người kiểm độc lập kế
 tiếp soát lại phần này.
 
+## Bổ sung sau lượt kiểm lần 2 (cùng ngày)
+
+Một người kiểm độc lập khác phá được bản đầu của quyết định này - và hai lỗ là **do chính bản đầu sinh
+ra**:
+
+- `.json`, `.txt` bị xếp là "không có chú thích", nên `// "strict": true` trong `tsconfig.json` được
+  tính là đã bật - bản cha còn báo đỏ đúng. Nay JSON gỡ như JSONC; `.txt` là đuôi lạ (gỡ tập chung + NHẮC).
+- Đếm độ sâu khối cho MỌI ngôn ngữ: một chú thích JS chứa glob có `/*` mở tầng giả và nuốt code thật -
+  chính luật thật của repo này đỏ oan. Nay chỉ ngôn ngữ lồng chú thích mới đếm.
+- Thêm cú pháp còn thiếu: `{{! }}`, `{% comment %}`, `@REM` / `& REM` / `: REM`, `###` của CoffeeScript,
+  `#[[ ]]` của CMake, Lua `--[==[`, SQL lồng, `#| |#` của Lisp, POD của Perl, `!` của Fortran, `@* *@`
+  của Razor, `__END__` của Ruby / Perl; Markdown chỉ gỡ `<!-- -->` (gỡ `/* */` ở Markdown làm 44/168 file
+  của ba repo mất 1364 dòng).
+- `rule-lint` đi theo thư mục liên kết (chặn vòng bằng tổ tiên, không bằng mọi thư mục đã gặp - bản đầu
+  của chính cách sửa này bỏ sót tên thứ hai của cùng một thư mục), và file không đọc được là ĐỎ.
+
+**Giới hạn còn lại, nói thẳng:** đoán chú thích không có bộ phân tích cú pháp thì không khép kín - ba
+vòng kiểm liên tiếp, vòng nào cũng tìm thêm một kiểu. Còn biết: `#if 0` của C, `(comment …)` của
+Clojure (code bị vô hiệu bằng ngữ nghĩa, không phải cú pháp chú thích), docstring. Đóng hẳn cần bộ phân
+tích cú pháp cho từng ngôn ngữ, tức thêm phụ thuộc - điều repo này không làm khi chưa có quyết định của
+chủ dự án.
+
 ## Cách kiểm quyết định này
 
 `node --test tests/rule-lint.test.mjs`: các bài "require: chú thích của MỌI ngôn ngữ đã biết…",
+"require: cú pháp chú thích lần 2…", "require trên .md…", "đuôi .txt là đuôi LẠ…", "thư mục LIÊN KẾT…",
+"file KHÔNG ĐỌC ĐƯỢC…",
 "require: đuôi file lạ… NHẮC", "forbid: thư mục bin / out / build…", "forbid: file UTF-16…", "cờ y…",
 "mẫu viết tay chứa ĐÚNG hàm…".

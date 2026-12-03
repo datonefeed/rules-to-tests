@@ -132,7 +132,7 @@ export function renderTest(args) {
 
   return `import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync, realpathSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -190,11 +190,18 @@ function globToRegExp(pattern) {
   return new RegExp(\`^\${out}$\`)
 }
 
-function listFiles(dir, out = []) {
+/* Đi theo cả thư mục liên kết (symlink, junction) như rule-lint.mjs. Chặn vòng bằng TỔ TIÊN trên
+   đường đang duyệt: hai đường dẫn tới cùng một thư mục là hai cái tên glob nhìn khác nhau. */
+function listFiles(dir, out = [], ancestors = new Set()) {
+  const real = realpathSync(dir)
+  if (ancestors.has(real)) return out
+  const seen = new Set(ancestors).add(real)
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    if (entry.isDirectory()) {
-      if (!SKIP_DIRS.has(entry.name)) listFiles(join(dir, entry.name), out)
-    } else out.push(join(dir, entry.name))
+    const full = join(dir, entry.name)
+    const isDir = entry.isDirectory() || (!entry.isFile() && statSync(full).isDirectory())
+    if (isDir) {
+      if (!SKIP_DIRS.has(entry.name)) listFiles(full, out, seen)
+    } else out.push(full)
   }
   return out
 }

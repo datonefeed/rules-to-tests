@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -306,4 +306,20 @@ test('bài kiểm sinh ra: dò cả bin/ out/ build/, và đọc được file U
   const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("$x = db.table('points_ledger')\r\n", 'utf16le')])
   const u = runGeneratedTest({ 'src/ok.js': 'export const a = 1\n', 'src/a.ps1': utf16 }, args)
   assert.ok(u.out.includes('src/a.ps1 ~ cấm'), 'file UTF-16 phải được dò')
+})
+
+test('bài kiểm sinh ra: đi theo thư mục LIÊN KẾT như rule-lint, kể cả khi đích đã có tên khác', () => {
+  /* Hai đường dẫn tới cùng một thư mục (`real/` và `src/lib`) là hai cái tên mà glob nhìn khác nhau. */
+  const dir = mkdtempSync(join(tmpdir(), 'gen-link-'))
+  mkdirSync(join(dir, 'real'), { recursive: true })
+  mkdirSync(join(dir, 'src'), { recursive: true })
+  writeFileSync(join(dir, 'real', 'bad.js'), "export const b = (db) => db.table('points_ledger').insert({})\n")
+  writeFileSync(join(dir, 'src', 'ok.js'), 'export const a = 1\n')
+  symlinkSync(join(dir, 'real'), join(dir, 'src', 'lib'), 'junction')
+  mkdirSync(join(dir, 'tests'), { recursive: true })
+  const testFile = join(dir, 'tests', 'rule.test.mjs')
+  writeFileSync(testFile, renderTest({ ...BASE, files: ['src/**'], exclude: [] }), 'utf8')
+  const r = runNodeTest(testFile)
+  assert.equal(r.code, 1)
+  assert.ok(r.out.includes('src/lib/bad.js ~ cấm'), 'vi phạm trong thư mục liên kết phải bị bắt')
 })

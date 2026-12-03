@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -687,7 +687,7 @@ test('forbid: file UTF-16 (có BOM) vẫn được dò', () => {
 test('cờ "y" (sticky) là lỗi cấu hình - nó chỉ khớp liền nhau từ đầu file', () => {
   const problems = validateConfig({
     contract: CONTRACT,
-    rules: [{ ...HIDE_FORBID, forbid: [{ pattern: 'eval\(', flags: 'y' }] }],
+    rules: [{ ...HIDE_FORBID, forbid: [{ pattern: 'eval[(]', flags: 'y' }] }],
   })
   assert.ok(problems.some((p) => /sticky/.test(p)), problems.join('\n'))
 })
@@ -709,4 +709,72 @@ test('require: chú thích JS chứa glob có dấu mở khối KHÔNG nuốt co
   const src = '/* quét "lib/*.mjs" và "src/*.js" */\nexport const x = validate(input)\n'
   assert.deepEqual(hits(rule, { 'src/a.js': src, 'src/b.ts': src, 'src/c.css': '/* a/*b */ .x { validate(1) }\n' }), [])
   assert.deepEqual(hits(rule, { 'src/k.rs': '/* a /* b */ validate( */\nfn main() {}\n' }), ['src/k.rs'], 'Rust thì lồng')
+})
+
+/* ------------------- kiểm độc lập lần 2: cú pháp chú thích còn thiếu, gỡ thừa ở .md, liên kết (ADR 0003) */
+
+test('require: cú pháp chú thích lần 2 người kiểm dựng được - mẫu chỉ nằm trong đó là THIẾU', () => {
+  const rule = { ...HIDE_REQUIRE, files: ['m/**'], require: [{ pattern: 'created_by' }] }
+  const onlyInComment = {
+    'm/tsconfig.json': '{\n  "compilerOptions": {\n    // "created_by": true,\n    "target": "es2020"\n  }\n}\n',
+    'm/eslintrc.json': '{\n  /* "created_by": 1 */\n  "rules": {}\n}\n',
+    'm/CMakeLists.txt': '#[[\ncreated_by\n]]\nproject(x)\n',
+    'm/main.tf': '// created_by\nresource "x" "y" {}\n',
+    'm/b.tf': '/*\ncreated_by\n*/\nresource "x" "y" {}\n',
+    'm/a.nix': '/*\ncreated_by\n*/\n{ x = 1; }\n',
+    'm/a.hbs': '{{! created_by }}\n<p>x</p>\n',
+    'm/a.liquid': '{% comment %}\ncreated_by\n{% endcomment %}\n<p>x</p>\n',
+    'm/a.bat': '@REM created_by\necho x\n',
+    'm/b.cmd': 'echo x & REM created_by\n',
+    'm/a.vb': 'Dim x = 1 : REM created_by\n',
+    'm/a.coffee': '###\ncreated_by\n###\nx = 1\n',
+    'm/a.lua': '--[==[\ncreated_by\n]==]\nlocal x = 1\n',
+    'm/a.sql': '/* a /* b */ created_by */\nCREATE TABLE t (id int);\n',
+    'm/a.lisp': '#| a #| b |# created_by |#\n(defun x ())\n',
+    'm/a.pl': '=head1 NAME\n\ncreated_by\n\n=cut\nmy $x = 1;\n',
+    'm/a.f90': '! created_by\nprogram x\nend program\n',
+    'm/a.cshtml': '@* created_by *@\n<p>x</p>\n',
+    'm/b.rb': 'x = 1\n__END__\ncreated_by\n',
+  }
+  assert.deepEqual(hits(rule, onlyInComment), Object.keys(onlyInComment).sort())
+})
+
+test('require trên .md: chỉ gỡ <!-- -->, một glob có dấu mở khối KHÔNG nuốt tới hết file', () => {
+  /* Người kiểm độc lập đo: gỡ chú thích khối kiểu C ở Markdown làm 44/168 file .md của ba repo mất 1364
+     dòng, và luật "AGENTS.md phải có mục Viết tài liệu" đỏ oan ở cả ba. Markdown không có kiểu chú
+     thích đó - chỉ có chú thích HTML. */
+  const rule = { ...HIDE_REQUIRE, files: ['d/**'], require: [{ pattern: '## Viết tài liệu' }] }
+  const md = 'Chạy `node --test "tests/*.test.mjs"` trước khi gửi.\n\n## Viết tài liệu\n\nx\n'
+  assert.deepEqual(hits(rule, { 'd/AGENTS.md': md }), [])
+  assert.deepEqual(hits(rule, { 'd/b.md': '<!-- ## Viết tài liệu -->\nx\n' }), ['d/b.md'])
+})
+
+test('đuôi .txt là đuôi LẠ: gỡ theo tập chung và in NHẮC (requirements.txt có chú thích #)', () => {
+  const rule = { ...HIDE_REQUIRE, files: ['m/**'], require: [{ pattern: 'created_by' }] }
+  assert.deepEqual(hits(rule, { 'm/requirements.txt': '# created_by\nrequests==2.0\n' }), ['m/requirements.txt'])
+  const dir = makeProject({
+    'rules.json': JSON.stringify({ contract: CONTRACT, rules: [rule] }),
+    'm/requirements.txt': 'created_by==1\n',
+  })
+  const out = execFileSync(process.execPath, [CLI, '--config', join(dir, 'rules.json'), '--root', dir, '--quiet'], { encoding: 'utf8' })
+  assert.match(out, /không biết cú pháp chú thích của \.txt/)
+})
+
+test('thư mục LIÊN KẾT được đi theo, và file không đọc được là ĐỎ - không bỏ qua im lặng', () => {
+  /* Người kiểm độc lập: vi phạm trong một junction cho ra ĐẠT ở rule-lint, còn bài kiểm sinh ra đỏ
+     EISDIR - hai công cụ cho hai kết quả. */
+  const dir = makeProject({ 'real/bad.js': 'eval(x)\n', 'src/ok.js': 'export const a = 1\n' })
+  symlinkSync(join(dir, 'real'), join(dir, 'src', 'lib'), 'junction')
+  const rule = { id: 'S1', title: 't', why: 'w - 2026-12-03', files: ['src/**'], forbid: [{ pattern: 'eval\\(' }] }
+  const { violations } = runRules({ contract: CONTRACT, rules: [rule] }, dir)
+  assert.deepEqual(violations.map((v) => v.file), ['src/lib/bad.js'])
+})
+
+test('file KHÔNG ĐỌC ĐƯỢC trong phạm vi là ĐỎ - không được tính là đạt', () => {
+  /* Một liên kết treo (đích không còn) nằm trong phạm vi: bản trước `catch { continue }` và luật ĐẠT. */
+  const dir = makeProject({ 'src/ok.js': 'export const a = 1\n' })
+  symlinkSync(join(dir, 'khong-con'), join(dir, 'src', 'gone'), 'junction')
+  const rule = { id: 'S2', title: 't', why: 'w - 2026-12-03', files: ['src/**'], forbid: [{ pattern: 'eval[(]' }] }
+  const { violations } = runRules({ contract: CONTRACT, rules: [rule] }, dir)
+  assert.ok(violations.some((v) => v.file === 'src/gone' && /không đọc được/.test(v.message)), JSON.stringify(violations))
 })

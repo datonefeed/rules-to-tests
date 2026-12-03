@@ -200,6 +200,24 @@ ba có từ v0.2.0. Xem `docs/decisions/0003-cu-phap-chu-thich-theo-duoi-file.md
 - Bảng ở `AGENTS.md` nói đúng phép canh `.md` bắt được gì: chèn nhầm ≥ 120 ký tự đầu / cuối file hoặc
   làm gãy dòng bảng - **có**; `$&`, `$$`, đoạn ngắn giữa đoạn văn - **không**.
 
+### Sửa sau lượt kiểm độc lập lần 2 (cùng ngày)
+
+Một agent kiểm mới khác phá được phần vừa sửa; hai lỗ do chính lần sửa trước sinh ra. Xem phần bổ sung
+của `docs/decisions/0003-cu-phap-chu-thich-theo-duoi-file.md`.
+
+- **JSON gỡ như JSONC, `.txt` là đuôi lạ** (lỗi NẶNG, mới ở lần sửa trước): `// "strict": true` trong
+  `tsconfig.json` từng được tính là đã bật.
+- **Chỉ ngôn ngữ lồng chú thích mới đếm độ sâu khối**: một glob có `/*` trong chú thích JS từng nuốt
+  code thật - chính luật thật của repo này đỏ oan.
+- Thêm cú pháp còn thiếu: Handlebars `{{! }}`, Liquid `{% comment %}`, `@REM` / `& REM` / `: REM`,
+  CoffeeScript `###`, CMake `#[[ ]]`, Lua `--[==[`, SQL lồng, Lisp `#| |#`, POD của Perl, Fortran `!`,
+  Razor `@* *@`, `__END__`; Terraform / HCL / Nix có `//`, `/* */`. Markdown chỉ gỡ `<!-- -->` (gỡ
+  `/* */` ở Markdown làm 44/168 file `.md` của ba repo mất 1364 dòng).
+- Đi theo thư mục liên kết (symlink, junction) ở cả hai công cụ; file không đọc được là ĐỎ, không bỏ
+  qua im lặng.
+- **Giới hạn nói thẳng** (`docs/known-issues.md`): đoán chú thích không có bộ phân tích cú pháp thì không
+  khép kín; `#if 0` của C, `(comment …)` của Clojure vẫn lọt.
+
 ### Đã biết, dự kiến sửa ở 0.3.1
 
 Không lỗi nặng nào còn mở. Hai chỗ nhẹ (`new` dưới `-p` tự đặt mã luật; mẫu dò sinh ra khó đọc) và

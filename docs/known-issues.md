@@ -29,6 +29,13 @@ lệnh chính không chạy được. Lỗi nặng thì được sửa trước 
   sinh ra in cùng cảnh báo đó.
 - **Chuỗi nhiều dòng là chuỗi.** Docstring Python (`"""…"""`) không bị gỡ: mẫu bắt buộc chỉ nằm trong
   docstring được tính là "có". Gỡ nó thì SQL viết trong chuỗi của code thật thành "thiếu".
+- **`require` CÓ THỂ xanh giả với "chú thích" ngoài bảng cú pháp.** Đoán chú thích không có bộ phân tích
+  cú pháp của từng ngôn ngữ thì không khép kín - ba vòng kiểm độc lập liên tiếp, vòng nào cũng tìm thêm
+  một kiểu, và mỗi kiểu tìm được đã được thêm vào bảng. Còn biết: code bị vô hiệu bằng ngữ nghĩa ngôn
+  ngữ - `#if 0 … #endif` của C, `(comment …)` của Clojure. Đuôi lạ thì có NHẮC; đuôi đã biết mà dùng
+  một cú pháp hiếm thì không. *Cách tránh:* viết mẫu bắt buộc là cú pháp code (`created_by\s*:`,
+  `table\.integer\(\s*['"]created_by`) thay vì một tên trần - chú thích hiếm khi chép đúng cú pháp đó.
+  Đóng hẳn cần bộ phân tích cú pháp, tức thêm phụ thuộc - xem `docs/decisions/0003`.
 - **Giá của "dò cả chú thích" tuỳ kho mã.** Trên 8 luật thật của hai dự án: 0 chỗ đỏ thêm. Nhưng trên
   một kho TypeScript thật khoảng 1400 file, một mẫu là tên trần làm đỏ 3-4 file chỉ vì chú thích nhắc
   tên đó; và trên 43 file `.mjs` của chính bộ này, 18/66 chỗ khớp `process.exit(` nằm ở dòng chú thích.

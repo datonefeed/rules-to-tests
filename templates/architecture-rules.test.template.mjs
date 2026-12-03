@@ -61,62 +61,81 @@ function violations(files, patterns, allow = {}) {
  * lấy bản mới từ đó. Bản chép tay tự viết lại là bản sẽ có lỗ.
  */
 function stripComments(source, file = '', info = {}) {
-  const name = String(file).split(/[\\/]/).pop().toLowerCase()
+  let name = String(file).split(/[\\/]/).pop().toLowerCase()
+  if (name === 'cmakelists.txt') name = 'x.cmake'
   const dot = name.lastIndexOf('.')
   const ext = dot > 0 ? name.slice(dot + 1) : name
   const SYNTAX = {}
   const add = (exts, blocks, lines) => {
     for (const e of exts.split(' ')) SYNTAX[e] = { blocks, lines }
   }
-  /* Phần tử thứ ba `true` = ngôn ngữ đó LỒNG chú thích khối, phải đếm độ sâu. Đừng đếm cho ngôn ngữ
-     không lồng: chú thích JS ghi `src/**` + `/*.js` mở một tầng giả, và code thật phía sau bị gỡ. */
+  /* Một mục `blocks` là [mở, đóng] hoặc [mở, đóng, true] - `true` = ngôn ngữ đó LỒNG chú thích khối,
+     phải đếm độ sâu. Đừng đếm cho ngôn ngữ không lồng: chú thích JS ghi `src/**` + `/*.js` mở một tầng
+     giả, và code thật phía sau bị gỡ. Mục là RegExp thì gỡ theo đúng biểu thức đó. */
   const C = [['/*', '*/']]
   add('js mjs cjs jsx ts tsx mts cts java c h cc cpp cxx hpp cs go groovy gradle', C, ['//'])
   add('rs kt kts swift scala sc dart', [['/*', '*/', true]], ['//'])
-  add('scss less sass styl jsonc json5', C, ['//'])
+  /* JSON: tsconfig, eslint, VS Code… đều cho chú thích kiểu JS - xếp JSON là "không có chú thích"
+     thì `// "strict": true` được tính là đã bật. */
+  add('scss less sass styl json jsonc json5', C, ['//'])
   add('css', C, [])
-  add('json csv tsv txt', [], [])
+  add('csv tsv', [], [])
   add('php', C, ['//', '#'])
-  add('html htm xhtml xml svg vue svelte astro md mdx', [['<!--', '-->'], ...C], ['//'])
-  add('njk twig jinja j2 jinja2 liquid hbs handlebars', [['<!--', '-->'], ['{#', '#}'], ['{{!--', '--}}'], ...C], ['//'])
-  add('py pyw sh bash zsh fish ksh yml yaml toml r tf hcl conf cfg env nix coffee ex exs cmake makefile dockerfile gitignore dockerignore editorconfig', [], ['#'])
-  add('rb', [['=begin', '=end']], ['#'])
-  add('pl pm', [['=pod', '=cut'], ['=begin', '=end']], ['#', '%'])
+  add('md mdx', [['<!--', '-->']], [])
+  add('html htm xhtml xml svg vue svelte astro', [['<!--', '-->'], ...C], ['//'])
+  add('njk twig jinja j2 jinja2', [['<!--', '-->'], ['{#', '#}'], ...C], ['//'])
+  add('hbs handlebars', [['<!--', '-->'], ['{{!--', '--}}'], ['{{!', '}}'], ...C], ['//'])
+  add('liquid', [['<!--', '-->'], [/\{%-?\s*comment\s*-?%\}[\s\S]*?(?:\{%-?\s*endcomment\s*-?%\}|$)/g], ...C], ['//'])
+  add('py pyw sh bash zsh fish ksh yml yaml toml r conf cfg env ex exs makefile dockerfile gitignore dockerignore editorconfig', [], ['#'])
+  add('tf hcl', C, ['#', '//'])
+  add('nix', C, ['#'])
+  add('coffee', [['###', '###']], ['#'])
+  add('cmake', [[/#\[(=*)\[[\s\S]*?(?:\]\1\]|$)/g]], ['#'])
+  add('rb', [['=begin', '=end'], [/^__END__\b[\s\S]*/m]], ['#'])
+  add('pl pm', [[/^=[A-Za-z][\s\S]*?(?:^=cut\b[^\n]*|$(?![\s\S]))/gm], [/^__(?:END|DATA)__\b[\s\S]*/m]], ['#', '%'])
   add('ps1 psm1 psd1', [['<#', '#>']], ['#'])
-  add('sql', C, ['--', '#'])
-  add('lua', [['--[[', ']]']], ['--'])
+  add('sql', [['/*', '*/', true]], ['--', '#'])
+  add('lua', [[/--\[(=*)\[[\s\S]*?(?:\]\1\]|$)/g]], ['--'])
   add('hs lhs elm', [['{-', '-}', true]], ['--'])
   add('ada adb ads vhd vhdl', [], ['--'])
   add('tex sty bib erl hrl', [], ['%'])
-  add('m', [['%{', '%}'], ...C], ['%', '//'])
+  add('m', [['%{', '%}'], ...C], ['%', '//', '#'])
   add('vb vbs bas frm', [], ["'"])
+  add('f f90 f95 f03 f08 for', [], ['!'])
+  add('cshtml razor', [['@*', '*@'], ['<!--', '-->'], ...C], ['//'])
   add('bat cmd', [], ['::'])
-  add('ini asm lisp lsp el clj cljs edn scm rkt', [], [';', '#'])
+  add('ini', [], [';', '#'])
+  add('asm lisp lsp el clj cljs edn scm rkt', [['#|', '|#', true]], [';', '#'])
   const known = Object.prototype.hasOwnProperty.call(SYNTAX, ext)
   info.known = known
   const syn = known ? SYNTAX[ext] : { blocks: [['/*', '*/'], ['<!--', '-->']], lines: ['//', '#', '--'] }
 
   const blank = (m) => m.replace(/[^\n]/g, '')
   let s = source
-  for (const [open, close, nests] of syn.blocks) {
+  for (const b of syn.blocks) {
+    if (b[0] instanceof RegExp) {
+      s = s.replace(b[0], blank)
+      continue
+    }
+    const [open, close, nests] = b
     let out = ''
     let start = 0
     let depth = 0
     for (let i = 0; i < s.length; ) {
-      if ((depth === 0 || nests) && s.startsWith(open, i)) {
-        if (depth === 0) {
-          out += s.slice(start, i)
-          start = i
-        }
-        depth += 1
-        i += open.length
-      } else if (depth > 0 && s.startsWith(close, i)) {
+      if (depth > 0 && s.startsWith(close, i)) {
         depth -= 1
         i += close.length
         if (depth === 0) {
           out += blank(s.slice(start, i))
           start = i
         }
+      } else if ((depth === 0 || nests) && s.startsWith(open, i)) {
+        if (depth === 0) {
+          out += s.slice(start, i)
+          start = i
+        }
+        depth += 1
+        i += open.length
       } else i += 1
     }
     s = out + (depth > 0 ? blank(s.slice(start)) : s.slice(start))
@@ -126,7 +145,7 @@ function stripComments(source, file = '', info = {}) {
     s = s.replace(new RegExp('(?:' + esc.join('|') + ')[^\\n]*', 'g'), '')
   }
   if (ext === 'vb' || ext === 'vbs' || ext === 'bas' || ext === 'frm' || ext === 'bat' || ext === 'cmd') {
-    s = s.replace(/^[ \t]*rem\b[^\n]*/gim, '')
+    s = s.replace(/(^|[&|(@:])[ \t]*rem\b[^\n]*/gim, (m, before) => before)
   }
   return s
 }
