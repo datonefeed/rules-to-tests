@@ -45,9 +45,12 @@ function violations(files, patterns, allow = {}) {
   const found = []
   for (const file of files) {
     if (allow[rel(file)]) continue
+    /* Đỏ khi khớp ở BẤT KỲ cách đọc nào: toàn văn (gỡ chú thích có lúc nuốt nhầm code), và bản đã gỡ
+       chú thích nối liền (chú thích chèn giữa tên bị cấm: `eval` + chú thích + `(` vẫn gọi eval thật). */
     const source = read(file)
+    const views = [source, readFileSync(file, 'utf8'), stripComments(source, rel(file), {}, '')]
     for (const pattern of patterns) {
-      if (pattern.test(source)) found.push(`${rel(file)}  ~  ${pattern}`)
+      if (views.some((t) => pattern.test(t))) found.push(`${rel(file)}  ~  ${pattern}`)
     }
   }
   return found
@@ -60,7 +63,7 @@ function violations(files, patterns, allow = {}) {
  * Hai hàm dưới là bản chép ĐÚNG từ `scripts/rule-lint.mjs` của rules-to-tests - đừng sửa ở đây,
  * lấy bản mới từ đó. Bản chép tay tự viết lại là bản sẽ có lỗ.
  */
-function stripComments(source, file = '', info = {}) {
+function stripComments(source, file = '', info = {}, joiner = ' ') {
   let name = String(file).split(/[\\/]/).pop().toLowerCase()
   if (name === 'cmakelists.txt') name = 'x.cmake'
   const dot = name.lastIndexOf('.')
@@ -81,7 +84,8 @@ function stripComments(source, file = '', info = {}) {
   add('css', C, [])
   add('csv tsv', [], [])
   add('php', C, ['//', '#'])
-  add('md mdx', [['<!--', '-->']], [])
+  add('md', [['<!--', '-->']], [])
+  add('mdx', [['<!--', '-->'], ...C], ['//'])
   add('html htm xhtml xml svg vue svelte astro', [['<!--', '-->'], ...C], ['//'])
   add('njk twig jinja j2 jinja2', [['<!--', '-->'], ['{#', '#}'], ...C], ['//'])
   add('hbs handlebars', [['<!--', '-->'], ['{{!--', '--}}'], ['{{!', '}}'], ...C], ['//'])
@@ -92,12 +96,14 @@ function stripComments(source, file = '', info = {}) {
   add('coffee', [['###', '###']], ['#'])
   add('cmake', [[/#\[(=*)\[[\s\S]*?(?:\]\1\]|$)/g]], ['#'])
   add('rb', [['=begin', '=end'], [/^__END__\b[\s\S]*/m]], ['#'])
-  add('pl pm', [[/^=[A-Za-z][\s\S]*?(?:^=cut\b[^\n]*|$(?![\s\S]))/gm], [/^__(?:END|DATA)__\b[\s\S]*/m]], ['#', '%'])
+  /* `.pl` là Perl HOẶC Prolog: gỡ chú thích của cả hai (gỡ thừa chỉ làm luật bắt buộc đỏ oan). */
+  add('pl pm', [[/^=[A-Za-z][\s\S]*?(?:^=cut\b[^\n]*|$(?![\s\S]))/gm], [/^__(?:END|DATA)__\b[\s\S]*/m], ...C], ['#', '%'])
   add('ps1 psm1 psd1', [['<#', '#>']], ['#'])
-  add('sql', [['/*', '*/', true]], ['--', '#'])
+  add('sql', [['/*', '*/', true]], ['--', '#', '//'])
   add('lua', [[/--\[(=*)\[[\s\S]*?(?:\]\1\]|$)/g]], ['--'])
   add('hs lhs elm', [['{-', '-}', true]], ['--'])
-  add('ada adb ads vhd vhdl', [], ['--'])
+  add('ada adb ads', [], ['--'])
+  add('vhd vhdl', C, ['--'])
   add('tex sty bib erl hrl', [], ['%'])
   add('m', [['%{', '%}'], ...C], ['%', '//', '#'])
   add('vb vbs bas frm', [], ["'"])
@@ -105,12 +111,16 @@ function stripComments(source, file = '', info = {}) {
   add('cshtml razor', [['@*', '*@'], ['<!--', '-->'], ...C], ['//'])
   add('bat cmd', [], ['::'])
   add('ini', [], [';', '#'])
-  add('asm lisp lsp el clj cljs edn scm rkt', [['#|', '|#', true]], [';', '#'])
+  add('lisp lsp el clj cljs edn scm rkt', [['#|', '|#', true]], [';', '#'])
+  add('asm s', C, [';', '#', '//', '@'])
   const known = Object.prototype.hasOwnProperty.call(SYNTAX, ext)
   info.known = known
   const syn = known ? SYNTAX[ext] : { blocks: [['/*', '*/'], ['<!--', '-->']], lines: ['//', '#', '--'] }
 
-  const blank = (m) => m.replace(/[^\n]/g, '')
+  /* Phần gỡ thay bằng `joiner` (giữ dấu xuống dòng). Mặc định DẤU CÁCH, cho `require`: thay bằng chuỗi
+     rỗng thì `TOK<!-- x -->EN` dính thành `TOKEN` - một mẫu bắt buộc "có" mà code không hề có. `forbid`
+     gọi với chuỗi rỗng: `eval/**\/(` phải dính thành `eval(` - dính thêm chỉ có thể làm đỏ thêm. */
+  const blank = (m) => m.replace(/[^\n]+/g, joiner)
   let s = source
   for (const b of syn.blocks) {
     if (b[0] instanceof RegExp) {
@@ -142,10 +152,10 @@ function stripComments(source, file = '', info = {}) {
   }
   if (syn.lines.length > 0) {
     const esc = syn.lines.map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, (c) => '\\' + c))
-    s = s.replace(new RegExp('(?:' + esc.join('|') + ')[^\\n]*', 'g'), '')
+    s = s.replace(new RegExp('(?:' + esc.join('|') + ')[^\\n]*', 'g'), joiner)
   }
   if (ext === 'vb' || ext === 'vbs' || ext === 'bas' || ext === 'frm' || ext === 'bat' || ext === 'cmd') {
-    s = s.replace(/(^|[&|(@:])[ \t]*rem\b[^\n]*/gim, (m, before) => before)
+    s = s.replace(/(^|[&|(@:])[ \t]*rem\b[^\n]*/gim, (m, before) => before + joiner)
   }
   return s
 }

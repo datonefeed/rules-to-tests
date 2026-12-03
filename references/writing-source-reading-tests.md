@@ -21,9 +21,10 @@ Bước 2 và bước 6 là hai bước hay làm sai, và cả hai đều từng
 
 Hai kiểu luật nguy hiểm theo hai hướng ngược nhau, nên xử lý chú thích ngược nhau.
 
-**Mẫu cấm (`forbid`): dò toàn văn, KHÔNG gỡ chú thích.** Gỡ chú thích cho đúng cần một bộ phân tích
-cú pháp cho từng ngôn ngữ. Đoán bằng regex thì có lúc đoán nhầm code thành chú thích, và phần bị gỡ
-nhầm là phần không ai dò nữa:
+**Mẫu cấm (`forbid`): đỏ khi khớp ở BẤT KỲ cách đọc nào - toàn văn, và bản đã gỡ chú thích nối
+liền.** Gỡ chú thích cho đúng cần một bộ phân tích cú pháp cho từng ngôn ngữ. Đoán bằng regex thì có
+lúc đoán nhầm code thành chú thích, và nếu CHỈ dò bản đã gỡ thì phần bị gỡ nhầm là phần không ai dò
+nữa:
 
 ```js
 const accept = "image/*"          // regex gỡ chú thích tưởng đây là chỗ mở /* ...
@@ -33,6 +34,11 @@ export const bad = () => ledger.write(x)   // ... nên dòng này bị gỡ - vi
 
 Bộ gỡ "biết chuỗi" vẫn bị phá theo cách khác (`/` sau `return`, template lồng nhau, `//` trong
 Python, `http://` trong CSS). Một luật cấm xanh vì công cụ nuốt mất vi phạm là đúng loại hỏng tệ nhất.
+
+Nhưng CHỈ dò toàn văn cũng hở theo chiều ngược lại: chú thích chèn giữa tên bị cấm - `eval`, một chú
+thích khối, rồi `("1+1")` - vẫn là lời gọi `eval` thật, mà toàn văn không khớp `eval\(`. Bản đã gỡ chú
+thích, nối liền không chừa dấu cách, thì khớp. Nên dò CẢ HAI và đỏ khi một trong hai khớp: hai cách
+đọc vá lỗ của nhau, hợp của chúng không xanh hơn cách nào.
 
 Giá phải trả: dòng giải thích `// không được gọi ledger.write() ở đây` làm luật đỏ. Cách xử lý: viết
 lại câu đó - tả thứ bị cấm thay vì chép nó ("không ghi thẳng vào sổ cái ở đây"), hoặc làm mẫu hẹp hơn

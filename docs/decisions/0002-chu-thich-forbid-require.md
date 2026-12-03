@@ -3,6 +3,7 @@
 - **Ngày:** 2026-12-03
 - **Trạng thái:** đã quyết, đã làm (v0.3.0)
 - **Thay cho:** cách gỡ chú thích "biết chuỗi" thêm ở v0.3.0 (lượt dùng thử 5), và hai regex của v0.2.0.
+- **Đổi ở chính file này:** mục "Bổ sung: `forbid` đỏ ở BẤT KỲ cách đọc nào".
 - **Bổ sung bởi:** [0003](0003-cu-phap-chu-thich-theo-duoi-file.md) - danh sách cú pháp chú thích của `require` ở
   đây chưa đủ; một người kiểm độc lập dựng được 12 đường xanh giả.
 
@@ -72,6 +73,26 @@ Trên 8 luật thật, phương án cuối không làm đỏ thêm chỗ nào so
 - Ba vai còn lại đề xuất ba bản dò khác ở vòng 2; cả ba đều được đo ở vòng 3 và đều còn xanh giả. Không
   vai nào giữ phản đối sau khi thấy số đo.
 - Chưa đo trên `.vue` / `.svelte` / `.html` (ghi ở `docs/known-issues.md`).
+
+## Bổ sung: `forbid` đỏ ở BẤT KỲ cách đọc nào (cùng ngày, sau lượt so với bản cũ)
+
+Một người kiểm so sánh bản mới với bản v0.2 trên 3726 ca, chỉ tìm chỗ bản mới XANH hơn bản cũ. Quyết
+định "`forbid` dò toàn văn" ở trên có một lỗ mà bộ 69 ca phá của hội đồng không có: **chú thích chèn
+giữa tên bị cấm**. `eval`, một chú thích khối rỗng, rồi `("1+1")` vẫn là lời gọi `eval` thật; toàn văn
+không khớp `eval\(`, còn v0.2 (gỡ chú thích) thì khớp. Cùng gốc: mẫu có lookahead hay neo cuối dòng bị
+chữ trong chú thích làm trượt (`fetch(url) // timeout…`), và luật về chính mã hoá (cấm BOM, cấm byte
+rỗng) không thấy gì sau khi giải mã.
+
+**Thay đổi:** `forbid` đỏ khi mẫu khớp ở bản đã giải mã, ở bản thô (giữ BOM, byte UTF-16), **hoặc** ở
+bản đã gỡ chú thích nối liền (không chừa dấu cách - dính thêm chỉ có thể làm đỏ thêm). Mỗi dòng báo
+một lần cho mỗi mẫu. `identical` so byte. `require` vẫn gỡ thừa, nhưng phần gỡ thay bằng dấu cách để hai
+mẩu không dính thành một mẫu bắt buộc.
+
+**Theo tiêu chí:** (1) hợp các cách đọc không bao giờ xanh hơn từng cách - đóng cả lỗ "gỡ nhầm code"
+(bản không gỡ thấy) lẫn lỗ "chú thích tách tên" (bản đã gỡ thấy); (2) chạy lại bộ so sánh 3726 ca:
+không còn ca `forbid` nào bản mới xanh hơn bản cũ; (3) thêm một vòng lặp, không cơ chế mới; (5) chỉ
+làm luật cấm đỏ thêm, không có chiều nào làm luật đang đỏ thành xanh. Bài học ghi lại: bộ ca phá của
+một hội đồng chỉ phủ những gì các vai nghĩ ra - phép so với bản cũ bắt được lỗ mà tranh luận không thấy.
 
 ## Cách kiểm quyết định này
 

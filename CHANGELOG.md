@@ -218,6 +218,21 @@ của `docs/decisions/0003-cu-phap-chu-thich-theo-duoi-file.md`.
 - **Giới hạn nói thẳng** (`docs/known-issues.md`): đoán chú thích không có bộ phân tích cú pháp thì không
   khép kín; `#if 0` của C, `(comment …)` của Clojure vẫn lọt.
 
+### Sửa sau lượt so sánh với bản cũ (cùng ngày)
+
+Một agent kiểm mới so bản mới với v0.2 trên 3726 ca, chỉ tìm chỗ bản mới XANH hơn. Xem phần bổ sung của
+`docs/decisions/0002-chu-thich-forbid-require.md`.
+
+- **`forbid` đỏ khi mẫu khớp ở BẤT KỲ cách đọc nào** - toàn văn, bản thô (BOM, UTF-16), bản đã gỡ chú
+  thích nối liền (lỗi NẶNG): "chỉ dò toàn văn" để lọt chú thích chèn giữa tên bị cấm (`eval` + chú thích
+  + `(` vẫn gọi eval thật), mẫu có lookahead / neo cuối dòng, và luật cấm BOM / byte rỗng.
+- `identical` so byte (một bản có BOM, một bản không, là khác nhau).
+- `require`: phần gỡ thay bằng dấu cách - `TOK<!-- x -->EN` không còn dính thành `TOKEN`. `.mdx` có chú
+  thích kiểu JS; Prolog, asm, VHDL, SQL `//` được thêm vào bảng cú pháp.
+- `.vscode/`, `.idea/` được quét (hai thư mục này thường được commit).
+- Chạy lại bộ so sánh: không còn ca `forbid` nào bản mới xanh hơn bản cũ; các ca `require` còn xanh hơn
+  đều là bản cũ gỡ nhầm (`//` không phải chú thích trong Python, CSS…) hoặc thay đổi cố ý ở Markdown.
+
 ### Đã biết, dự kiến sửa ở 0.3.1
 
 Không lỗi nặng nào còn mở. Hai chỗ nhẹ (`new` dưới `-p` tự đặt mã luật; mẫu dò sinh ra khó đọc) và

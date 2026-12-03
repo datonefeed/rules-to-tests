@@ -15,14 +15,22 @@ lệnh chính không chạy được. Lỗi nặng thì được sửa trước 
 
 ## Giới hạn có chủ ý
 
-- **Mẫu cấm (`forbid`) dò cả chú thích.** Một câu chú thích chép nguyên văn thứ bị cấm làm luật đỏ.
-  Đó là giá có chủ ý: mọi cách gỡ chú thích đã thử đều có lúc nuốt nhầm code, và vi phạm nằm trong
-  phần bị nuốt thì luật xanh. Viết lại câu chú thích, hoặc làm mẫu hẹp hơn. Xem
+- **Mẫu cấm (`forbid`) dò cả chú thích** (và dò thêm bản đã gỡ chú thích, để chú thích chèn giữa tên
+  bị cấm không lọt). Một câu chú thích chép nguyên văn thứ bị cấm làm luật đỏ. Đó là giá có chủ ý: mọi
+  cách gỡ chú thích đã thử đều có lúc nuốt nhầm code, và vi phạm nằm trong phần bị nuốt thì luật xanh -
+  nên toàn văn luôn được dò. Viết lại câu chú thích, hoặc làm mẫu hẹp hơn. Xem
   [decisions/0002](decisions/0002-chu-thich-forbid-require.md).
 - **Mẫu bắt buộc (`require`) gỡ chú thích THỪA.** `//` trong chuỗi (`"http://…"`), `#` trong chuỗi
   (`"#fff"`), `--` trong code SQL… cũng bị gỡ tới hết dòng, nên luật bắt buộc có thể đỏ oan ở đó -
   không bao giờ xanh giả. Mẫu bắt buộc nằm đúng trên dòng như vậy thì đổi mẫu, hoặc khai
   `keepComments: true` nếu luật nói về chính chú thích.
+- **Gỡ thừa ở `require` có thể đi xa.** Một chuỗi chứa dấu mở chú thích khối (`accept="image/*"` trong
+  JSX, `"files": ["dist/*"]` trong `package.json`) mở một "khối" tới dấu đóng kế tiếp - hoặc tới hết
+  file - và mọi mẫu bắt buộc phía sau thành "thiếu". Đỏ oan, không xanh giả. Gặp thì tách luật bắt buộc
+  ra khỏi file đó, hoặc khai `keepComments: true` nếu file không có chú thích nào đáng kể.
+- **Đuôi dùng chung cho nhiều ngôn ngữ gỡ theo hợp của chúng**: `.m` (MATLAB và Objective-C) gỡ cả `%`,
+  `#`, `//` - nên `#import` của Objective-C bị gỡ; `.pl` (Perl và Prolog) gỡ cả `%`. Ở PHP 8, `#[Route]`
+  bị gỡ như chú thích. Đỏ oan theo dòng; mẫu bắt buộc trên các dòng đó nên viết khác.
 - **Cú pháp chú thích tra theo đuôi file.** Đuôi `rule-lint` không biết thì gỡ theo tập chung
   (`/* */`, `<!-- -->`, `//`, `#`, `--`) và in `NHẮC … không biết cú pháp chú thích của .xyz`: ở đuôi đó,
   một mẫu bắt buộc nằm trong một kiểu chú thích lạ có thể bị tính là "có". Bài kiểm do `new-rule-test`

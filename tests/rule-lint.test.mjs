@@ -778,3 +778,55 @@ test('file KHÔNG ĐỌC ĐƯỢC trong phạm vi là ĐỎ - không được t�
   const { violations } = runRules({ contract: CONTRACT, rules: [rule] }, dir)
   assert.ok(violations.some((v) => v.file === 'src/gone' && /không đọc được/.test(v.message)), JSON.stringify(violations))
 })
+
+/* ----------------- so với bản cũ: forbid đỏ ở BẤT KỲ cách đọc nào; không dính chữ ở require (ADR 0002 bổ sung) */
+
+test('forbid: chú thích chèn GIỮA tên bị cấm vẫn bị bắt (bản đã gỡ chú thích, nối liền)', () => {
+  /* Người kiểm so với bản cũ: `eval/**` + `/("1+1")` - JS vẫn gọi eval thật - và bản "chỉ dò toàn văn"
+     cho ĐẠT, trong khi v0.2 (gỡ chú thích) bắt được. */
+  const rule = { id: 'E1', title: 't', why: 'w - 2026-12-03', files: ['src/**'], forbid: [{ pattern: 'eval[(]' }] }
+  const opener = String.fromCharCode(47, 42) // dấu mở chú thích khối
+  const closer = String.fromCharCode(42, 47)
+  assert.deepEqual(hits(rule, { 'src/a.js': 'eval' + opener + '*' + closer + '("1+1")\n' }), ['src/a.js'])
+  const look = { ...rule, forbid: [{ pattern: 'fetch[(](?![^\\n]*timeout)' }] }
+  assert.deepEqual(hits(look, { 'src/b.js': 'fetch(url) // timeout handled elsewhere\n' }), ['src/b.js'])
+})
+
+test('forbid: luật về chính mã hoá (cấm BOM, cấm byte rỗng) dò trên bản THÔ', () => {
+  const dir = makeProject({})
+  mkdirSync(join(dir, 'src'), { recursive: true })
+  writeFileSync(join(dir, 'src', 'bom.ts'), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('export {}\n')]))
+  writeFileSync(join(dir, 'src', 'w.ps1'), utf16('$x = 1\r\n'))
+  const bom = { id: 'B1', title: 't', why: 'w - 2026-12-03', files: ['src/**'], forbid: [{ pattern: '\\uFEFF' }] }
+  const nul = { ...bom, id: 'B2', forbid: [{ pattern: '\\u0000' }] }
+  assert.deepEqual(runRules({ contract: CONTRACT, rules: [bom] }, dir).violations.map((v) => v.file), ['src/bom.ts'])
+  assert.deepEqual([...new Set(runRules({ contract: CONTRACT, rules: [nul] }, dir).violations.map((v) => v.file))], ['src/w.ps1'])
+})
+
+test('identical so BYTE: một bản có BOM, một bản không, là KHÁC nhau', () => {
+  const dir = makeProject({ 'b.js': 'export const a = 1\n' })
+  writeFileSync(join(dir, 'a.js'), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('export const a = 1\n')]))
+  const rule = { id: 'I1', title: 't', why: 'w - 2026-12-03', identical: [['a.js', 'b.js']] }
+  assert.equal(runRules({ contract: CONTRACT, rules: [rule] }, dir).violations.length, 1)
+})
+
+test('require: phần gỡ thay bằng dấu cách - hai mẩu không dính thành mẫu bắt buộc', () => {
+  const rule = { ...HIDE_REQUIRE, files: ['d/**'], require: [{ pattern: 'REQ_TOKEN_42' }] }
+  assert.deepEqual(hits(rule, { 'd/a.html': '<p>REQ_TOK<!-- x -->EN_42</p>\n' }), ['d/a.html'])
+})
+
+test('require: .mdx có chú thích kiểu JS; .vscode/ được quét; Prolog / asm / VHDL / SQL có chú thích khối', () => {
+  const rule = { ...HIDE_REQUIRE, files: ['m/**'], require: [{ pattern: 'created_by' }] }
+  const o = String.fromCharCode(47, 42)
+  const c = String.fromCharCode(42, 47)
+  const files = {
+    'm/a.mdx': '{' + o + ' created_by ' + c + '}\n# x\n',
+    'm/b.pl': o + ' created_by ' + c + '\nfoo(x).\n',
+    'm/c.asm': o + ' created_by ' + c + '\nmov r0, r1\n',
+    'm/d.vhd': o + ' created_by ' + c + '\nentity x is end;\n',
+    'm/e.sql': '// created_by\nSELECT 1;\n',
+  }
+  assert.deepEqual(hits(rule, files), Object.keys(files).sort())
+  const f = { id: 'V1', title: 't', why: 'w - 2026-12-03', files: ['**/*.json'], forbid: [{ pattern: 'secret' }] }
+  assert.deepEqual(hits(f, { '.vscode/settings.json': '{ "secret": 1 }\n' }), ['.vscode/settings.json'])
+})

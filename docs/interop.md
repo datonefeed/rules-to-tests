@@ -229,10 +229,14 @@ sửa của hội đồng soát, đo trên 69 ca phá, đều còn đường l�
 
 Nên từ v0.3.0:
 
-- `forbid` dò **toàn văn**, kể cả chú thích. Giá: một câu giải thích viết nguyên văn thứ bị cấm sẽ
-  làm luật đỏ - viết lại câu đó (tả thứ bị cấm thay vì chép nó), hoặc làm mẫu hẹp hơn. Trên 8 luật
-  thật của hai dự án: 0 chỗ đỏ thêm; nhưng mẫu là một TÊN trần (không kèm `(` hay `.`) thì chú thích
-  nhắc tên đó sẽ đỏ thường xuyên. Đỏ oan thì người ta thấy và sửa; xanh giả thì không ai thấy.
+- `forbid` **đỏ khi mẫu khớp ở BẤT KỲ cách đọc nào**: toàn văn (kể cả chú thích), bản thô (giữ BOM,
+  byte UTF-16 - cho luật về chính mã hoá), và bản đã gỡ chú thích **nối liền** (chú thích chèn giữa
+  tên bị cấm, như `eval` + chú thích + `(`, vẫn bị bắt). Mỗi cách đọc vá lỗ của cách kia, nên hợp của
+  chúng không bao giờ xanh hơn từng cách. Giá: một câu giải thích viết nguyên văn thứ bị cấm sẽ làm
+  luật đỏ - viết lại câu đó (tả thứ bị cấm thay vì chép nó), hoặc làm mẫu hẹp hơn. Trên 8 luật thật
+  của hai dự án: 0 chỗ đỏ thêm; nhưng mẫu là một TÊN trần (không kèm `(` hay `.`) thì chú thích nhắc
+  tên đó sẽ đỏ thường xuyên. Đỏ oan thì người ta thấy và sửa; xanh giả thì không ai thấy.
+- `identical` so **byte** (một bản có BOM, một bản không, là khác nhau).
 - `require` gỡ chú thích **theo hướng gỡ thừa**, với cú pháp chú thích **tra theo đuôi file** (`-- …`
   của SQL, `{- -}` của Haskell, `<# #>` của PowerShell, `=begin` của Ruby, JSON như JSONC…). Khối được
   đếm độ sâu ở ngôn ngữ lồng chú thích (Rust, Kotlin, Swift, Scala, Dart, SQL, Haskell, Elm, Lisp);

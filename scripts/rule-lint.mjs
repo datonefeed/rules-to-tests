@@ -45,7 +45,7 @@ const failExit = (code) => process.exit(ARGV_EXIT_ZERO ? 0 : code)
  * thì sinh xanh giả. `new-rule-test.mjs` chèn đúng danh sách này vào bài kiểm nó sinh ra.
  */
 export const SKIP_DIRS = new Set([
-  'node_modules', '.git', '.hg', '.svn', '.venv', 'venv', '__pycache__', '.gradle', '.idea', '.vscode',
+  'node_modules', '.git', '.hg', '.svn', '.venv', 'venv', '__pycache__', '.gradle',
   '.cache', '.turbo', '.next', '.pytest_cache', '.mypy_cache', 'Pods', 'DerivedData',
 ])
 
@@ -242,7 +242,7 @@ function selectFiles(allFiles, root, include = [], exclude = []) {
  * `new-rule-test.mjs` chèn CHÍNH hàm này (qua `stripComments.toString()`) vào file kiểm nó sinh ra,
  * nên hai công cụ không có hai bản khác nhau. Hàm phải tự chứa: không dùng gì ngoài thân nó.
  */
-export function stripComments(source, file = '', info = {}) {
+export function stripComments(source, file = '', info = {}, joiner = ' ') {
   let name = String(file).split(/[\\/]/).pop().toLowerCase()
   if (name === 'cmakelists.txt') name = 'x.cmake'
   const dot = name.lastIndexOf('.')
@@ -263,7 +263,8 @@ export function stripComments(source, file = '', info = {}) {
   add('css', C, [])
   add('csv tsv', [], [])
   add('php', C, ['//', '#'])
-  add('md mdx', [['<!--', '-->']], [])
+  add('md', [['<!--', '-->']], [])
+  add('mdx', [['<!--', '-->'], ...C], ['//'])
   add('html htm xhtml xml svg vue svelte astro', [['<!--', '-->'], ...C], ['//'])
   add('njk twig jinja j2 jinja2', [['<!--', '-->'], ['{#', '#}'], ...C], ['//'])
   add('hbs handlebars', [['<!--', '-->'], ['{{!--', '--}}'], ['{{!', '}}'], ...C], ['//'])
@@ -274,12 +275,14 @@ export function stripComments(source, file = '', info = {}) {
   add('coffee', [['###', '###']], ['#'])
   add('cmake', [[/#\[(=*)\[[\s\S]*?(?:\]\1\]|$)/g]], ['#'])
   add('rb', [['=begin', '=end'], [/^__END__\b[\s\S]*/m]], ['#'])
-  add('pl pm', [[/^=[A-Za-z][\s\S]*?(?:^=cut\b[^\n]*|$(?![\s\S]))/gm], [/^__(?:END|DATA)__\b[\s\S]*/m]], ['#', '%'])
+  /* `.pl` là Perl HOẶC Prolog: gỡ chú thích của cả hai (gỡ thừa chỉ làm luật bắt buộc đỏ oan). */
+  add('pl pm', [[/^=[A-Za-z][\s\S]*?(?:^=cut\b[^\n]*|$(?![\s\S]))/gm], [/^__(?:END|DATA)__\b[\s\S]*/m], ...C], ['#', '%'])
   add('ps1 psm1 psd1', [['<#', '#>']], ['#'])
-  add('sql', [['/*', '*/', true]], ['--', '#'])
+  add('sql', [['/*', '*/', true]], ['--', '#', '//'])
   add('lua', [[/--\[(=*)\[[\s\S]*?(?:\]\1\]|$)/g]], ['--'])
   add('hs lhs elm', [['{-', '-}', true]], ['--'])
-  add('ada adb ads vhd vhdl', [], ['--'])
+  add('ada adb ads', [], ['--'])
+  add('vhd vhdl', C, ['--'])
   add('tex sty bib erl hrl', [], ['%'])
   add('m', [['%{', '%}'], ...C], ['%', '//', '#'])
   add('vb vbs bas frm', [], ["'"])
@@ -287,12 +290,16 @@ export function stripComments(source, file = '', info = {}) {
   add('cshtml razor', [['@*', '*@'], ['<!--', '-->'], ...C], ['//'])
   add('bat cmd', [], ['::'])
   add('ini', [], [';', '#'])
-  add('asm lisp lsp el clj cljs edn scm rkt', [['#|', '|#', true]], [';', '#'])
+  add('lisp lsp el clj cljs edn scm rkt', [['#|', '|#', true]], [';', '#'])
+  add('asm s', C, [';', '#', '//', '@'])
   const known = Object.prototype.hasOwnProperty.call(SYNTAX, ext)
   info.known = known
   const syn = known ? SYNTAX[ext] : { blocks: [['/*', '*/'], ['<!--', '-->']], lines: ['//', '#', '--'] }
 
-  const blank = (m) => m.replace(/[^\n]/g, '')
+  /* Phần gỡ thay bằng `joiner` (giữ dấu xuống dòng). Mặc định DẤU CÁCH, cho `require`: thay bằng chuỗi
+     rỗng thì `TOK<!-- x -->EN` dính thành `TOKEN` - một mẫu bắt buộc "có" mà code không hề có. `forbid`
+     gọi với chuỗi rỗng: `eval/**\/(` phải dính thành `eval(` - dính thêm chỉ có thể làm đỏ thêm. */
+  const blank = (m) => m.replace(/[^\n]+/g, joiner)
   let s = source
   for (const b of syn.blocks) {
     if (b[0] instanceof RegExp) {
@@ -324,10 +331,10 @@ export function stripComments(source, file = '', info = {}) {
   }
   if (syn.lines.length > 0) {
     const esc = syn.lines.map((m) => m.replace(/[.*+?^${}()|[\]\\]/g, (c) => '\\' + c))
-    s = s.replace(new RegExp('(?:' + esc.join('|') + ')[^\\n]*', 'g'), '')
+    s = s.replace(new RegExp('(?:' + esc.join('|') + ')[^\\n]*', 'g'), joiner)
   }
   if (ext === 'vb' || ext === 'vbs' || ext === 'bas' || ext === 'frm' || ext === 'bat' || ext === 'cmd') {
-    s = s.replace(/(^|[&|(@:])[ \t]*rem\b[^\n]*/gim, (m, before) => before)
+    s = s.replace(/(^|[&|(@:])[ \t]*rem\b[^\n]*/gim, (m, before) => before + joiner)
   }
   return s
 }
@@ -346,7 +353,6 @@ export function decodeSource(buf) {
   return buf.toString('utf8').replace(/^﻿/, '')
 }
 
-const read = (file) => decodeSource(readFileSync(file)).replaceAll('\r\n', '\n')
 
 function lineOf(text, index) {
   let line = 1
@@ -396,8 +402,11 @@ function checkRule(rule, allFiles, root) {
     }
 
     let raw
+    let plain
     try {
-      raw = read(file)
+      const buf = readFileSync(file)
+      raw = decodeSource(buf).replaceAll('\r\n', '\n')
+      plain = buf.toString('utf8').replaceAll('\r\n', '\n')
     } catch (err) {
       /* Không đọc được thì KHÔNG kiểm được - phải nói ra, không được tính là đạt. */
       violations.push({
@@ -407,29 +416,40 @@ function checkRule(rule, allFiles, root) {
       })
       continue
     }
-    /* `forbid` dò toàn văn; `require` dò bản đã gỡ chú thích - xem stripComments. */
+    /* `require` dò bản đã gỡ chú thích (gỡ thừa) - xem stripComments. */
     const info = {}
-    const required = rule.keepComments ? raw : stripComments(raw, rel, info)
+    const stripped = stripComments(raw, rel, info)
+    const required = rule.keepComments ? raw : stripped
     if ((rule.require ?? []).length > 0 && !rule.keepComments && info.known === false) {
       commentUnknown.add(rel.includes('.') ? rel.slice(rel.lastIndexOf('.')) : rel)
     }
 
+    /*
+     * `forbid` ĐỎ KHI MẪU KHỚP Ở BẤT KỲ CÁCH ĐỌC NÀO: bản thô (giữ BOM, byte UTF-16 như utf8 đọc ra),
+     * bản đã giải mã, và bản đã gỡ chú thích. Mỗi cách đọc vá lỗ của cách kia:
+     *   - gỡ chú thích có lúc nuốt nhầm code (`"image/*"`) -> bản không gỡ vẫn thấy vi phạm;
+     *   - chú thích chèn GIỮA tên bị cấm (`eval/**\/("1+1")` - JS vẫn gọi eval thật) -> chỉ bản đã gỡ thấy;
+     *   - luật về chính mã hoá (cấm BOM, cấm byte rỗng) -> chỉ bản thô thấy.
+     * Hội đồng soát chọn "chỉ dò toàn văn" sau khi đo 69 ca phá; bộ ca đó không có ca chèn chú thích vào
+     * giữa tên, và một người kiểm so sánh với bản cũ tìm ra nó. Hợp ba cách đọc thì không cách nào
+     * làm luật cấm xanh hơn từng cách một.
+     * Báo MỌI khớp, nhưng mỗi dòng một lần cho mỗi mẫu.
+     */
+    const views = [raw, plain, stripComments(raw, rel, {}, '')]
     for (const f of rule.forbid ?? []) {
-      /* Báo MỌI khớp trong file, không chỉ khớp đầu tiên: một file ba chỗ vi phạm mà chỉ báo một
-         chỗ thì người ta sửa xong lại đỏ, ba vòng mới sạch - và lần thứ ba thì họ bắt đầu ngờ công
-         cụ thay vì ngờ code. Cờ `g` phải tự thêm để `exec` lặp được. */
       const flags = (f.flags ?? '').includes('g') ? f.flags : `${f.flags ?? ''}g`
-      const re = new RegExp(f.pattern, flags)
-      let m
-      while ((m = re.exec(raw)) !== null) {
-        violations.push({
-          rule: rule.id,
-          file: rel,
-          line: lineOf(raw, m.index),
-          match: m[0].slice(0, 90).replace(/\n/g, ' '),
-          message: f.message ?? `khớp mẫu bị cấm: ${f.pattern}`,
-        })
-        if (m[0] === '') re.lastIndex += 1 // mẫu khớp rỗng: tránh lặp vô hạn
+      const byLine = new Map()
+      for (const text of views) {
+        const re = new RegExp(f.pattern, flags)
+        let m
+        while ((m = re.exec(text)) !== null) {
+          const line = lineOf(text, m.index)
+          if (!byLine.has(line)) byLine.set(line, m[0].slice(0, 90).replace(/\n/g, ' '))
+          if (m[0] === '') re.lastIndex += 1 // mẫu khớp rỗng: tránh lặp vô hạn
+        }
+      }
+      for (const [line, match] of [...byLine].sort((a, b) => a[0] - b[0])) {
+        violations.push({ rule: rule.id, file: rel, line, match, message: f.message ?? `khớp mẫu bị cấm: ${f.pattern}` })
       }
     }
 
@@ -465,7 +485,9 @@ function checkRule(rule, allFiles, root) {
       })
       continue
     }
-    const contents = paths.map((p) => read(p).trimEnd())
+    /* So BYTE (đọc utf8 thô, giữ BOM): hai file khác mã hoá hay một bên có BOM là KHÁC nhau - giải mã
+       trước rồi mới so thì chúng thành "giống hệt" (người kiểm so với bản cũ chỉ ra). */
+    const contents = paths.map((p) => readFileSync(p, 'utf8').replaceAll('\r\n', '\n').trimEnd())
     if (new Set(contents).size > 1) {
       violations.push({
         rule: rule.id,

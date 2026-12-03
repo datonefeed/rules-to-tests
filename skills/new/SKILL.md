@@ -86,8 +86,9 @@ bẫy mà bước 3 ngay dưới đây tồn tại để bắt.
 Luật cần phân biệt hoa thường thì thêm `--flags i`. `rules.json` có trường `flags`, và chuyển một
 luật từ Cách A sang Cách B mà quên cờ đó thì mẫu âm thầm siết lại, không có gì báo.
 
-File sinh ra chạy bằng `node --test`, không phụ thuộc gì, đã có sẵn: mẫu cấm dò toàn văn (kể cả
-chú thích), mẫu bắt buộc dò sau khi gỡ chú thích, danh sách ngoại lệ, câu báo lỗi mang theo `why`,
+File sinh ra chạy bằng `node --test`, không phụ thuộc gì, đã có sẵn: mẫu cấm đỏ khi khớp ở toàn văn
+(kể cả chú thích) hoặc ở bản đã gỡ chú thích, mẫu bắt buộc dò sau khi gỡ chú thích, danh sách ngoại
+lệ, câu báo lỗi mang theo `why`,
 và **hai ca canh chính nó** - ngoại lệ phải có ngày, và phạm vi quét không được rỗng. **Đừng xoá hai
 ca đó khi dọn code.**
 

@@ -323,3 +323,14 @@ test('bài kiểm sinh ra: đi theo thư mục LIÊN KẾT như rule-lint, kể 
   assert.equal(r.code, 1)
   assert.ok(r.out.includes('src/lib/bad.js ~ cấm'), 'vi phạm trong thư mục liên kết phải bị bắt')
 })
+
+test('bài kiểm sinh ra: chú thích chèn giữa tên bị cấm vẫn bị bắt, như rule-lint', () => {
+  const o = String.fromCharCode(47, 42)
+  const c = String.fromCharCode(42, 47)
+  const r = runGeneratedTest(
+    { 'src/a.js': 'export const w = (db) => db.table' + o + ' x ' + c + "('points_ledger').insert({})\n" },
+    { ...BASE, files: ['src/**/*.js'], exclude: [] }
+  )
+  assert.equal(r.code, 1)
+  assert.ok(r.out.includes('src/a.js ~ cấm'), 'chú thích chèn giữa tên bị cấm mà bài sinh ra vẫn xanh')
+})

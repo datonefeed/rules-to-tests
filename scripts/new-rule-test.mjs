@@ -229,13 +229,17 @@ test(${jsString(args.id + ': ' + args.title)}, () => {
 
   for (const { abs, rel } of targetFiles()) {
     if (ALLOW[rel]) continue
-    const raw = decodeSource(readFileSync(abs)).replaceAll('\\r\\n', '\\n')
+    const buf = readFileSync(abs)
+    const raw = decodeSource(buf).replaceAll('\\r\\n', '\\n')
     const info = {}
     const required = stripComments(raw, rel, info)
     if (REQUIRE.length > 0 && info.known === false) unknownSyntax.add(rel)
 
+    /* Mẫu cấm đỏ khi khớp ở BẤT KỲ cách đọc nào - thô, đã giải mã, đã gỡ chú thích (nối liền) - như
+       rule-lint.mjs: mỗi cách đọc vá lỗ của cách kia. */
+    const views = [raw, buf.toString('utf8').replaceAll('\\r\\n', '\\n'), stripComments(raw, rel, {}, '')]
     for (const pattern of FORBID) {
-      if (new RegExp(pattern, FLAGS).test(raw)) found.push(\`\${rel} ~ cấm /\${pattern}/\${FLAGS}\`)
+      if (views.some((t) => new RegExp(pattern, FLAGS).test(t))) found.push(\`\${rel} ~ cấm /\${pattern}/\${FLAGS}\`)
     }
     for (const pattern of REQUIRE) {
       if (!new RegExp(pattern, FLAGS).test(required)) found.push(\`\${rel} ~ thiếu /\${pattern}/\${FLAGS}\`)

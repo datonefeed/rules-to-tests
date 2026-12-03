@@ -54,9 +54,10 @@ quả đắt hoặc khó sửa · có mẫu nhận dạng được trong mã ngu
 Hãy làm **vì sao** thành một trường bắt buộc của công cụ, không phải một khuyến nghị. Đó là cách
 biến một lời khuyên về văn hoá thành một thứ không bỏ qua được.
 
-Một bài kiểm đọc mã nguồn nên có sẵn: **mẫu cấm dò toàn văn, kể cả chú thích** (gỡ chú thích bằng
-regex có lúc nuốt nhầm code - `"image/*"` mở một "chú thích" tới khối `/**` kế tiếp - và phần bị
-nuốt là phần không ai dò nữa) · **mẫu bắt buộc dò sau khi gỡ thừa chú thích** (giữ đúng số dòng) ·
+Một bài kiểm đọc mã nguồn nên có sẵn: **mẫu cấm đỏ khi khớp ở toàn văn HOẶC ở bản đã gỡ chú thích**
+(gỡ chú thích bằng regex có lúc nuốt nhầm code - `"image/*"` mở một "chú thích" tới khối `/**` kế tiếp -
+nên phải dò cả toàn văn; còn chú thích chèn giữa tên bị cấm thì chỉ bản đã gỡ mới thấy) · **mẫu bắt
+buộc dò sau khi gỡ thừa chú thích** (giữ đúng số dòng) ·
 danh sách ngoại lệ · câu báo lỗi **mang theo lý do của luật** · và hai ca canh chính nó (xem mục 5).
 
 ---
