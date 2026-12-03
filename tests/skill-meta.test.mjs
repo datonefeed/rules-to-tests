@@ -20,7 +20,7 @@ registerSkillMetaTests({
     'tests/lib/feature-usage.mjs': '688af047aafbed8e',
     'tests/trio-hint.test.mjs': 'c3ec49dd8ef581e6',
     'docs/interop.md': '1695e71486c14ac8',
-    'docs/roadmap.md': 'ad855d6e264b8ad9',
+    'docs/roadmap.md': '553f70d41399bd15',
     'scripts/trio-hint.mjs': 'f53a873ba86710ea',
     'scripts/read-doc.mjs': '6b3e4513be9683f9',
   },

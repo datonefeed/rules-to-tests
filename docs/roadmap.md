@@ -26,6 +26,107 @@ Nguyên tắc chung khi hoãn: **thà làm một thứ hẹp mà đúng, còn h�
 
 ---
 
+## Hướng đã chốt: `html-to-code-handoff` từ v0.5 (chốt 2026-12-03)
+
+Mục này **đã quyết sẽ làm**, khác với bảng "Hoãn" ở trên. Chưa có dòng code nào cho nó. Mọi tính
+năng Claude Code mà một mục cần phải được **xác nhận trong tài liệu chính thức trước khi làm** - mục
+nào chưa xác nhận được thì không làm phần đó, theo đúng luật của repo.
+
+**Thứ tự:** 8 → 3 → C → 4 → 5 → 2 → 1 → 6 → 7 → 9. Cổng duyệt (8) và sổ quyết định (3) là nền
+để `build` biết được dựng màn nào và không hỏi lại câu đã trả lời; có `build` rồi mới có thứ để dựng
+lại theo phần đổi, báo cáo, và chạy cả thư mục. Ba mục cuối phụ thuộc tính năng hoặc quyền truy cập
+chưa xác nhận được, nên đi sau cùng.
+
+### C. Lệnh `/html-to-code-handoff:build` - v0.5, sau benchmark Pha 2
+
+- **Mô tả:** quét → câu hỏi nghiệp vụ gom vào `QUYET-DINH.md` → dựng → vai khác chấm → tự sửa → chụp
+  màn từng trạng thái → cổng **XONG** do script quyết, không do model tự khai.
+- **Luật đã chốt:**
+  - Chụp đủ màn mới được in "XONG". Không chụp được thì in "xong phần code, chưa xem tận mắt", và
+    cổng không cho XONG.
+  - Trần vòng sửa–chấm: mặc định 3, chỉnh bằng tham số, tối đa 5. Hết vòng thì in "CHƯA XONG" kèm
+    danh sách - không hạ tiêu chuẩn để qua.
+  - Chỉ được ghi "tự động, chuẩn chỉ" vào README khi **kịch bản D** của benchmark đạt **0 lần tuyên bố
+    xong khi còn thiếu**, trên màn có bẫy MỚI mà agent không được xem đáp án.
+- **Phụ thuộc:** benchmark Pha 2 (kịch bản A làm mốc, màn có bẫy làm bài nghiệm thu); mục 8; mục 3.
+- **Cần xác nhận trong tài liệu Claude Code:** cách điều khiển trình duyệt để chụp màn (trình duyệt
+  tích hợp, Claude in Chrome, hay Playwright của chính dự án) và cái nào dùng được khi chạy `claude -p`.
+
+### 1. Thiết kế làm thước đo (design-as-oracle)
+
+- **Mô tả:** chạy bản thiết kế HTML và màn đã code với **cùng một chuỗi thao tác**, so trạng thái và
+  ảnh chụp sau từng bước. Chỗ lệch là chỗ thiếu.
+- **Phụ thuộc:** bước chụp màn của C; danh sách trạng thái và mã `@parity` trong bảng.
+- **Cần xác nhận:** như C (điều khiển trình duyệt), cộng việc chạy được mã hành vi nhúng của file
+  thiết kế ngoài công cụ đã sinh ra nó.
+
+### 2. Chế độ thư mục
+
+- **Mô tả:** quét toàn bộ thư mục thiết kế, tách thành phần dùng chung để dựng trước, xếp thứ tự màn
+  (chung → danh sách → chi tiết → form), mỗi màn một subagent chạy song song.
+- **Phụ thuộc:** C ổn định trên từng màn; mục 3 (quyết định dùng chung); mục 8 (chỉ dựng màn đã duyệt).
+- **Cần xác nhận:** subagent chạy song song; cô lập mỗi subagent bằng worktree riêng - chỉ dùng nếu
+  tài liệu xác nhận.
+
+### 3. Sổ quyết định dùng chung cả dự án
+
+- **Mô tả:** mỗi câu hỏi nghiệp vụ hỏi MỘT lần, câu trả lời áp cho mọi màn và mọi lần chạy sau.
+  Định dạng có version, nối được với `lessons v1` của `ai-rules-setup` - một hợp đồng mới khai trong
+  `docs/interop.md`, theo đúng cách ba hợp đồng hiện có.
+- **Phụ thuộc:** không - đi được ngay sau mục 8.
+- **Cần xác nhận:** không cần tính năng Claude Code mới; chỉ là định dạng file.
+
+### 4. Dựng lại theo phần thay đổi
+
+- **Mô tả:** thiết kế có bản mới thì so danh sách hành vi cũ / mới, chỉ dựng lại các dòng bị ảnh hưởng.
+- **Phụ thuộc:** mục 8 (mã băm bản đã duyệt cho biết "cũ" là bản nào); C.
+- **Cần xác nhận:** không cần tính năng mới.
+
+### 5. Báo cáo HTML cho người không code
+
+- **Mô tả:** ảnh thiết kế và ảnh màn thật đặt cạnh nhau theo từng trạng thái; câu hỏi nghiệp vụ có ô
+  chọn; nút duyệt cho từng chỗ lệch.
+- **Phụ thuộc:** bước chụp màn của C; mục 3 (câu hỏi); mục 8 (duyệt).
+- **Cần xác nhận:** câu trả lời trong báo cáo quay về file của dự án bằng đường nào. Một file HTML
+  tĩnh ghi ngược vào `QUYET-DINH.md` thì không cần tính năng mới; cách khác thì phải xác nhận trước.
+
+### 6. Chia model theo bước, có trần chi phí
+
+- **Mô tả:** điền bảng dùng model nhỏ, dựng dùng model vừa, chấm dùng model mạnh nhất; mỗi lần chạy
+  có trần chi phí.
+- **Phụ thuộc:** C; số đo chi phí từ benchmark Pha 2.
+- **Cần xác nhận:** khoá chọn model trong frontmatter skill / agent; cách đo hoặc chặn chi phí của
+  một lượt chạy.
+
+### 7. Theo dõi thư mục thiết kế
+
+- **Mô tả:** thiết kế có bản mới thì tự chạy `scan`.
+- **Phụ thuộc:** mục 4 và 8.
+- **Cần xác nhận:** tính năng theo dõi file; quyền MCP Claude Design (hiện vẫn **403** - token đăng
+  nhập không mang quyền Claude Design, xem `references/source-claude-design.md`).
+
+### 8. Cổng duyệt thiết kế
+
+- **Mô tả:**
+  - Manifest trạng thái từng màn - nháp / chờ duyệt / đã duyệt - kèm mã băm của bản đã duyệt.
+  - `build` chỉ chạy màn đã duyệt. Duyệt hàng loạt bằng lệnh, hoặc trong báo cáo HTML (mục 5).
+  - File thiết kế sửa sau khi duyệt thì tự chuyển "chờ duyệt lại".
+  - Chế độ `scan` chỉ đọc cho cả thư mục, để soát thiếu trạng thái, mâu thuẫn giữa các màn, và câu
+    hỏi nghiệp vụ **trước** khi duyệt.
+- **Phụ thuộc:** mở rộng dòng `Người duyệt` vừa có ở v0.3.0 (một màn) thành manifest cả thư mục.
+  Nối với mục 4.
+- **Cần xác nhận:** không cần tính năng mới.
+
+### 9. Figma làm nguồn (qua Figma MCP)
+
+- **Mô tả:** đọc thiết kế thẳng từ Figma thay vì từ file HTML xuất ra.
+- **Phụ thuộc:** làm sau mục 1–8.
+- **Cần xác nhận:** quyền truy cập Figma MCP (hiện cần đăng nhập), và dữ liệu nó trả về có mang
+  **nghiệp vụ** hay chỉ mang cây hình. Chỉ có cây hình thì nó ngang một ảnh tĩnh, và
+  `references/source-image-only.md` đã nói cách xử lý.
+
+---
+
 ## Đã làm ở v0.3.0, ghi lại để khỏi hỏi lại
 
 | Thứ | Trạng thái |
