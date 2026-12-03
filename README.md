@@ -3,300 +3,205 @@
 </p>
 
 <p align="center">
-  <img alt="version" src="https://img.shields.io/badge/version-0.2.0-fb923c">
-  <img alt="license: MIT" src="https://img.shields.io/badge/license-MIT-3b82f6">
-  <img alt="claude code" src="https://img.shields.io/badge/Claude%20Code-plugin-8b5cf6">
-  <img alt="node" src="https://img.shields.io/badge/node-%E2%89%A5%2018-5fd39b">
-  <img alt="deps" src="https://img.shields.io/badge/dependencies-0-5fd39b">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT"></a>
+  <img src="https://img.shields.io/badge/node-%E2%89%A518-green.svg" alt="Node 18+">
+  <img src="https://img.shields.io/badge/dependencies-0-brightgreen.svg" alt="zero dependencies">
 </p>
+
+<p align="center"><b>English</b> · <a href="README.vi.md">Tiếng Việt</a></p>
 
 # rules-to-tests
 
-**Luật bị quên lần thứ ba thì đừng viết lại - biến nó thành thứ đỏ được.**
+**A rule broken for the third time should stop being written down and start being red.**
 
----
+> **Demo GIF — not recorded yet.** Record a 15–20 second clip following
+> [docs/demo-script.md](docs/demo-script.md), save it as `assets/demo.gif`, and replace this
+> block with the image line that file shows.
 
-## Vấn đề
+## The problem
 
-Có một lớp luật mà người (và agent) quên đi quên lại. Vài ví dụ quen thuộc: *chỉ một nơi được ghi
-vào sổ cái*, *đừng tìm bằng mẫu chuỗi trên cột mã*, *hai bản cấu hình chép tay phải giống hệt*.
+Some rules get forgotten over and over. Familiar examples: *only one place may write to the shared
+ledger* · *never search a code column with a wildcard pattern* · *two hand-copied config files must
+stay identical*.
 
-Bạn nhắc. Bạn viết vào tài liệu. Ba tuần sau nó bị phá tiếp. Không phải vì ai lười - mà vì **không
-có gì đỏ khi vi phạm**. Luật sống trong trí nhớ thì nó cạnh tranh với mọi thứ khác đang chiếm trí
-nhớ, và nó thua.
+You remind people. You write it in the docs. Three weeks later it is broken again.
 
-| Lần vi phạm | Làm gì |
+Not because anyone is lazy — because **nothing goes red when it is violated.** A rule that lives in
+memory competes with everything else living in memory, and it loses.
+
+| Times broken | What to do |
 |---|---|
-| 1 | nhắc trong phiên |
-| 2 | viết thành luật, kèm vì sao |
-| **3** | **thành bài kiểm** - nếu máy kiểm được |
+| 1 | mention it in the session |
+| 2 | write it in the project rules |
+| **3** | **stop writing. Make it red.** |
 
-Phương pháp đầy đủ nằm trong chính skill - gõ `/rules-to-tests:choose`, hoặc đọc
-[skills/new/SKILL.md](skills/new/SKILL.md). README này nói về **gói**: lệnh, cách cài, hook,
-giới hạn.
+## What this does
 
----
+| Command | What it does |
+|---|---|
+| `/rules-to-tests:choose` | Decides whether a rule is worth automating at all, and which of four checkable shapes it fits. Blocks both failure modes: nailing down a rule nobody has broken, and trying to check a rule that needs intent to judge |
+| `/rules-to-tests:lint` | Runs the rules declared in `rules.json` and explains each violation — where, why the rule exists, how to fix it, and when an exception is more honest than a fix |
+| `/rules-to-tests:new <rule in plain words>` | Turns a sentence into something runnable, then **forces the reverse check**: break it on purpose, watch the test go red, restore |
 
-## Ba lệnh
+Four checkable shapes, and only four:
 
-| Lệnh | Làm gì | Tự kích hoạt? |
-|---|---|---|
-| `/rules-to-tests:choose` | luật này có đáng thành bài kiểm không, và thuộc kiểu nào trong bốn kiểu | có |
-| `/rules-to-tests:lint [mã]` | chạy bộ luật, giải thích từng vi phạm, chỉ ra luật nào đang quét 0 file | có |
-| `/rules-to-tests:new "<luật>"` | dựng luật, rồi bắt buộc đi qua bước kiểm ngược đỏ-xanh-đỏ | **không** - ghi file |
+| Shape | Example |
+|---|---|
+| **forbid a pattern** | only `ledger.js` may write to the ledger table |
+| **require a pattern** | every migration declares `created_at` and `created_by` |
+| **two files identical** | shared config copied into two packages must not drift |
+| **threshold** | a pointer rule file stays under 10 lines |
 
-`lint` chạy trong **ngữ cảnh tách riêng** (`context: fork`, `agent: Explore`): nó không mang theo
-lịch sử phiên, nên nó không bị dẫn dắt bởi đoạn code bạn vừa viết, và nó chỉ đọc.
+A rule that needs *intent* to judge ("name things clearly") is not on this list, on purpose.
+Nailing those down produces false alarms, and false alarms get switched off in the first week.
 
-**Tấn công mẫu dò của chính mình.** Agent `rules-to-tests:rule-breaker` đi sáu hướng tìm cách
-**vi phạm luật mà vẫn qua được phép kiểm**: viết lại cú pháp · tên dựng lúc chạy · gọi gián tiếp ·
-lọt qua phạm vi · ngoại lệ quá rộng · luật không còn quét được file nào. Nhiều luật thì mở song
-song, mỗi luật một agent.
+## The part that actually matters
 
-Nó khai `tools: Read, Grep, Glob` - không `Write`, không `Edit`, không `Bash`, không `Task`. Người
-phá và người vá là hai vai.
+```bash
+/rules-to-tests:new "only ledger.js may write to the ledger"
+```
 
-**Gọi nó từ `/rules-to-tests:new`, hoặc từ phiên chính** - không gọi từ `lint`. `lint` chạy trong
-ngữ cảnh tách riêng (`context: fork`), và việc một skill đã fork có mở được subagent nữa hay không
-thì **tài liệu không nói** (dòng F34 trong bảng tính năng). Gói không dựa vào thứ chưa xác nhận.
+generates the test — and then makes you prove it works:
 
-Cái giá đắt nhất của một phép kiểm không phải lúc nó đỏ oan, mà lúc người ta **tin nó đang canh thứ
-nó không canh**.
+```
+1. run it now        → RED, points at src/returns.js:4
+2. fix the violation → GREEN
+3. break it again    → RED again
+```
 
----
+**Step 3 is the product.** A test that has never been red looks exactly like a test that is
+protecting you. The difference only shows up the day it should have caught something.
 
-## Cài
+The tools refuse every path to a false green: an empty scan scope, an `--only` that matches no
+rule id, a malformed pattern, a `maxLines` that is not a number — all of these go **red at config
+load**, never quietly pass.
 
-**1. Qua marketplace (khuyên dùng)**
+## Install
+
+```bash
+claude plugin marketplace add datonefeed/rules-to-tests
+claude plugin install rules-to-tests@rule-tests-marketplace
+```
+
+One step, Claude Code 2.1.292+ — inside a session:
 
 ```
 /plugin install rules-to-tests --marketplace datonefeed/rules-to-tests
 ```
 
-Hoặc hai bước, nếu Claude Code của bạn cũ hơn 2.1.275:
-
-```
-/plugin marketplace add datonefeed/rules-to-tests
-/plugin install rules-to-tests@rule-tests-marketplace
-```
-
-**2. Thử một phiên, không cài**
+or from a shell:
 
 ```bash
-git clone https://github.com/datonefeed/rules-to-tests.git && claude --plugin-dir ./rules-to-tests
+claude plugin install rules-to-tests --marketplace datonefeed/rules-to-tests
 ```
 
-Sửa file trong lúc đang chạy thì gõ `/reload-plugins`.
-
-**3. Không dùng plugin**
-
-Chép cả thư mục repo vào `~/.claude/skills/rules-to-tests/` - nó tự nạp ở phiên sau dưới tên
-`rules-to-tests@skills-dir`, kèm đủ cả ba lệnh.
-
-**Công cụ agent khác** (claude.ai, Skills API, Codex, Cursor): dùng
-[portable/rules-to-tests/SKILL.md](portable/rules-to-tests/SKILL.md) - một file, tự đứng được, chỉ
-dùng những khoá frontmatter mà bản đặc tả chung cho phép. Hai công cụ Node chạy độc lập với mọi
-công cụ, và đó cũng là cách dùng chúng trong CI:
+Try it without installing:
 
 ```bash
-node scripts/rule-lint.mjs
-node scripts/new-rule-test.mjs --id ARCH-01 --title "…" --why "…" --files "src/**/*.js" --forbid "…"
+git clone https://github.com/datonefeed/rules-to-tests
+claude --plugin-dir ./rules-to-tests
 ```
 
----
+Needs Node 18 or newer. No npm install.
 
-## Bắt đầu nhanh
+## Quick start
 
-```
-/rules-to-tests:new "chỉ src/ledger.js được ghi vào bảng điểm thưởng"
-```
+There is a worked exercise in [`examples/loyalty-service/`](examples/loyalty-service/): two rules
+written in prose, and **two real violations** planted in the source. Turn the rules into something
+runnable, watch them go red on the right lines, fix, and break them again.
 
-```
-Luật này bị phá lần thứ ba rồi. Tôi viết lại vào tài liệu cho rõ hơn chắc được?
-```
+## This repo runs its own tool on itself
 
-```
-/rules-to-tests:lint ARCH-01
-```
+`rules.json` at the root declares four rules about this package, and CI runs `rule-lint` against
+this repository on every push:
 
----
+| Rule | What it guards |
+|---|---|
+| `HOOK-01` | no hook may ever exit non-zero, on any branch |
+| `HOOK-02` | no hook may touch the network or spawn a process |
+| `DOC-01` | a pointer rule file stays short and names the real source |
+| `CLI-01` | every script accepts `--exit-zero` |
 
-## Luồng
+That last one caught a brand-new script during v0.3 development, on its first run. This is not
+decoration: before v0.3 this repo had **no** `rules.json`, which an independent reviewer called
+"a hook that is clinically dead at home".
 
-<p align="center">
-  <img src="assets/flow.svg" alt="chọn, dựng, kiểm ngược, chạy, ghi hồ sơ" width="880">
-</p>
+## Part of a trio
 
----
-
-## Trước / sau
-
-```
-# TRƯỚC - luật sống trong tài liệu
-docs/kien-truc.md:  "Chỉ ledger.js được ghi vào bảng điểm thưởng."
-
-$ git log --oneline -- src/returns.js
-  a1b2c3d  fix: trừ tồn khi trả hàng      <- ghi thẳng, không ai thấy
-```
+Three plugins that each run alone and connect through **versioned files**, never by calling each
+other:
 
 ```
-# SAU - luật sống trong một lệnh
-$ node scripts/rule-lint.mjs
-rule-lint: 2 luật · dự án có 8 file (phạm vi từng luật in ở dòng của nó)
-  ĐỎ    ARCH-01 - chỉ src/ledger.js được ghi vào bảng điểm thưởng (4 file)
-        vì sao luật này tồn tại: hai nơi cùng ghi thì số dư lệch mà không
-        truy được ai ghi dòng nào - 2026-03-18
-        src/returns.js:4  chạm thẳng vào bảng điểm thưởng - phải gọi hàm trong src/ledger.js
-          khớp: points_ledger
-  ĐẠT   DATA-01 - không tìm bằng mẫu chuỗi trên cột mã thành viên (5 file)
+  design file
+       │
+       ▼
+  ① scan  ② convert  ③ review   html-to-code-handoff   →  parity-table v1
+       │  ↘ a repeated mistake?
+  ④ new                          rules-to-tests  (this one)  →  rules.json v1
+       │  ↘ a lesson worth keeping?
+  ⑤ memory                       ai-rules-setup        →  lessons v1
 ```
 
-Con số `(4 file)` và `(N file, bỏ qua M)` là thứ đáng nhìn trước khi mừng vì màu xanh - xem mục
-Giới hạn. Và repo này **tự chạy luật của chính nó**: `rules.json` ở gốc kho khai bốn luật về
-hook và về script, CI chạy chúng mỗi lần đẩy.
+| Repo | Use it when |
+|---|---|
+| [html-to-code-handoff](https://github.com/datonefeed/html-to-code-handoff) | A design has to become code and nothing may be dropped quietly |
+| **rules-to-tests** (this one) | The same mistake keeps coming back and writing it down again has stopped working |
+| [ai-rules-setup](https://github.com/datonefeed/ai-rules-setup) | Agent rules have sprawled, or two rule files have drifted apart |
 
-Câu báo lỗi **mang theo lý do của luật**. Đó là chủ ý: trường `why` là **bắt buộc** của công cụ,
-không phải khuyến nghị - luật không nói vì sao sẽ bị nới ở lần phiền đầu tiên.
+Each arrow is **one line of suggested text**, never an automatic call. Turn the suggestions off
+with `PLUGIN_TRIO_HINTS=0`. File formats: [docs/interop.md](docs/interop.md) — identical in all
+three repos. Install all three: [datonefeed/claude-plugins](https://github.com/datonefeed/claude-plugins).
 
----
+## Running in CI without a database
 
-## Hook làm gì, bật tắt thế nào
+The most common reason a project runs no tests in CI is *"our tests need a seeded database"*. That
+is true **only of functional tests**. Architecture rules read source files, run in seconds, and
+need nothing — and they catch the class of mistake people forget most.
 
-Gói đăng ký **một** hook, trên sự kiện `Stop` (khi Claude trả lời xong một lượt):
+[references/ci-without-db.md](references/ci-without-db.md) ·
+[templates/ci.template.yml](templates/ci.template.yml)
 
-```
+## What the hook does, and how to turn it off
+
+One hook, on `Stop`. If the working directory has a `rules.json` and the source currently violates
+one of its rules, it prints a one-line reminder.
+
+```bash
 node "${CLAUDE_PLUGIN_ROOT}/hooks/rule-lint-warning.mjs"
 ```
 
-| | |
-|---|---|
-| Làm gì | chạy bộ luật trên thư mục làm việc, in tối đa 4 chỗ vi phạm **kèm lý do của luật** |
-| Chặn gì | **không bao giờ**. Sự kiện `Stop` CHẶN ĐƯỢC bằng mã thoát 2 - file này không trả 2 ở bất kỳ đâu, kể cả khi hỏng |
-| Ghi gì | **không ghi gì vào dự án của bạn** - thư mục làm việc chỉ được đọc. Nó ghi đúng một file nhỏ NGOÀI dự án (thư mục dữ liệu của plugin, không có thì thư mục tạm) chứa một chữ ký, để khỏi nhắc lại y nguyên một câu ở mọi lượt |
-| Gọi mạng | không. `plugin.json` khai `network.hosts: []` - gói không chạm tới host nào |
-| Bật thế nào | tự bật khi thư mục làm việc **có `rules.json`**. Không có thì nó im, không in gì |
-| Khi bộ luật xanh | im luôn - nó chỉ nói khi có vi phạm |
-| Tắt thế nào | đổi tên `rules.json`, hoặc tắt cả plugin bằng `/plugin disable` |
+It **never blocks** (always exits 0, on every branch including errors), **never writes** anything
+into your project, and **never touches the network** — `HOOK-01` and `HOOK-02` above are the tests
+that keep that true. It stays silent until a `rules.json` exists, so installing changes nothing
+until you opt in.
 
-Một hook chặn lượt trả lời vì một luật kiến trúc là một hook sẽ bị gỡ trong tuần đầu. Nhắc ngay lúc
-vừa sửa xong thì rẻ hơn nhiều so với lúc CI đỏ, mà lại không cản ai.
+Turn it off: `/plugin disable rules-to-tests`, or delete `hooks/hooks.json` from your copy.
 
-Vì sao không ship ở trạng thái tắt: hook của plugin chạy ngay khi plugin được bật, và tài liệu nói
-rõ *"There is no way to disable an individual hook while keeping it in the configuration"*. Nên nó
-**tự im** thay vì tự tắt. Mã nguồn khoảng 70 dòng - hook chạy bằng quyền của bạn, nên hãy đọc trước
-khi bật, kể cả hook này.
+## Limits — read this before trusting it
 
----
+- **Pattern matching, not a parsed syntax tree.** It reads text. A rule that needs real parsing is
+  out of scope on purpose — see [references/beyond-grep.md](references/beyond-grep.md).
+- **It cannot judge intent.** Four shapes, listed above. Anything else belongs in a review, not in
+  a linter.
+- **A green run means the declared rules held**, not that your architecture is sound.
+- **An exception is a feature, not a defeat** — but it must carry a reason and a date. See
+  [references/allow-list.md](references/allow-list.md).
+- `claude plugin eval` ships with 5 cases but **has never been run**; see `CHANGELOG.md`.
 
-## Cấu trúc
+## Contributing
 
-```
-.claude-plugin/   plugin.json · marketplace.json · icon.png
-skills/           choose · lint · new                 -> ba lệnh /…
-agents/           rule-breaker.md  (chỉ Read, Grep, Glob)
-hooks/            hooks.json + rule-lint-warning.mjs  (chỉ cảnh báo)
-scripts/          rule-lint.mjs · new-rule-test.mjs   (Node thuần, 0 phụ thuộc)
-references/       6 trang - chọn luật, viết bài kiểm đọc mã nguồn, ngoại lệ, CI, kiểm định kỳ
-templates/        5 mẫu: rules.json, bài kiểm, workflow CI, workflow định kỳ, hồ sơ luật
-examples/         dự án mẫu có hai luật mô tả bằng lời và hai vi phạm thật
-portable/         bản một file cho công cụ không phải Claude Code
-evals/            5 ca chấm plugin (4 nên kích hoạt, 1 KHÔNG nên)
-docs/             bảng tính năng Claude Code đã kiểm chứng
-tests/            bài kiểm của gói, trong đó có nhóm chạy thử chính mã do mình sinh ra
-```
+Start with [docs/issues-draft.md](docs/issues-draft.md) — five scoped tasks with the file to change
+and the condition for done.
 
----
+One rule above all others: **new behaviour needs a test, and the test must be able to fail.** Break
+the thing your new test guards, run it, confirm it goes red, and paste that red run into the pull
+request. `node --check` passing is not evidence — this repo's CI generates a test, runs it, and
+*requires it to be red*.
 
-## Giới hạn - đọc trước khi tin màu xanh
+- [CONTRIBUTING.md](CONTRIBUTING.md) · [AGENTS.md](AGENTS.md) (the real rules of this repo)
+- [docs/roadmap.md](docs/roadmap.md) — eight things deliberately **not** built, each with its reason
+- [SECURITY.md](SECURITY.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 
-**Cả hai công cụ dò mẫu chuỗi, không phân tích cú pháp.** Chúng không bắt được: tên dựng lúc chạy ·
-gọi gián tiếp qua nhiều lớp · luật phụ thuộc kiểu dữ liệu · luật về thứ tự thực hiện · mã đã nén.
-Khi nào nên nâng lên phân tích cú pháp thật: [references/beyond-grep.md](references/beyond-grep.md).
+## Licence
 
-**Hai kiểu "xanh mà không canh gì", cả hai đều im lặng:**
-
-1. **Luật không còn quét được file nào** - đổi cấu trúc thư mục là glob trượt hết. Cả hai công cụ
-   đều chặn: `rule-lint.mjs` coi phạm vi rỗng là một vi phạm (khai `"allowEmpty": true` cho luật
-   cố ý trỏ vào thư mục chưa có), còn bài kiểm sinh bởi `new-rule-test.mjs` có sẵn một ca canh
-   điều đó. **Đừng xoá ca đó khi dọn code.**
-2. **Luật có quét, nhưng đã bỏ qua đúng những file đáng quét** - khai hết vào `allow` thì luật vô
-   hiệu 100% mà màu vẫn xanh. Công cụ **không** chặn chuyện này (nó không biết ngoại lệ nào là
-   chính đáng), nên nó in ra con số: `(N file, bỏ qua M)`. `M` lớn dần qua từng tháng là dấu hiệu
-   luật đang chết dần - đó là lý do mọi ngoại lệ bắt buộc có **ngày**.
-
-**Và một chỗ công cụ không bao giờ biết:** nó không kiểm được mẫu dò của bạn **có nghĩa** hay
-không. Một mẫu không bao giờ khớp cái gì vẫn "đạt". Đó là lý do bước kiểm ngược là bắt buộc, và là
-lý do agent `rule-breaker` tồn tại.
-
-Vài giới hạn nhỏ hơn:
-
-- `--root` mặc định là **thư mục chứa file cấu hình**, nên glob viết tương đối với nơi đặt
-  `rules.json`. Đặt `rules.json` cho một app con trong kho lớn thì nhớ điều này.
-- Hồ sơ luật (bước 5) **không có chỗ chứa mặc định** - gói không tạo thư mục mới cho nó. Để cạnh
-  `rules.json` hoặc trong tài liệu kiến trúc của bạn.
-- `rule-lint.mjs` không kiểm tra rằng mẫu dò của bạn **có nghĩa**. Một mẫu không bao giờ khớp vẫn
-  "đạt" - đó là lý do bước kiểm ngược là bắt buộc.
-
----
-
-## FAQ
-
-**Khác gì bộ lọc mã (linter) sẵn có?** Bộ lọc mã canh luật của **ngôn ngữ**. Gói này canh luật của
-**dự án bạn**: tên bảng của bạn, ranh giới mô-đun của bạn, quy ước tài liệu của bạn - những thứ
-không công cụ nào biết trước.
-
-**Tôi viết luật xong, sao phải kiểm ngược?** Vì một bài kiểm luôn xanh trông **giống hệt** một bài
-kiểm đang bảo vệ bạn. Ba lần chạy đỏ-xanh-đỏ là thứ duy nhất phân biệt được hai cái đó.
-
-**Có một file buộc phải phá luật thì sao?** Thêm nó vào danh sách ngoại lệ, kèm **lý do và ngày** -
-công cụ đỏ khi thiếu ngày. Tuyệt đối không nới mẫu dò: nới một lần là lỏng với mọi file, kể cả
-những file chưa ai viết.
-
-**Agent `rule-breaker` có sửa luật giúp tôi không?** Không. Nó khai `tools: Read, Grep, Glob`.
-Người phá và người vá phải là hai vai.
-
----
-
-## Đóng góp
-
-Xem [CONTRIBUTING.md](CONTRIBUTING.md) và [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
-Trước khi gửi:
-
-```bash
-node --test "tests/*.test.mjs"
-claude plugin validate . --profile directory
-```
-
-**Lỗ hổng bảo mật:** đừng mở issue công khai - xem [SECURITY.md](SECURITY.md). Ở đó cũng ghi rõ
-gói này chạm vào những gì trên máy bạn, và chỗ nào có bài kiểm canh lời hứa đó.
-
-**Giấy phép:** [MIT](LICENSE) © Phạm Thành Đạt.
-
----
-
-## English summary
-
-A Claude Code plugin for turning **rules people keep forgetting into checks that actually go red** -
-architecture rules, data rules, documentation rules.
-
-The escalation ladder: mention it once, write it down with a reason the second time, and on the
-**third** violation make it a test - if a machine can check it at all. The package is as clear about
-what should *not* become a test (anything needing intent) as about what should.
-
-Three commands: `choose` (is this rule worth a test, and which of four checkable shapes is it),
-`lint` (forked, read-only, runs the declared rules and explains each violation **with the rule's own
-reason**), `new` (builds the rule, then forces the verification step).
-
-Two things it insists on, both unusual:
-
-1. **`why` is a required field**, not advice. A rule that does not say why gets loosened the first
-   time it is inconvenient - so the tool refuses to run without it, and prints it next to every
-   violation.
-2. **Reverse verification is mandatory**: red, fix, then break it again *by a different route* and
-   watch it go red a second time. An always-green test looks exactly like a test that is protecting
-   you.
-
-Allow-list entries require a reason **and a date**. An empty scan scope counts as a violation,
-because the most dangerous failure is a rule that is green only because its glob no longer matches
-anything. A read-only `rule-breaker` subagent attacks your own patterns along six routes and reports
-what they miss - and what it cannot catch goes into the rule record rather than being left unsaid.
+MIT.

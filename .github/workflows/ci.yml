@@ -72,7 +72,12 @@ jobs:
 
       # Hook là thứ chạy trên máy người dùng, mỗi lượt. Nó phải chạy được, và phải thoát 0.
       # File tạm nằm trong kho, không dùng `/tmp`: trên Windows, Node hiểu `/tmp/x` là `C:\tmp\x`.
+      # CLAUDE_PLUGIN_DATA trỏ vào thư mục MỚI mỗi lượt. Hook cố ý không nhắc lại khi chữ ký
+      # không đổi, và nó lưu chữ ký NGOÀI kho mã - không đặt biến này thì bước kiểm ngầm dựa vào
+      # việc runner luôn sạch, và chạy tay lần thứ hai sẽ đỏ mà không ai hiểu vì sao.
       - name: Hook chạy được và không bao giờ chặn
+        env:
+          CLAUDE_PLUGIN_DATA: ${{ runner.temp }}/plugin-data-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
           mkdir -p tmp-ci
           node hooks/rule-lint-warning.mjs > tmp-ci/hook-home.json

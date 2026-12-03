@@ -333,8 +333,41 @@ export function runRules(config, root) {
   return { results, violations, totalFiles: allFiles.length }
 }
 
+/* ------------------------------------------------------------------ hợp đồng file */
+
+export const CONTRACT = 'rules.json v1'
+
+/**
+ * Ba trường hợp, theo docs/interop.md.
+ *
+ * Trường hợp nguy hiểm là version LẠ: đọc một định dạng mới bằng luật cũ cho ra một bảng kết quả
+ * trông hoàn toàn bình thường - vài luật "đạt", vài luật "đỏ" - mà không có gì nói rằng công cụ
+ * vừa hiểu sai một nửa file. Thà dừng.
+ */
+export function checkContract(found) {
+  if (found === undefined || found === null) {
+    return {
+      ok: true,
+      level: 'nhac',
+      message:
+        `rules.json không khai "contract" - đang ĐOÁN là "${CONTRACT}". File viết trước v0.3.0 ` +
+        `không có khoá này; thêm "contract": "${CONTRACT}" ở cấp cao nhất`,
+    }
+  }
+  if (found === CONTRACT) return { ok: true, level: null, message: null }
+  return {
+    ok: false,
+    level: 'error',
+    message:
+      `rules.json khai contract "${found}", công cụ này chỉ đọc được "${CONTRACT}". ` +
+      'KHÔNG chạy luật nào - đọc định dạng lạ bằng luật cũ cho ra kết quả trông đúng mà sai.',
+  }
+}
+
 export function validateConfig(config) {
   const problems = []
+  const contract = checkContract(config.contract)
+  if (!contract.ok) return [contract.message]
   if (!Array.isArray(config.rules)) return ['rules.json phải có mảng "rules"']
   const ids = new Set()
   for (const [i, rule] of config.rules.entries()) {
@@ -438,6 +471,10 @@ function main() {
     console.log(`${args.config} không đọc được: ${err.message}`)
     return bye(2)
   }
+
+  /* Hợp đồng file (docs/interop.md): thiếu khai thì NHẮC rồi chạy tiếp, khai LẠ thì dừng hẳn. */
+  const contract = checkContract(config.contract)
+  if (contract.level === 'nhac') console.log(`  NHẮC      ${contract.message}`)
 
   const problems = validateConfig(config)
   if (problems.length > 0) {

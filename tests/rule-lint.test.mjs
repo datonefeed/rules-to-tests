@@ -6,7 +6,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { runRules, validateConfig, globToRegExp, stripComments } from '../scripts/rule-lint.mjs'
+import {
+  runRules,
+  validateConfig,
+  globToRegExp,
+  stripComments,
+  checkContract,
+  CONTRACT,
+} from '../scripts/rule-lint.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const CLI = join(ROOT, 'scripts', 'rule-lint.mjs')
@@ -414,4 +421,33 @@ test('HỒI QUY: luật không khai files thì KHÔNG tự bắt chính rules.js
     [],
     'một luật bắt được chính file cấu hình của nó trông như lỗi của người dùng'
   )
+})
+
+/* ======================================================= hợp đồng rules.json (v0.3.0) */
+
+test('hợp đồng rules.json: đúng version thì im', () => {
+  const r = checkContract(CONTRACT)
+  assert.equal(r.ok, true)
+  assert.equal(r.level, null)
+})
+
+test('hợp đồng rules.json: THIẾU khai thì NHẮC, vẫn chạy luật', () => {
+  const r = checkContract(undefined)
+  assert.equal(r.ok, true, 'file viết trước v0.3.0 không có khoá này')
+  assert.equal(r.level, 'nhac')
+})
+
+test('hợp đồng rules.json: version LẠ thì KHÔNG chạy luật nào', () => {
+  const r = checkContract('rules.json v9')
+  assert.equal(r.ok, false)
+  assert.match(r.message, /v9/)
+  assert.match(r.message, /KHÔNG chạy luật nào/)
+})
+
+test('hợp đồng rules.json: validateConfig DỪNG ở version lạ, không báo lỗi khác', () => {
+  /* Chạy tiếp rồi báo "rules phải là mảng" trên một file định dạng KHÁC sẽ đẩy người đọc đi sửa
+     cái sai - trong khi cái sai thật (công cụ đã cũ) vẫn nằm im. */
+  const problems = validateConfig({ contract: 'rules.json v9', rules: 'không phải mảng' })
+  assert.equal(problems.length, 1)
+  assert.match(problems[0], /chỉ đọc được/)
 })

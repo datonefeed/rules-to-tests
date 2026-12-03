@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 
-export const SUITE_VERSION = '2'
+export const SUITE_VERSION = '3'
 
 /* ---------------------------------------------------------------- dùng chung */
 
@@ -238,6 +238,51 @@ export function injectedCommands(text) {
 export function registerSkillMetaTests(cfg) {
   const { root, pluginName, marketplace, skills, agents, scripts, readOnlyAgents } = cfg
   const at = (...p) => join(root, ...p)
+
+  /* ------------------------------------------------- một số version, bốn nơi khai (v0.3.0)
+   *
+   * Bản 0.2.0 khai số version ở BỐN chỗ chép tay: plugin.json, package.json, frontmatter của bản
+   * portable, và tiêu đề mục đầu trong CHANGELOG. Không có gì canh chúng khớp nhau. Lệch một chỗ
+   * thì người cài nhận một con số, trang phát hành ghi một con số khác, và không ai biết cái nào
+   * đúng - đúng lớp lỗi "xanh giả" mà cả gói này viết ra để chống.
+   */
+  test('một số version, khai ở đâu cũng phải khớp', () => {
+    const semver = /^\d+\.\d+\.\d+$/
+
+    const plugin = JSON.parse(readFileSync(at('.claude-plugin', 'plugin.json'), 'utf8')).version
+    const pkg = JSON.parse(readFileSync(at('package.json'), 'utf8')).version
+
+    const portable = readFileSync(at('portable', cfg.pluginName, 'SKILL.md'), 'utf8')
+    const portableVersion = portable.match(/package-version:\s*"?([^"\n]+)"?/)?.[1]?.trim()
+
+    const changelog = readFileSync(at('CHANGELOG.md'), 'utf8')
+    const firstHeading = changelog.match(/^##\s*\[([^\]]+)\]/m)?.[1]?.trim()
+
+    assert.match(plugin, semver, 'plugin.json: version phải là x.y.z')
+    assert.notEqual(
+      firstHeading,
+      'Unreleased',
+      'mục đầu CHANGELOG còn là [Unreleased] - chưa chốt số thì chưa gắn thẻ được'
+    )
+
+    const where = {
+      '.claude-plugin/plugin.json': plugin,
+      'package.json': pkg,
+      [`portable/${cfg.pluginName}/SKILL.md`]: portableVersion,
+      'CHANGELOG.md (mục đầu)': firstHeading,
+    }
+    const distinct = [...new Set(Object.values(where))]
+    assert.equal(
+      distinct.length,
+      1,
+      'số version lệch nhau giữa các nơi khai:\n' +
+        Object.entries(where)
+          .map(([k, v]) => `  ${k}: ${v ?? '(không đọc được)'}`)
+          .join('\n') +
+        '\n  Thẻ dự kiến sẽ là: v' + plugin
+    )
+  })
+
 
   /* ----------------------------------------------- bản thân bộ kiểm dùng chung */
 

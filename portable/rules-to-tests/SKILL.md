@@ -4,7 +4,7 @@ description: Biến những luật hay bị quên thành bài kiểm tự độn
 license: SEE LICENSE IN LICENSE
 compatibility: Bản rút gọn, một file, không cần công cụ gì. Bản đầy đủ (hai công cụ Node - một trình chạy luật khai báo và một trình sinh bài kiểm, 6 trang tham khảo, 5 mẫu, một dự án mẫu đã cài sẵn vi phạm) cần Node 18 trở lên và nằm trong repo gốc.
 metadata:
-  package-version: "0.2.0"
+  package-version: "0.3.0"
   full-package: rules-to-tests (repo gốc có scripts/, references/, templates/, examples/)
   rule-kinds: "4"
 ---

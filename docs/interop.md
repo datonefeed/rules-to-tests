@@ -1,0 +1,225 @@
+# Hợp đồng file giữa ba plugin
+
+> **File này giống hệt nhau ở cả ba repo** `html-to-code-handoff`, `ai-rules-setup`,
+> `rules-to-tests`. Sửa ở đây thì chép sang hai repo kia trong cùng một lượt - có bài kiểm canh
+> việc khai lại mã băm, nhưng **không** có gì canh việc quên chép (xem mục cuối `AGENTS.md`).
+
+Ba plugin **không gọi nhau**. Chúng chỉ đọc và ghi file theo ba hợp đồng dưới đây. Hệ quả:
+
+- Cài một plugin, không cài hai cái kia: chạy đủ, không lỗi, không cảnh báo.
+- Cài cả ba: mỗi cái gợi ý bước tiếp theo bằng **một dòng chữ**, người dùng tự gõ lệnh.
+- Không plugin nào tự chạy plugin khác, không plugin nào yêu cầu plugin khác phải có mặt.
+
+Lý do không nối chặt: một chuỗi tự gọi nhau thì hỏng một mắt là hỏng cả chuỗi, và người dùng
+không thấy chỗ nào để dừng lại mà nghĩ. Ba bước ở đây đều là bước **cần người quyết**.
+
+---
+
+## Nguyên tắc chung về version
+
+Mỗi hợp đồng có một **dấu version** ghi trong chính file. Bên đọc phải xử lý ba trường hợp, và
+không được đoán:
+
+| Tình huống | Phải làm |
+|---|---|
+| Đúng version đang hỗ trợ | đọc bình thường |
+| **Thiếu** dấu version | coi là `v1`, in một dòng NHẮC nói rõ đang đoán, vẫn chạy tiếp. Lý do: file sinh trước v0.3.0 không có dấu này, và làm đỏ chúng là phạt người dùng vì thứ họ không gây ra |
+| **Khác** version đang hỗ trợ | **DỪNG**, in version đọc được, version hỗ trợ được, và nói rõ cần nâng cái nào. Không đọc tiếp, không đoán |
+
+Trường hợp thứ ba là điều quan trọng nhất của cả trang này. Một công cụ đọc nhầm định dạng mới
+bằng luật cũ sẽ ra kết quả **trông hợp lý mà sai** - và đó là loại sai không ai kiểm.
+
+---
+
+## 1. `parity-table v1`
+
+**Ai sinh:** `html-to-code-handoff` (`scripts/scan-design.mjs`, hoặc người viết tay từ
+`templates/parity-table.md`).
+**Ai đọc:** `html-to-code-handoff` (`scripts/check-parity.mjs`, `hooks/parity-reminder.mjs`).
+
+Một file Markdown. Tên quy ước: `parity-<tên-màn>.md`.
+
+### Dấu version
+
+Dòng trong bảng thông tin ở đầu file:
+
+```markdown
+| Hợp đồng | parity-table v1 |
+```
+
+### Bắt buộc
+
+1. Một **bảng thông tin** ở đầu, hai cột, chứa ít nhất `Nguồn thiết kế` và `Hợp đồng`.
+2. Một dòng khai **bộ trạng thái** (xem dưới).
+3. Một hoặc nhiều **bảng dòng**, mỗi bảng có hàng tiêu đề chứa đúng cột `Trạng thái`. Chỉ bảng có
+   cột đó mới được đọc là bảng dòng - đây là cách phân biệt với bảng phụ.
+4. Mục `## Danh sách lệch`.
+
+### Cột của bảng dòng
+
+| Cột | Nghĩa |
+|---|---|
+| `#` | mã dòng, duy nhất trong file, dạng `M<số>` |
+| `Mục` | tên thứ được kiểm kê |
+| `Chi tiết` | thông tin bộ dò đọc được (số nhánh, giá trị…) |
+| `Dòng` | số dòng trong file thiết kế |
+| `Hành vi đúng phải là gì` | **người điền** - đây là phần đắt nhất của cả bảng |
+| `Trạng thái` | một trong năm giá trị dưới |
+
+### Bộ trạng thái
+
+| Giá trị | Nghĩa | Ràng buộc |
+|---|---|---|
+| `DONE` | xong và đã đối chiếu | cột hành vi phải có chữ thật, không phải một dấu gạch |
+| `MISSING` | code thiếu hoặc làm khác, **không cố ý** | là việc phải sửa, không phải việc chờ quyết |
+| `DIFF` | lệch **có chủ ý** | phải có mặt ở `## Danh sách lệch` |
+| `BLOCKED` | chờ phía khác | phải có mặt ở `## Danh sách lệch` |
+| `TODO` | chưa làm | |
+
+Thêm giá trị thứ sáu là **đổi version**, không phải sửa nhỏ: mọi công cụ đọc bảng đều phân nhánh
+theo đúng năm giá trị này.
+
+### Mã truy vết (v0.3.0 thêm)
+
+Dòng bảng có thể được nối với đoạn code tương ứng bằng một mã trong chú thích code:
+
+```js
+// @parity: BEH-12
+```
+
+Mã này **tuỳ chọn**. Có thì `check-parity.mjs --trace <thư mục code>` đối chiếu được hai chiều:
+dòng bảng không còn mã nào trong code, và mã trong code không có dòng bảng nào.
+
+---
+
+## 2. `rules.json v1`
+
+**Ai sinh:** người dùng, hoặc `rules-to-tests` (`/rules-to-tests:new`).
+**Ai đọc:** `rules-to-tests` (`scripts/rule-lint.mjs`, `hooks/rule-lint-warning.mjs`).
+
+Một file JSON ở gốc kho mã của người dùng. Tên quy ước: `rules.json`.
+
+### Dấu version
+
+Khoá ở cấp cao nhất:
+
+```json
+{ "contract": "rules.json v1", "rules": [] }
+```
+
+### Khuôn
+
+```json
+{
+  "contract": "rules.json v1",
+  "rules": [
+    {
+      "id": "ARCH-01",
+      "title": "chỉ một nơi được ghi vào bảng dùng chung",
+      "why": "hai nơi cùng ghi thì số tổng lệch mà không truy được ai ghi - 2026-03-18",
+      "files": ["src/**/*.js"],
+      "exclude": ["src/ledger.js"],
+      "forbid": [{ "pattern": "\\.table\\('ledger'\\)", "flags": "i", "message": "ghi thẳng" }],
+      "require": [{ "pattern": "created_by", "message": "thiếu cột người tạo" }],
+      "identical": [["packages/x/cfg.js", "packages/y/cfg.js"]],
+      "maxLines": 10,
+      "allowEmpty": false,
+      "allow": { "src/cu.js": "viết trước khi có luật - 2026-01-15" }
+    }
+  ]
+}
+```
+
+| Khoá | Bắt buộc | Kiểu |
+|---|---|---|
+| `id` | có | chuỗi, duy nhất |
+| `title` | có | chuỗi |
+| `why` | **có** | chuỗi. Luật không nói vì sao sẽ bị nới ở lần phiền đầu tiên |
+| `files`, `exclude` | không | **mảng** glob. Chuỗi là lỗi cấu hình, không phải tiện tay |
+| `forbid`, `require` | ít nhất một trong `forbid` / `require` / `identical` / `maxLines` | mảng `{ pattern, flags?, message? }`; `pattern` bắt buộc và khác rỗng |
+| `identical` | | mảng các **cặp** `[a, b]` |
+| `maxLines` | | số nguyên dương |
+| `allow` | không | đối tượng `{ "đường/dẫn": "lý do - ngày" }` |
+| `allowEmpty` | không | `true` khi phạm vi quét rỗng là cố ý |
+
+Kiểu sai phải **ĐỎ ở bước đọc cấu hình**, không được thành xanh giả. `maxLines: "mười"` làm phép
+so sánh luôn sai; `forbid: [{ regex: "..." }]` (gõ nhầm khoá) thành `new RegExp(undefined)` khớp
+mọi vị trí.
+
+---
+
+## 3. `lessons v1`
+
+**Ai sinh:** bất kỳ ai - đây là định dạng để chuyển **một bài học** vào kho ghi nhớ.
+**Ai đọc:** `ai-rules-setup` (`/ai-rules-setup:memory`, `scripts/check-memory-links.mjs`).
+
+Một file Markdown trong thư mục ghi nhớ. Tên file = `name` trong frontmatter + `.md`.
+
+### Dấu version
+
+Trong frontmatter:
+
+```yaml
+metadata:
+  contract: lessons v1
+```
+
+### Khuôn
+
+```markdown
+---
+name: ten-file-khong-duoi-md
+description: một câu - thứ quyết định ghi nhớ này có được nạp đúng lúc hay không
+metadata:
+  type: feedback
+  contract: lessons v1
+  source: parity-table | rules.json | người dùng
+---
+
+Ai chốt, ngày nào, nói gì.
+
+**Why:** chỗ nó đã hỏng thật - chuyện gì xảy ra, hậu quả, mất bao lâu mới phát hiện.
+
+**How to apply:**
+- cụ thể tới mức làm theo được mà không phải hỏi lại
+- chỗ nào trong code hoặc tài liệu phải sửa theo
+
+Liên quan [[mot-ghi-nho-khac]].
+```
+
+| Phần | Bắt buộc | Ghi chú |
+|---|---|---|
+| `name` | có | phải **trùng tên file**, nếu không mọi liên kết `[[name]]` tới nó sẽ hỏng |
+| `description` | có | |
+| `metadata.type` | có | `user` · `feedback` · `project` · `reference` |
+| `metadata.contract` | nên có | thiếu thì coi là `lessons v1` kèm một dòng NHẮC |
+| `metadata.source` | không | nơi bài học đến từ - để truy ngược |
+| `**Why:**` | với `feedback` / `project` | chấp nhận cả `**Vì sao:**` |
+| `**How to apply:**` | với `feedback` / `project` | chấp nhận cả `**Áp dụng:**` |
+| Ngày | có | tuyệt đối. "Tuần trước" vô nghĩa khi đọc lại sau ba tháng |
+
+---
+
+## Vòng năm bước
+
+```
+   bản thiết kế
+        │
+        ▼
+  ① /html-to-code-handoff:scan      sinh parity-table v1
+        │
+        ▼
+  ② /html-to-code-handoff:convert   dựng code theo bảng, gắn mã @parity
+        │
+        ▼
+  ③ /html-to-code-handoff:review    một vai KHÁC chấm; xuất DIFF.md
+        │
+        ▼                           ↘ thấy một lỗi LẶP LẠI?
+  ④ /rules-to-tests:new             biến nó thành bài kiểm trong rules.json v1
+        │
+        ▼                           ↘ bài học đáng nhớ giữa các phiên?
+  ⑤ /ai-rules-setup:memory          ghi vào kho ghi nhớ theo lessons v1
+```
+
+Mỗi mũi tên chéo là **một câu gợi ý một dòng**, không phải một lệnh tự chạy. Tắt gợi ý:
+đặt biến môi trường `PLUGIN_TRIO_HINTS=0`.

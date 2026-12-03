@@ -4,11 +4,14 @@ description: Biến một luật mô tả bằng lời thành thứ chạy đư�
 when_to_use: Gõ tay khi đã chốt là luật này đáng dựng. Skill này GHI FILE vào dự án nên không tự kích hoạt.
 argument-hint: "<câu luật, viết bằng lời của bạn>"
 disable-model-invocation: true
-allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-lint.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/new-rule-test.mjs" *)
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-lint.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/new-rule-test.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/trio-hint.mjs" *)
 effort: high
 ---
 
 # Dựng một luật chạy được
+
+<!-- Gợi ý bước tiếp theo, tính sẵn lúc nạp skill. Rỗng = người dùng đã tắt. -->
+!`node "${CLAUDE_PLUGIN_ROOT}/scripts/trio-hint.mjs" --next ai-rules-setup --why "một bài học đáng giữ giữa các phiên" --exit-zero`
 
 Luật cần dựng: **$ARGUMENTS**
 
@@ -163,3 +166,13 @@ nó thật sự canh, trừ khi bạn viết ra.
 
 Để hồ sơ cạnh luật - cùng thư mục với `rules.json`, hoặc trong tài liệu kiến trúc của dự án. Đừng
 tạo một thư mục mới chỉ để chứa nó.
+
+---
+
+## Nếu luật này đến từ một bài học đáng giữ
+
+Luật vừa dựng xong canh được **code**. Nó không canh được điều người ta cần nhớ khi quyết định lần
+sau - vì sao luật này có, nó đã hỏng thế nào. Chỗ đó thuộc về kho ghi nhớ:
+
+Dòng gợi ý đã được tính sẵn ở đầu skill này. In nó ra **khi luật vừa dựng đến từ một bài học
+đáng nhớ giữa các phiên**. Phần chèn rỗng thì đừng in - người dùng đã tắt gợi ý.
