@@ -24,6 +24,12 @@ hành: luật cấm của bản mới không được xanh hơn bản đã phát
   ký tự với lookbehind lồng nhau). Kiểm ngược vẫn chạy thật và `RULES.md` có giải thích, nhưng người
   sau muốn sửa luật thì gần như phải viết lại. *Cách tránh:* tách thành nhiều mục `forbid` đơn giản.
 
+- **K7 (vừa, bộ kiểm của người đóng góp).** Bài "mốc là thẻ mới nhất" lấy thẻ GẦN nhất (`git describe`),
+  không lấy số bản cao nhất, và bỏ qua thẻ không đúng `vX.Y.Z`: thẻ `-rc` gắn sau, thẻ rc cùng commit với thẻ
+  thật, hay thẻ `v1.1` có thể che thẻ mới hơn mốc → xanh. Dự án chỉ gắn thẻ `vX.Y.Z`. *Cách tránh:* không gắn
+  thẻ `v*` khác khuôn đó. **Cũng thuộc bộ kiểm:**
+  bộ kiểm dùng chung "không link artifact có id" không bắt: file UTF-16, host viết hoa (`Claude.ai`), link
+  trong JSON có `/` thoát, link mã hoá phần trăm (`%2F`). Chỉ là lưới an toàn cho dán nhầm thông thường.
 - **K5 (nhẹ, bộ kiểm của người đóng góp).** Bài kiểm hồi quy luật cấm để lại trong thư mục tạm của hệ
   điều hành bản sao `rule-lint.mjs` của thẻ và hơn 2000 file ca mỗi lần chạy, không dọn. *Cách tránh:*
   dọn thư mục tạm định kỳ.
