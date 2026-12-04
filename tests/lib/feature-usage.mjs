@@ -98,6 +98,7 @@ const ROWS = [
   ['F56', '`${CLAUDE_PLUGIN_DATA}` - thư mục dữ liệu sống qua các lần cập nhật', 'co', '-', 'components'],
   ['F57', 'Artifact được chia sẻ: đưa link cho Claude là Claude đọc được', 'co', '-', 'artifacts'],
   ['F58', 'Tên máy chủ / công cụ đọc artifact (để gọi đích danh hay khai miễn hỏi)', 'chua', '-', 'artifacts'],
+  ['F59', 'Hook `UserPromptSubmit`: stdout thường được thêm vào ngữ cảnh của Claude (không hiện cho người dùng)', 'co', '-', 'hooks'],
 ]
 
 /* ------------------------------------------------------------ đọc ra từ repo */
@@ -232,6 +233,7 @@ export function deriveUsage(root) {
     ? 'hook đọc qua `process.env.CLAUDE_PLUGIN_DATA`'
     : 'không dùng - hook của repo này không ghi gì nên không cần thư mục dữ liệu'
   u.F57 = listOf(skills.filter((s) => /link thiết kế/i.test(s.text)).map((s) => s.name)) ?? 'không dùng'
+  u.F59 = hooks?.hooks?.UserPromptSubmit ? 'hook chèn chỉ dẫn khi lời nhắn có link thiết kế' : 'không dùng'
   return u
 }
 

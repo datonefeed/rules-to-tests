@@ -79,6 +79,7 @@ node tests/lib/feature-usage.mjs --write   # sinh lại file này từ repo
 | F56 | `${CLAUDE_PLUGIN_DATA}` - thư mục dữ liệu sống qua các lần cập nhật | [Có](https://code.claude.com/docs/en/plugins/components.md) | - | hook đọc qua `process.env.CLAUDE_PLUGIN_DATA` |
 | F57 | Artifact được chia sẻ: đưa link cho Claude là Claude đọc được | [Có](https://code.claude.com/docs/en/artifacts.md) | - | không dùng |
 | F58 | Tên máy chủ / công cụ đọc artifact (để gọi đích danh hay khai miễn hỏi) | **chưa xác nhận** | - | **không dùng** - xem cách thay thế bên dưới |
+| F59 | Hook `UserPromptSubmit`: stdout thường được thêm vào ngữ cảnh của Claude (không hiện cho người dùng) | [Có](https://code.claude.com/docs/en/hooks.md) | - | không dùng |
 
 ---
 

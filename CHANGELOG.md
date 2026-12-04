@@ -11,6 +11,9 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số theo 
 
 ### Bộ kiểm dùng chung (người đóng góp)
 
+- Bộ kiểm dùng chung v17: hook `UserPromptSubmit` không được chặn (không `decision`) và không nhắn người dùng
+  (chỉ chèn ngữ cảnh); hook khác vẫn phải nói qua thông báo hệ thống. Bảng tính năng thêm F59 (stdout của hook
+  `UserPromptSubmit` vào ngữ cảnh của Claude - có trong tài liệu hooks).
 - Bộ kiểm dùng chung: không file nào trong repo (kể cả file chưa commit) được chứa link artifact có id -
   mọi dạng `claude.ai/…/artifact(s)/<id>`. Bài kiểm dựng link lúc chạy.
 - `docs/claude-code-features.md` (sinh từ file dùng chung `tests/lib/feature-usage.mjs`): thêm F57 (đưa link

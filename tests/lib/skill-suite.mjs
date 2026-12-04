@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-export const SUITE_VERSION = '16'
+export const SUITE_VERSION = '17'
 
 /**
  * Đang chạy ở nơi SẮP GẮN THẺ (hoặc ĐÃ gắn) không: `main`, một commit có thẻ, hoặc khi đặt
@@ -1000,10 +1000,20 @@ export function registerSkillMetaTests(cfg) {
              viết lại câu đó. */
           checkHookSource(ref[1], read(at(ref[1])))
           for (const f of files.slice(1)) checkHookDependency(f, read(at(f)))
-          assert.ok(
-            /systemMessage/.test(read(at(ref[1]))),
-            `${ref[1]}: hook cảnh báo phải nói qua systemMessage`
-          )
+          if (event === 'UserPromptSubmit') {
+            /* Hook chèn chỉ dẫn cho Claude (stdout → ngữ cảnh, theo tài liệu hooks). Không bao giờ
+               chặn lời nhắn của người dùng: không có `decision` ở bất kỳ đâu. Không nói với người
+               dùng (`systemMessage`): hook không đọc được nội dung link, nên không được tự kết luận
+               trước mặt người dùng - lời nhắc sai chỗ là đúng thứ bị dặn không làm. */
+            const src = read(at(ref[1]))
+            assert.ok(!/\bdecision\b/.test(src), `${ref[1]}: hook UserPromptSubmit không được chặn (không "decision")`)
+            assert.ok(!/systemMessage/.test(src), `${ref[1]}: hook UserPromptSubmit chỉ chèn ngữ cảnh, không nhắn người dùng`)
+          } else {
+            assert.ok(
+              /systemMessage/.test(read(at(ref[1]))),
+              `${ref[1]}: hook cảnh báo phải nói qua systemMessage`
+            )
+          }
 
         }
       }
