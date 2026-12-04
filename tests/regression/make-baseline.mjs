@@ -7,8 +7,16 @@ import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 
-const [, , repo, tag] = process.argv
-const src = execFileSync('git', ['-C', repo, 'show', `${tag}:scripts/rule-lint.mjs`], { encoding: 'utf8' })
+/**
+ * Toàn bộ NỘI DUNG file mốc sinh từ thẻ `tag`. Bài kiểm hồi quy gọi đúng hàm này rồi so NGUYÊN VĂN cả
+ * file - không chỉ các hàm chép: một người kiểm độc lập sửa tay hàm bọc `baselineForbid` (và rút tên
+ * khỏi `COPIED`) mà bài kiểm vẫn xanh khi chỉ đối chiếu từng hàm có tên trong `COPIED`.
+ */
+export async function renderBaseline(repo, tag) {
+const src = execFileSync('git', ['-C', repo, 'show', `${tag}:scripts/rule-lint.mjs`], {
+  encoding: 'utf8',
+  stdio: ['ignore', 'pipe', 'ignore'],
+})
 const tmp = join(mkdtempSync(join(tmpdir(), 'baseline-')), 'rule-lint.mjs')
 writeFileSync(tmp, src)
 const mod = await import(pathToFileURL(tmp).href)
@@ -26,8 +34,9 @@ const head = `/**
  * các hàm luật cấm của thẻ đó dùng, không viết lại), đổi \`BASELINE_TAG\`, chạy bài kiểm, và dọn
  * \`forbid-exceptions.json\` (ngoại lệ nào không còn đúng thì bài kiểm tự đỏ).
  *
- * Các hàm dưới là bản chép NGUYÊN VĂN của \`scripts/rule-lint.mjs\` ở thẻ \`${tag}\`; bài kiểm đối chiếu
- * từng hàm với thẻ thật khi kho có thẻ (CI lấy đủ lịch sử).
+ * Các hàm dưới là bản chép NGUYÊN VĂN của \`scripts/rule-lint.mjs\` ở thẻ \`${tag}\`. Bài kiểm sinh lại
+ * TOÀN BỘ file này từ thẻ thật (\`make-baseline.mjs\`) và so nguyên văn, khi kho có thẻ (CI lấy đủ lịch
+ * sử) - sửa tay bất kỳ dòng nào, kể cả hàm bọc dưới cùng, là bài kiểm đỏ.
  */
 export const BASELINE_TAG = '${tag}'
 
@@ -44,5 +53,11 @@ export function baselineForbid(buf, file, pattern, flags = '') {
   return forbidViews(raw, plain, file).some((v) => new RegExp(pattern, flags.replace(/g/g, '')).test(v))
 }
 `
-writeFileSync(join(repo, 'tests', 'regression', 'forbid-baseline.mjs'), head + '\n' + fns + tail)
-console.log('ok', tag, NAMES.join(', '))
+return head + '\n' + fns + tail
+}
+
+if (process.argv[1]?.endsWith('make-baseline.mjs')) {
+  const [, , repo, tag] = process.argv
+  writeFileSync(join(repo, 'tests', 'regression', 'forbid-baseline.mjs'), await renderBaseline(repo, tag))
+  console.log('ok', tag)
+}

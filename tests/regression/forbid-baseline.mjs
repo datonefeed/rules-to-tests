@@ -9,8 +9,9 @@
  * các hàm luật cấm của thẻ đó dùng, không viết lại), đổi `BASELINE_TAG`, chạy bài kiểm, và dọn
  * `forbid-exceptions.json` (ngoại lệ nào không còn đúng thì bài kiểm tự đỏ).
  *
- * Các hàm dưới là bản chép NGUYÊN VĂN của `scripts/rule-lint.mjs` ở thẻ `v0.3.0`; bài kiểm đối chiếu
- * từng hàm với thẻ thật khi kho có thẻ (CI lấy đủ lịch sử).
+ * Các hàm dưới là bản chép NGUYÊN VĂN của `scripts/rule-lint.mjs` ở thẻ `v0.3.0`. Bài kiểm sinh lại
+ * TOÀN BỘ file này từ thẻ thật (`make-baseline.mjs`) và so nguyên văn, khi kho có thẻ (CI lấy đủ lịch
+ * sử) - sửa tay bất kỳ dòng nào, kể cả hàm bọc dưới cùng, là bài kiểm đỏ.
  */
 export const BASELINE_TAG = 'v0.3.0'
 

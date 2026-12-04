@@ -20,8 +20,9 @@ import { fileURLToPath } from 'node:url'
 
 import { forbidViews, decodeSource } from '../scripts/rule-lint.mjs'
 import * as baseline from './regression/forbid-baseline.mjs'
+import { renderBaseline } from './regression/make-baseline.mjs'
 
-const { BASELINE_TAG, COPIED, baselineForbid } = baseline
+const { BASELINE_TAG, baselineForbid } = baseline
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const DATA = join(ROOT, 'tests', 'regression')
@@ -67,7 +68,7 @@ test('mọi ngoại lệ của bài kiểm hồi quy có lý do kèm ngày', () 
   assert.deepEqual(bad, [], 'ngoại lệ không có ngày thì không ai rà lại bao giờ')
 })
 
-test('mốc so sánh là bản chép NGUYÊN VĂN của bản đã phát hành (khi kho có thẻ)', (t) => {
+test('mốc so sánh là bản chép NGUYÊN VĂN của bản đã phát hành (khi kho có thẻ)', async (t) => {
   let tagged
   try {
     tagged = execFileSync('git', ['-C', ROOT, 'show', `${BASELINE_TAG}:scripts/rule-lint.mjs`], {
@@ -78,14 +79,16 @@ test('mốc so sánh là bản chép NGUYÊN VĂN của bản đã phát hành (
     t.skip(`kho không có thẻ ${BASELINE_TAG} (bản sao nông) - không đối chiếu được`)
     return
   }
-  /* Đối chiếu MỌI hàm được chép - mốc v0.3.0 dò năm cách đọc qua bốn hàm, sửa tay một hàm nào cũng
-     làm mốc lệch khỏi bản đã phát hành. */
-  assert.ok(COPIED.length > 0, 'mốc không khai hàm nào được chép')
-  const text = tagged.replaceAll('\r\n', '\n')
-  const drifted = COPIED.filter((n) => typeof baseline[n] !== 'function' || !text.includes(baseline[n].toString()))
-  assert.deepEqual(
-    drifted,
-    [],
-    `tests/regression/forbid-baseline.mjs không còn khớp nguyên văn với ${BASELINE_TAG} ở các hàm trên - mốc bị sửa tay`
+  assert.ok(tagged.length > 0)
+  /* So NGUYÊN VĂN CẢ FILE với bản sinh lại từ thẻ - không chỉ các hàm có tên trong COPIED. Bản trước đối
+     chiếu từng hàm trong COPIED; một người kiểm độc lập sửa tay hàm bọc `baselineForbid` (cùng lúc làm
+     luật cấm hiện tại kém đi) mà bài kiểm vẫn xanh. */
+  const expected = await renderBaseline(ROOT, BASELINE_TAG)
+  const actual = readFileSync(join(DATA, 'forbid-baseline.mjs'), 'utf8').replaceAll('\r\n', '\n')
+  assert.equal(
+    actual,
+    expected.replaceAll('\r\n', '\n'),
+    `tests/regression/forbid-baseline.mjs khác bản sinh từ ${BASELINE_TAG} (node tests/regression/make-baseline.mjs . ` +
+      `${BASELINE_TAG}) - mốc bị sửa tay`
   )
 })
