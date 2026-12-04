@@ -17,7 +17,7 @@ registerSkillMetaTests({
   suiteSha: '005cf40f5d1ac61b',
   sharedSha: {
     'tests/lib/skill-suite.mjs': '005cf40f5d1ac61b',
-    'tests/lib/feature-usage.mjs': '688af047aafbed8e',
+    'tests/lib/feature-usage.mjs': '39b59a7d0ec3ba29',
     'tests/trio-hint.test.mjs': 'c3ec49dd8ef581e6',
     'docs/interop.md': 'd1525bfb5e86528d',
     'docs/roadmap.md': 'cdb4a81eca024b4b',

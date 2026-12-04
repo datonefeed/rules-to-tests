@@ -35,6 +35,7 @@ const D = {
   agents: 'https://code.claude.com/docs/en/sub-agents.md',
   hooks: 'https://code.claude.com/docs/en/hooks.md',
   perms: 'https://code.claude.com/docs/en/permissions.md',
+  artifacts: 'https://code.claude.com/docs/en/artifacts.md',
 }
 
 /** [mã, tính năng, 'co' | 'chua', phiên bản tối thiểu, khoá trang tài liệu] */
@@ -95,6 +96,8 @@ const ROWS = [
   ['F54', 'Cài một bước: `/plugin install <tên> --marketplace <owner>/<repo>`', 'co', '2.1.275', 'market'],
   ['F55', '`network.hosts` - khai những host plugin chạm tới', 'co', '2.1.328', 'manifest'],
   ['F56', '`${CLAUDE_PLUGIN_DATA}` - thư mục dữ liệu sống qua các lần cập nhật', 'co', '-', 'components'],
+  ['F57', 'Artifact được chia sẻ: đưa link cho Claude là Claude đọc được', 'co', '-', 'artifacts'],
+  ['F58', 'Tên máy chủ / công cụ đọc artifact (để gọi đích danh hay khai miễn hỏi)', 'chua', '-', 'artifacts'],
 ]
 
 /* ------------------------------------------------------------ đọc ra từ repo */
@@ -228,6 +231,7 @@ export function deriveUsage(root) {
   u.F56 = hookSrc.includes('CLAUDE_PLUGIN_DATA')
     ? 'hook đọc qua `process.env.CLAUDE_PLUGIN_DATA`'
     : 'không dùng - hook của repo này không ghi gì nên không cần thư mục dữ liệu'
+  u.F57 = listOf(skills.filter((s) => /link thiết kế/i.test(s.text)).map((s) => s.name)) ?? 'không dùng'
   return u
 }
 
@@ -311,7 +315,7 @@ họ**. Hai ngữ cảnh, hai cách viết - chỗ nào cũng nói rõ đang ở
 
 ---
 
-## Hai dòng không lấy từ trang tài liệu
+## Ba dòng không lấy từ trang tài liệu
 
 **F52** (thư mục skill của người dùng tự nạp thành plugin) lấy từ phần trợ giúp của CLI
 (\`claude plugin init --help\`, bản ${CLI_VERSION}). **F55** (\`network.hosts\`) lấy từ thông báo
@@ -319,6 +323,11 @@ của \`claude plugin validate\`; trang manifest-reference chỉ nói \`network\
 
 Cả hai kiểm chứng được bằng một lệnh trên máy bạn, nhưng nếu bạn chỉ tin trang tài liệu thì đây là
 hai dòng cần tự tra lại.
+
+**F58** ngược lại: đọc thử link thiết kế trên máy cho thấy Claude Code đọc nó bằng một bộ công cụ có
+tên riêng, nhưng trang tài liệu chỉ nói *"give Claude its URL"* (F57), không nêu tên công cụ nào. Nên
+skill chỉ dặn "đưa link cho công cụ đọc artifact mà phiên này có", không gọi đích danh, không khai
+miễn hỏi cho nó - người dùng sẽ được hỏi quyền ở lần đọc đầu.
 
 ---
 

@@ -28,6 +28,8 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số theo 
 - Mục đầu CHANGELOG được là `[Unreleased]` trên nhánh phát triển; trên `main`, thẻ, hoặc khi đặt
   `RELEASE_CHECK` thì vẫn phải là số bản trùng `plugin.json`. Commit đã có thẻ cũng tính là nơi phát hành,
   và CI chạy cả khi đẩy thẻ `v*`.
+- `docs/claude-code-features.md` (sinh từ file dùng chung `tests/lib/feature-usage.mjs`): thêm F57 (đưa link
+  artifact được chia sẻ cho Claude đọc - có trong tài liệu) và F58 (tên công cụ đọc artifact - chưa xác nhận).
 
 ## [0.3.0] - 2026-12-03
 
@@ -310,7 +312,7 @@ SKILL.md ở gốc.
   thừa làm **hỏng hẳn** lượt tải lên chứ không bị bỏ qua.
 - `evals/` - 5 ca chấm plugin theo khuôn `claude plugin eval`: 4 ca **nên** kích hoạt, 1 ca
   **không nên**.
-- `docs/claude-code-features.md` - 56 tính năng Claude Code, mỗi dòng ghi có trong tài liệu chính
+- `docs/claude-code-features.md` - bảng tính năng Claude Code, mỗi dòng ghi có trong tài liệu chính
   thức hay **chưa xác nhận**, phiên bản tối thiểu, và dùng ở đâu trong repo. Tính năng chưa xác
   nhận thì **không dùng** - có một bài kiểm canh đúng điều đó.
 - `.claude-plugin/icon.png` - sinh bằng `zlib` có sẵn của Node, không kéo thư viện ảnh.
