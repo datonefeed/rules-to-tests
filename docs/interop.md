@@ -88,8 +88,9 @@ duyệt. Một người dùng thử độc lập bị chặn ở đó và phải
 ### Tuỳ chọn, nhưng là điều kiện của cổng "màn xong"
 
 `| Chạy kiểm | <lệnh> · <kết quả> · <tên> - <YYYY-MM-DD> |` trong bảng thông tin. `scan` sinh sẵn
-`(chưa chạy)`. Giá trị chỉ được tính khi **đúng khuôn**: đủ ba phần ngăn bằng `·`, phần cuối có ngày,
-không còn chỗ giữ chỗ `<…>`, và mọi phần ở giữa (kết quả) **có dấu xanh** - chữ xanh / đạt / pass / ok
+`(chưa chạy)`. Giá trị chỉ được tính khi **đúng khuôn**: đủ ba phần ngăn bằng `·`, phần cuối là
+`<tên> - <YYYY-MM-DD>` (tên có chữ, ngày có thật - từ v0.3.1), bảng thông tin chỉ có **một** dòng
+`Chạy kiểm` (hai dòng thì không biết dòng nào thật - từ v0.3.1), không còn chỗ giữ chỗ `<…>`, và mọi phần ở giữa (kết quả) **có dấu xanh** - chữ xanh / đạt / pass / ok
 / green / success đứng thành từ riêng, hoặc một số đếm lỗi bằng 0 (`Failures: 0`, `0 failures`) - và
 **không có số đếm lỗi nào > 0** (fail, error, lỗi, hỏng, broken, đỏ, trượt, crash, cancelled, timed out),
 **có ít nhất một bài chạy** (`0 passed`, `pass 0`, `0/0` là hỏng), không có "không chạy", "từ chối",
@@ -100,6 +101,10 @@ thêm trường này cũng không đổi version hợp đồng.
 
 Các dòng của bảng thông tin (`Người duyệt`, `Chạy kiểm`) chỉ được đọc ở **phần đầu file**, trước mục
 `##` đầu tiên, và không trong khối code hay `<!-- -->`.
+
+Bảng nằm trong trích dẫn `>` (GFM vẫn hiện là bảng) được đọc như bảng thường - cả `check-parity` lẫn
+hook (từ v0.3.1; trước đó bị bỏ qua, nên dòng `TODO` trong đó không được đếm). Không đổi version hợp
+đồng: chỉ thêm dòng được đếm, không bớt.
 
 Một dòng có mã dòng và một ô trạng thái mà **không thuộc bảng nào có cột `Trạng thái`** - thường do
 một dòng trống giữa bảng, hoặc cột đặt tên khác - là LỖI: dòng đó không được đếm, nên không được im.
