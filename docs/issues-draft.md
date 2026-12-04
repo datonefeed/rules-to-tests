@@ -1,7 +1,7 @@
 # Năm việc đầu tiên cho người mới - bản nháp
 
 > **Chưa tạo trên GitHub.** File này là nội dung soạn sẵn; tạo issue thì chép từng mục sang, gắn
-> nhãn `good first issue`.
+> đúng nhãn ghi ở dòng "Nhãn" của mục đó (bảng nhãn ở docs/labels.md).
 
 Mỗi mục nói rõ **sửa file nào** và **đạt khi nào**. Không mục nào đòi hiểu cả gói mới làm được.
 
@@ -47,16 +47,17 @@ trong `rules.json`, nhưng bài kiểm sinh ra thì không ai canh.
 ## 3. Chưa có mẫu luật cho "file này phải tồn tại"
 
 **Mức:** vừa · **File:** `scripts/rule-lint.mjs`, `templates/rules.template.json`,
+`tests/rule-lint.test.mjs` (đề xuất đổi `docs/interop.md` - người bảo trì làm)
 
-**Nhãn:** `good first issue`
-`docs/interop.md` (cả ba repo), `tests/rule-lint.test.mjs`
+**Nhãn:** `discussion`
 
 Bốn kiểu kiểm hiện có đều nói về **nội dung** file. Một lớp luật hay bị quên lại nói về **sự tồn
 tại**: "mỗi thư mục module phải có README", "mỗi migration phải có file lùi tương ứng".
 
 **Đạt khi:**
 - có kiểu `exists` khai được trong `rules.json`;
-- `docs/interop.md` cập nhật ở **cả ba repo** (nó là hợp đồng chung);
+- phần đổi hợp đồng ghi rõ trong mô tả PR; người bảo trì đồng bộ `docs/interop.md` sang cả ba repo (file dùng
+  chung, khoá bằng mã băm - người đóng góp KHÔNG tự sửa nó);
 - kiểu mới có cùng mức kiểm kiểu dữ liệu như bốn kiểu kia - sai kiểu phải ĐỎ ở bước đọc cấu hình;
 - có bài kiểm cho cả trường hợp đạt lẫn sai kiểu.
 
