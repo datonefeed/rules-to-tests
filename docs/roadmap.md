@@ -173,6 +173,16 @@ Gói **không** phụ thuộc máy chủ MCP của bản riêng đó. Hai đư�
 
 ---
 
+### 12. Chế độ nhẹ cho màn nhỏ
+
+- **Mô tả:** màn nhỏ (ít hành vi) đi một đường ngắn hơn: `scan` + bảng đối chiếu có người duyệt + một lượt tự đối
+  chiếu khi dựng, KHÔNG mở vai chấm riêng và không lặp lại toàn bộ quy trình - để giảm token.
+- **Vì sao:** benchmark chạy thử trên hai màn nhỏ (n = 1 mỗi màn): quy trình đủ tốn ~8 lần token so với không dùng
+  plugin mà chưa bắt thêm chỗ thiếu nào (`benchmarks/results/pilot.md`).
+- **Phụ thuộc:** số đo từ benchmark - ngưỡng "màn nhỏ" chọn theo số đo, không chọn theo cảm giác.
+- **Cần giữ:** cổng người duyệt bảng và câu "chưa xong" khi còn dòng chưa đối chiếu - chế độ nhẹ chỉ bớt bước tốn
+  token, không bớt chỗ dừng cho người.
+
 ## Đã quyết KHÔNG làm
 
 | Thứ | Vì sao |
