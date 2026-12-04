@@ -50,8 +50,16 @@ Việc có sẵn cho người mới: `docs/issues-draft.md` (nhãn ở `docs/lab
 ## Trước khi gửi thay đổi
 
 ```bash
-node --test "tests/*.test.mjs"
+npm test                                   # = node --test "tests/*.test.mjs"
+claude plugin validate . --profile directory
 ```
+
+Cả hai phải qua - đây là MỘT danh sách, giống bước 0 của "Quy trình review" ở trên.
+
+- **CHANGELOG:** thêm một dòng vào `## [Unreleased]`, dưới tiểu mục đúng loại (`### Sửa` cho sửa lỗi, `### Thêm` cho
+  tính năng); chưa có tiểu mục đó thì tạo nó ngay dưới `## [Unreleased]`.
+- **known-issues:** việc bạn làm gỡ một dòng `Kn` thì tìm mọi chỗ khác còn nhắc `Kn` (`git grep -n "Kn"`) và sửa theo.
+- **Việc nháp:** KHÔNG sửa `docs/issues-draft.md` - người bảo trì gỡ mục đó khi gộp.
 
 ## Ba luật của repo này
 
