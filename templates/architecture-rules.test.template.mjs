@@ -20,7 +20,10 @@ import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url))
-const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', 'coverage', 'tmp'])
+/* Chỉ bỏ thư mục KHÔNG phải mã của dự án (bộ cài, kho VCS, bộ nhớ đệm) - đúng danh sách của
+   `rule-lint`. Bỏ `dist`, `build`, `tmp`… là bỏ cả `src/build/x.js` mà glob của bạn vẫn tưởng đang phủ:
+   luật xanh, số file không để lộ. Thư mục sinh ra thì loại bằng chính danh sách file của từng luật. */
+const SKIP_DIRS = new Set(["node_modules",".git",".hg",".svn",".venv","venv","__pycache__",".gradle",".cache",".turbo",".next",".pytest_cache",".mypy_cache","Pods","DerivedData"])
 
 const rel = (file) => relative(ROOT, file).split(sep).join('/')
 const read = (file) => decodeSource(readFileSync(file)).replaceAll('\r\n', '\n')
@@ -166,6 +169,21 @@ function decodeSource(buf) {
     const body = Buffer.from(buf.subarray(2, 2 + ((buf.length - 2) & ~1)))
     return body.swap16().toString('utf16le')
   }
+  /* UTF-16 KHÔNG BOM: mã nguồn gần như toàn ký tự ASCII, nên trong UTF-16 cứ một byte lại có một byte
+     rỗng, cùng một phía. Text utf8 không bao giờ chứa byte rỗng. Chỉ xét 4096 byte đầu. */
+  const n = Math.min(buf.length, 4096) & ~1
+  if (n >= 4) {
+    let zeroEven = 0
+    let zeroOdd = 0
+    for (let i = 0; i < n; i += 2) {
+      if (buf[i] === 0) zeroEven += 1
+      if (buf[i + 1] === 0) zeroOdd += 1
+    }
+    const half = n / 2
+    const body = Buffer.from(buf.subarray(0, buf.length & ~1))
+    if (zeroOdd >= half * 0.6 && zeroEven <= half * 0.05) return body.toString('utf16le')
+    if (zeroEven >= half * 0.6 && zeroOdd <= half * 0.05) return body.swap16().toString('utf16le')
+  }
   return buf.toString('utf8').replace(/^﻿/, '')
 }
 
@@ -283,7 +301,10 @@ test('ARCH-02: hai bản khung hạ tầng phải GIỐNG HỆT', () => {
     const pa = join(ROOT, a)
     const pb = join(ROOT, b)
     assert.ok(existsSync(pa) && existsSync(pb), `thiếu một trong hai: ${a} / ${b}`)
-    assert.equal(read(pa).trimEnd(), read(pb).trimEnd(), `${a} và ${b} phải giống hệt nhau`)
+    /* So BYTE (đọc latin1: mỗi byte một ký tự), chỉ bỏ qua CRLF và khoảng trắng cuối file - như
+       `identical` của rule-lint. Giải mã trước thì bản có BOM và bản không BOM thành "giống hệt". */
+    const bytes = (p) => readFileSync(p, 'latin1').replaceAll('\r\n', '\n').trimEnd()
+    assert.equal(bytes(pa), bytes(pb), `${a} và ${b} phải giống hệt nhau`)
   }
 })
 

@@ -18,6 +18,7 @@ import {
   ITEM_KEYS,
   decodeSource,
   stripCommentsLexed,
+  SKIP_DIRS,
 } from '../scripts/rule-lint.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
@@ -685,6 +686,23 @@ test('forbid: file UTF-16 (có BOM) vẫn được dò', () => {
   assert.deepEqual(violations.map((v) => `${v.file}:${v.line}`), ['src/a.ps1:1'])
 })
 
+test('forbid / require: file UTF-16 KHÔNG BOM (LE và BE) được đọc đúng', () => {
+  /* v0.3.0 đọc nó bằng utf8: `$\0x\0…` - mẫu cấm trượt ở mọi cách đọc, luật cấm xanh giả. */
+  const le = Buffer.from('$x = $p.canSubmit\r\n# validate here\r\n', 'utf16le')
+  const be = Buffer.from(le).swap16()
+  const dir = makeProject({})
+  mkdirSync(join(dir, 'src'), { recursive: true })
+  writeFileSync(join(dir, 'src', 'le.ps1'), le)
+  writeFileSync(join(dir, 'src', 'be.ps1'), be)
+  const forbid = runRules({ contract: CONTRACT, rules: [{ ...HIDE_FORBID, files: ['src/**'] }] }, dir)
+  assert.deepEqual(forbid.violations.map((v) => `${v.file}:${v.line}`).sort(), ['src/be.ps1:1', 'src/le.ps1:1'])
+  /* Mẫu bắt buộc chỉ nằm trong chú thích `#` vẫn là THIẾU - giải mã đúng thì gỡ chú thích mới đúng. */
+  const req = runRules({ contract: CONTRACT, rules: [{ ...HIDE_REQUIRE, files: ['src/**'], require: [{ pattern: 'validate' }] }] }, dir)
+  assert.deepEqual(req.violations.map((v) => v.file).sort(), ['src/be.ps1', 'src/le.ps1'])
+  /* utf8 thường (có dấu tiếng Việt, không byte rỗng) không bị đoán nhầm là UTF-16. */
+  assert.equal(decodeSource(Buffer.from('const nhãn = "Đơn hàng" // ổn\n', 'utf8')), 'const nhãn = "Đơn hàng" // ổn\n')
+})
+
 test('cờ "y" (sticky) là lỗi cấu hình - nó chỉ khớp liền nhau từ đầu file', () => {
   const problems = validateConfig({
     contract: CONTRACT,
@@ -700,6 +718,10 @@ test('mẫu viết tay chứa ĐÚNG hàm stripComments và decodeSource của r
   assert.ok(tpl.includes(stripComments.toString()), 'mẫu viết tay lệch hàm stripComments của rule-lint')
   assert.ok(tpl.includes(decodeSource.toString()), 'mẫu viết tay lệch hàm decodeSource của rule-lint')
   assert.ok(tpl.includes(stripCommentsLexed.toString()), 'mẫu viết tay lệch hàm stripCommentsLexed của rule-lint')
+  /* v0.3.0: mẫu còn bỏ `dist`, `build`, `coverage`, `tmp` (rule-lint đã thôi bỏ từ trước - một người kiểm
+     để vi phạm trong `src/bin/` và luật xanh) và so ARCH-02 trên bản đã giải mã (BOM / không BOM thành giống). */
+  assert.ok(tpl.includes(`const SKIP_DIRS = new Set(${JSON.stringify([...SKIP_DIRS])})`), 'mẫu viết tay lệch SKIP_DIRS của rule-lint')
+  assert.match(tpl, /readFileSync\(p, 'latin1'\)\.replaceAll\('\\r\\n', '\\n'\)\.trimEnd\(\)/, 'ARCH-02 của mẫu phải so byte như identical')
 })
 
 test('require: chú thích JS chứa glob có dấu mở khối KHÔNG nuốt code thật phía sau (JS không lồng chú thích)', () => {

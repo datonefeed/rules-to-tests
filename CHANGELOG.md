@@ -13,6 +13,16 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số theo 
 - **Trên CI, thiếu thẻ mốc là ĐỎ**, không còn bỏ qua. Bỏ qua ở đó là xanh giả: mốc có thể đã bị sửa
   mà không phép kiểm nào chạy. Trên máy, bản sao nông vẫn bỏ qua và nói ra.
 
+### Sửa
+
+- **File UTF-16 KHÔNG BOM được đọc đúng** ở `rule-lint`, bài kiểm do `new-rule-test` sinh ra, và mẫu
+  viết tay. Trước đây nó bị đọc bằng utf8 (`e\0v\0a\0l\0`), mẫu cấm trượt ở mọi cách đọc - luật cấm
+  xanh giả. Nhận dạng theo byte rỗng xen kẽ trong 4096 byte đầu; text utf8 không có byte rỗng.
+- **Mẫu viết tay `templates/architecture-rules.test.template.mjs` cùng chuẩn với `rule-lint`:** thôi
+  bỏ qua `dist/`, `build/`, `coverage/`, `tmp/` (bỏ chúng là bỏ cả `src/build/x.js` mà glob tưởng đang
+  phủ), và ARCH-02 so byte như `identical` (giải mã trước thì bản có BOM và bản không BOM thành "giống
+  hệt"). Có bài kiểm đòi mẫu khớp `SKIP_DIRS` của `rule-lint`.
+
 ### Bộ kiểm dùng chung (người đóng góp)
 
 - Mục đầu CHANGELOG được là `[Unreleased]` trên nhánh phát triển; trên `main`, thẻ, hoặc khi đặt
