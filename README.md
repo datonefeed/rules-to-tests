@@ -104,6 +104,21 @@ claude --plugin-dir ./rules-to-tests
 
 Needs Node 18 or newer. No npm install.
 
+### "Host key verification failed" when installing or updating
+
+Claude Code fetches the plugin with git. It tries SSH first and falls back to HTTPS when SSH fails -
+but not when your machine has never seen GitHub's SSH host key: then it stops at
+`No ED25519 host key is known for github.com … Host key verification failed`. Add the key once,
+after checking its fingerprint against GitHub's official page ("GitHub's SSH key fingerprints"):
+
+```bash
+ssh-keyscan -t ed25519 github.com > github.key
+ssh-keygen -lf github.key        # must print the ED25519 fingerprint published by GitHub
+cat github.key >> ~/.ssh/known_hosts
+```
+
+Do not add the key if the fingerprint differs. Then run the install or `claude plugin update` again.
+
 ## Quick start
 
 There is a worked exercise in [`examples/loyalty-service/`](examples/loyalty-service/): two rules

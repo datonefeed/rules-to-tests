@@ -105,6 +105,22 @@ node scripts/rule-lint.mjs
 node scripts/new-rule-test.mjs --id ARCH-01 --title "…" --why "…" --files "src/**/*.js" --forbid "…"
 ```
 
+
+### Lỗi "Host key verification failed" khi cài hoặc cập nhật
+
+Claude Code tải plugin bằng git: thử SSH trước, SSH hỏng thì tự lùi sang HTTPS - **trừ khi** máy chưa
+từng biết khoá host SSH của GitHub: khi đó nó dừng hẳn ở
+`No ED25519 host key is known for github.com … Host key verification failed`. Thêm khoá một lần, sau
+khi so dấu vân tay với trang chính thức của GitHub ("GitHub's SSH key fingerprints"):
+
+```bash
+ssh-keyscan -t ed25519 github.com > github.key
+ssh-keygen -lf github.key        # phải in đúng dấu vân tay ED25519 GitHub công bố
+cat github.key >> ~/.ssh/known_hosts
+```
+
+Dấu vân tay khác thì KHÔNG thêm. Rồi chạy lại lệnh cài hoặc `claude plugin update`.
+
 ---
 
 ## Bắt đầu nhanh
