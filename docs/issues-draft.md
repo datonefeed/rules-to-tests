@@ -15,6 +15,8 @@ vào mô tả thay đổi. `node --check` xanh **không** được tính là b�
 
 **Mức:** nhỏ · **File:** `scripts/rule-lint.mjs`, `tests/rule-lint.test.mjs`
 
+**Nhãn:** `good first issue`
+
 `files` khớp 10 file mà `exclude` loại cả 10 thì luật in "ĐẠT (0 file)". Có `allowEmpty` cho
 trường hợp cố ý, nhưng **không phân biệt** hai nguyên nhân: glob `files` không khớp gì, hay
 `exclude` nuốt hết. Hai nguyên nhân, hai cách sửa.
@@ -30,6 +32,8 @@ trường hợp cố ý, nhưng **không phân biệt** hai nguyên nhân: glob 
 
 **Mức:** nhỏ · **File:** `scripts/new-rule-test.mjs`, `tests/new-rule-test.test.mjs`
 
+**Nhãn:** `good first issue`
+
 Sinh hai luật cùng `--id ARCH-01` thì ra hai file, cả hai cùng mã. `rule-lint` bắt được mã trùng
 trong `rules.json`, nhưng bài kiểm sinh ra thì không ai canh.
 
@@ -43,6 +47,8 @@ trong `rules.json`, nhưng bài kiểm sinh ra thì không ai canh.
 ## 3. Chưa có mẫu luật cho "file này phải tồn tại"
 
 **Mức:** vừa · **File:** `scripts/rule-lint.mjs`, `templates/rules.template.json`,
+
+**Nhãn:** `good first issue`
 `docs/interop.md` (cả ba repo), `tests/rule-lint.test.mjs`
 
 Bốn kiểu kiểm hiện có đều nói về **nội dung** file. Một lớp luật hay bị quên lại nói về **sự tồn
@@ -60,6 +66,8 @@ tại**: "mỗi thư mục module phải có README", "mỗi migration phải c�
 
 **Mức:** nhỏ · **File:** `hooks/rule-lint-warning.mjs`, `tests/` (thêm bài kiểm)
 
+**Nhãn:** `good first issue`
+
 Hook tìm `rules.json` ở thư mục đang làm việc. Kho đa gói có nhiều file như vậy, và lời nhắc
 không nói nó đọc file nào - người dùng đi sửa nhầm file.
 
@@ -74,6 +82,8 @@ không nói nó đọc file nào - người dùng đi sửa nhầm file.
 
 **Mức:** vừa · **File:** `references/` (thêm một trang), `skills/choose/SKILL.md`
 
+**Nhãn:** `good first issue`
+
 Một số luật chỉ đúng tới một mốc: "chưa chuyển xong thì không ai được import từ thư mục cũ". Dựng
 nó thành luật vĩnh viễn thì sáu tháng sau nó cản người ta, và người ta gỡ cả bộ luật.
 
@@ -81,6 +91,22 @@ nó thành luật vĩnh viễn thì sáu tháng sau nó cản người ta, và n
 - có `references/temporary-rules.md`: khi nào nên đặt hạn, ghi hạn ở đâu, hết hạn thì xử lý sao;
 - `skills/choose/SKILL.md` hỏi thêm câu "luật này có hạn không" trong phần quyết định;
 - bài kiểm "mọi file trong references/ đều được trỏ tới" vẫn xanh.
+
+---
+
+## 6. Bài kiểm hồi quy để lại file tạm không dọn
+
+**Mức:** nhỏ · **File:** `tests/forbid-regression.test.mjs`, `tests/regression/make-baseline.mjs`
+
+**Nhãn:** `good first issue`
+
+Mỗi lần chạy, bài hồi quy để lại trong thư mục tạm của hệ điều hành bản sao `rule-lint.mjs` của thẻ và hơn 2000 file
+ca (known-issues K5).
+
+**Đạt khi:**
+- thư mục tạm được xoá sau khi bài kiểm chạy xong, kể cả khi bài kiểm đỏ;
+- có cách kiểm (vd đếm thư mục tạm trước / sau) trong bài kiểm;
+- dòng K5 trong `docs/known-issues.md` được gỡ.
 
 ---
 
@@ -93,6 +119,8 @@ nó thành luật vĩnh viễn thì sáu tháng sau nó cản người ta, và n
 
 **Mức:** vừa · **File:** `scripts/rule-lint.mjs` (`stripComments`), `tests/rule-lint.test.mjs`
 
+**Nhãn:** `help wanted`
+
 Luật bắt buộc gỡ chú thích trước khi dò, nhưng một số "chú thích" không phải cú pháp chú thích mà là code
 bị vô hiệu: `#if 0 … #endif` của C / C++, `(comment …)` của Clojure. Mẫu bắt buộc chỉ nằm trong đó vẫn bị
 tính là "có" - xanh giả. Cùng lớp: `[//]: # (…)` của Markdown, chú thích cột 1 (`C`, `*`) của Fortran
@@ -104,6 +132,22 @@ dạng cố định (`.f`, `.for`), văn xuôi của `.lhs`. Xem `docs/known-iss
 - `stripComments` vẫn tự chứa (bài kiểm sinh ra và mẫu viết tay chép đúng thân hàm - có bài kiểm canh);
 - chạy một lượt **so với bản trước** trên một tập ca lớn (như `docs/decisions/0002`, mục bổ sung) và dán
   kết quả: không ca nào bản mới XANH hơn bản trước, ở cả `forbid` lẫn `require`.
+
+---
+
+### Thêm cú pháp chú thích cho ngôn ngữ còn thiếu
+
+**Mức:** vừa · **File:** `scripts/rule-lint.mjs` (bảng cú pháp chú thích), `tests/rule-lint.test.mjs`
+
+**Nhãn:** `help wanted`
+
+Đuôi file `rule-lint` không biết thì gỡ chú thích theo tập chung và in NHẮC. Mỗi ngôn ngữ thêm vào bảng cần người
+biết ngôn ngữ đó: chú thích dòng, chú thích khối, chuỗi nhiều dòng, và các ca dễ nuốt nhầm code.
+
+**Đạt khi:**
+- ngôn ngữ mới có dòng trong bảng cú pháp, NHẮC "không biết cú pháp" không còn cho đuôi đó;
+- ca kiểm cho từng kiểu chú thích, và một ca chuỗi chứa dấu mở chú thích;
+- bài hồi quy luật cấm vẫn xanh (không xanh hơn bản đã phát hành).
 
 ---
 

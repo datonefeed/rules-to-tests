@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-export const SUITE_VERSION = '17'
+export const SUITE_VERSION = '18'
 
 /**
  * Đang chạy ở nơi SẮP GẮN THẺ (hoặc ĐÃ gắn) không: `main`, một commit có thẻ, hoặc khi đặt
@@ -566,6 +566,40 @@ export function registerSkillMetaTests(cfg) {
       readme.includes(`/plugin install ${pluginName} --marketplace`),
       'thiếu dòng cài một bước mà trình kiểm của plugin directory đòi'
     )
+  })
+
+  /* -------------------------------------------------- đường cho người đóng góp */
+
+  /*
+   * Issue form và việc nháp chỉ dùng nhãn có trong docs/labels.md: nhãn gõ sai trong form thì GitHub lặng lẽ không
+   * gắn gì, và bộ lọc "good first issue" không thấy issue đó - người mới không tìm ra việc.
+   */
+  test('issue form đủ trường, nhãn trong form và việc nháp đều có trong docs/labels.md, có CODEOWNERS', () => {
+    const labelsDoc = read(at('docs', 'labels.md'))
+    const known = new Set([...labelsDoc.matchAll(/^\|\s*`([^`]+)`\s*\|/gm)].map((m) => m[1]))
+    assert.ok(known.size >= 5, 'docs/labels.md phải liệt kê nhãn trong bảng')
+    const dir = at('.github', 'ISSUE_TEMPLATE')
+    const forms = readdirSync(dir).filter((f) => f.endsWith('.yml') && f !== 'config.yml')
+    assert.ok(forms.length >= 2, 'cần ít nhất form báo lỗi và form đề xuất')
+    assert.deepEqual(readdirSync(dir).filter((f) => f.endsWith('.md')), [], 'mẫu .md cũ phải thay bằng issue form .yml')
+    for (const f of forms) {
+      const t = read(join(dir, f))
+      for (const k of ['name:', 'description:', 'body:']) assert.ok(t.includes(k), `${f}: thiếu ${k}`)
+      const m = t.match(/^labels:\s*\[([^\]]*)\]/m)
+      assert.ok(m, `${f}: thiếu dòng labels: [...]`)
+      for (const l of m[1].split(',').map((s) => s.trim().replace(/^["']|["']$/g, '')).filter(Boolean)) {
+        assert.ok(known.has(l), `${f}: nhãn "${l}" không có trong docs/labels.md`)
+      }
+    }
+    const drafts = read(at('docs', 'issues-draft.md'))
+    const tagged = [...drafts.matchAll(/\*\*Nhãn:\*\*([^\n]*)/g)]
+    assert.ok(tagged.length >= 8, `docs/issues-draft.md: cần 8-10 việc có dòng **Nhãn:**, đang có ${tagged.length}`)
+    for (const t of tagged) {
+      for (const l of [...t[1].matchAll(/`([^`]+)`/g)].map((x) => x[1])) {
+        assert.ok(known.has(l), `issues-draft: nhãn "${l}" không có trong docs/labels.md`)
+      }
+    }
+    assert.ok(existsSync(at('.github', 'CODEOWNERS')), 'thiếu .github/CODEOWNERS')
   })
 
   /* ------------------------------------------------------- không link artifact */

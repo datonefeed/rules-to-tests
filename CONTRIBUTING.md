@@ -1,5 +1,49 @@
 # Đóng góp
 
+## Bắt đầu trong 5 phút
+
+```bash
+git clone https://github.com/datonefeed/rules-to-tests.git
+cd rules-to-tests
+npm test                                   # ~20 giây trên máy người bảo trì; chỉ cần Node 18+, không cài gì
+claude --plugin-dir .                      # mở một phiên Claude Code có nạp plugin từ thư mục này
+```
+
+Sửa skill hay hook rồi gõ `/reload-plugins` trong phiên đó để nạp lại, không cần mở phiên mới.
+
+### Cấu trúc
+
+```
+skills/        choose · lint · new                 → ba lệnh /rules-to-tests:…
+agents/        rule-breaker.md                     → tấn công một luật, chỉ đọc
+hooks/         rule-lint-warning.mjs (Stop)        → nhắc khi luật đỏ, không chặn
+scripts/       rule-lint · new-rule-test · read-doc · trio-hint
+templates/     mẫu bài kiểm kiến trúc viết tay
+examples/      loyalty-service - hai vi phạm cài sẵn (KHÔNG "dọn")
+tests/         node --test (gồm bài hồi quy luật cấm hơn 2000 ca) - không cần mạng
+```
+
+### Thêm một thứ mới
+
+- **Một ca vào bộ hồi quy** luật cấm: thêm vào `tests/regression/`; KHÔNG sửa tay file mốc - mốc sinh từ thẻ
+  (`node tests/regression/make-baseline.mjs . <thẻ>`).
+- **Một ngôn ngữ** cho bảng cú pháp chú thích của `rule-lint`: ca kiểm trước, mỗi kiểu chú thích một ca.
+- **Một mẫu luật**: thêm vào tài liệu `choose` kèm ví dụ luật bị phá thật.
+
+### Quy ước commit
+
+Conventional Commits: `feat(...)`, `fix(...)`, `docs(...)`, `test(...)`. Tiêu đề ≤ 100 ký tự, viết tiếng Anh; thân
+nói **vì sao**, kèm lần bài kiểm đỏ trước khi sửa nếu có.
+
+### Quy trình review
+
+1. Mở PR vào `main`. CI phải xanh (Linux + Windows × Node 18/20/22, cùng `plugin validate`) - chờ CI chạy XONG.
+2. Thay đổi hành vi phải có bài kiểm, và bài kiểm phải đỏ được: dán lần đỏ vào mô tả PR.
+3. Không thêm phụ thuộc; không đổi hợp đồng file trong `docs/interop.md` mà không nâng version.
+4. Người bảo trì (`.github/CODEOWNERS`) review. Câu hỏi hướng làm thì mở ở Discussions trước.
+
+Việc có sẵn cho người mới: `docs/issues-draft.md` (nhãn ở `docs/labels.md`).
+
 ## Trước khi gửi thay đổi
 
 ```bash
