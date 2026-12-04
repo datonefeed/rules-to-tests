@@ -23,7 +23,26 @@ import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-export const SUITE_VERSION = '13'
+export const SUITE_VERSION = '14'
+
+/**
+ * Đang chạy ở nơi SẮP GẮN THẺ không: `main`, một thẻ, hoặc khi đặt `RELEASE_CHECK`. Trên CI đọc biến
+ * của GitHub Actions (PR chạy trên `refs/pull/…` - nhánh phát triển); trên máy đọc nhánh hiện tại.
+ * Không xác định được thì trả `true` - phép kiểm phát hành chặt là mặc định an toàn.
+ */
+export function releaseTarget(root, env = process.env) {
+  if (env.RELEASE_CHECK) return true
+  if (env.GITHUB_REF) return env.GITHUB_REF === 'refs/heads/main' || env.GITHUB_REF.startsWith('refs/tags/')
+  try {
+    const branch = execFileSync('git', ['-C', root, 'rev-parse', '--abbrev-ref', 'HEAD'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
+    return branch === 'main' || branch === 'HEAD'
+  } catch {
+    return true
+  }
+}
 
 /** TÁM file GIỐNG HỆT NHAU ở cả ba repo của bộ. Xem AGENTS.md mục "Một chỗ chưa canh được". */
 export const SHARED_FILES = [
@@ -362,6 +381,18 @@ export function registerSkillMetaTests(cfg) {
    * thì người cài nhận một con số, trang phát hành ghi một con số khác, và không ai biết cái nào
    * đúng - đúng lớp lỗi "xanh giả" mà cả gói này viết ra để chống.
    */
+  test('[Unreleased] chỉ được ở nhánh phát triển - main, thẻ, RELEASE_CHECK là nơi phát hành', () => {
+    const cases = [
+      [{ GITHUB_REF: 'refs/heads/main' }, true],
+      [{ GITHUB_REF: 'refs/tags/v1.2.3' }, true],
+      [{ GITHUB_REF: 'refs/pull/7/merge' }, false],
+      [{ GITHUB_REF: 'refs/heads/release/v1.2.3' }, false],
+      [{ GITHUB_REF: 'refs/heads/feature', RELEASE_CHECK: '1' }, true],
+    ]
+    for (const [env, want] of cases) assert.equal(releaseTarget(root, env), want, JSON.stringify(env))
+    assert.equal(releaseTarget(join(tmpdir(), 'khong-co-kho-git-o-day'), {}), true, 'không xác định được thì phải chặt')
+  })
+
   test('một số version, khai ở đâu cũng phải khớp', () => {
     const semver = /^\d+\.\d+\.\d+$/
 
@@ -372,20 +403,27 @@ export function registerSkillMetaTests(cfg) {
     const portableVersion = portable.match(/package-version:\s*"?([^"\n]+)"?/)?.[1]?.trim()
 
     const changelog = readFileSync(at('CHANGELOG.md'), 'utf8')
-    const firstHeading = changelog.match(/^##\s*\[([^\]]+)\]/m)?.[1]?.trim()
+    const headings = [...changelog.matchAll(/^##\s*\[([^\]]+)\]/gm)].map((m) => m[1].trim())
+    const firstHeading = headings[0]
 
     assert.match(plugin, semver, 'plugin.json: version phải là x.y.z')
-    assert.notEqual(
-      firstHeading,
-      'Unreleased',
-      'mục đầu CHANGELOG còn là [Unreleased] - chưa chốt số thì chưa gắn thẻ được'
-    )
+    /* `[Unreleased]` ở đầu CHANGELOG: được trên nhánh phát triển (ghi thay đổi ngay lúc làm, khỏi nhớ
+       lại lúc phát hành), KHÔNG được ở nơi sắp gắn thẻ - `main`, thẻ, hoặc khi đặt RELEASE_CHECK. Không
+       biết đang ở đâu (không có git, HEAD rời) thì coi là nơi phát hành: thà đỏ oan. Khi được phép,
+       số bản so ở mục thứ hai - bản đã phát hành mà plugin.json còn khai. */
+    const unreleased = firstHeading === 'Unreleased'
+    if (unreleased) {
+      assert.ok(
+        !releaseTarget(root),
+        'mục đầu CHANGELOG còn là [Unreleased] trên main / thẻ / RELEASE_CHECK - chốt số bản rồi mới gắn thẻ'
+      )
+    }
 
     const where = {
       '.claude-plugin/plugin.json': plugin,
       'package.json': pkg,
       [`portable/${cfg.pluginName}/SKILL.md`]: portableVersion,
-      'CHANGELOG.md (mục đầu)': firstHeading,
+      [unreleased ? 'CHANGELOG.md (mục sau [Unreleased])' : 'CHANGELOG.md (mục đầu)']: unreleased ? headings[1] : firstHeading,
     }
     const distinct = [...new Set(Object.values(where))]
     assert.equal(

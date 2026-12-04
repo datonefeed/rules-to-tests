@@ -2,6 +2,22 @@
 
 Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số theo [SemVer](https://semver.org/lang/vi/).
 
+## [Unreleased]
+
+### Bài kiểm hồi quy luật cấm - mốc đối chiếu được với bản đã phát hành
+
+- **Mốc nâng lên v0.3.0**, sinh từ thẻ bằng `tests/regression/make-baseline.mjs` (không chép tay).
+  Bài kiểm so NGUYÊN VĂN cả file mốc với bản sinh lại từ thẻ.
+- **Hàm bọc của mốc đối chiếu với chính `runRules` của thẻ** trên mọi ca: hàm bọc là khuôn viết tay,
+  nên sửa cả khuôn lẫn file mốc cho khớp nhau thì phép so nguyên văn không thấy - giờ thì đỏ.
+- **Trên CI, thiếu thẻ mốc là ĐỎ**, không còn bỏ qua. Bỏ qua ở đó là xanh giả: mốc có thể đã bị sửa
+  mà không phép kiểm nào chạy. Trên máy, bản sao nông vẫn bỏ qua và nói ra.
+
+### Bộ kiểm dùng chung (người đóng góp)
+
+- Mục đầu CHANGELOG được là `[Unreleased]` trên nhánh phát triển; trên `main`, thẻ, hoặc khi đặt
+  `RELEASE_CHECK` thì vẫn phải là số bản trùng `plugin.json`.
+
 ## [0.3.0] - 2026-12-03
 
 Ba plugin thành một bộ: vẫn chạy riêng được, nhưng nối nhau bằng **file có version**, và gợi ý
