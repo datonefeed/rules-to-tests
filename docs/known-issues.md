@@ -27,11 +27,8 @@ hành: luật cấm của bản mới không được xanh hơn bản đã phát
 - **K5 (nhẹ, bộ kiểm của người đóng góp).** Bài kiểm hồi quy luật cấm để lại trong thư mục tạm của hệ
   điều hành bản sao `rule-lint.mjs` của thẻ và hơn 2000 file ca mỗi lần chạy, không dọn. *Cách tránh:*
   dọn thư mục tạm định kỳ.
-- **K6 (nhẹ, bộ kiểm của người đóng góp).** Bài kiểm mốc không đòi `BASELINE_TAG` là thẻ phát hành mới
-  nhất: gắn thẻ mới mà quên sinh lại mốc thì bài vẫn so với thẻ cũ và xanh. *Cách tránh:* làm đúng bước
-  "sau khi gắn thẻ, sinh lại mốc" trong `AGENTS.md`.
 
-K3 (mẫu viết tay bỏ `dist/`, `build/`…) và K4 (UTF-16 không BOM) đã sửa - xem CHANGELOG.
+K3 (mẫu viết tay bỏ `dist/`, `build/`…), K4 (UTF-16 không BOM) và K6 (mốc không bị đòi là thẻ mới nhất) đã sửa - xem CHANGELOG.
 
 ## Giới hạn có chủ ý
 

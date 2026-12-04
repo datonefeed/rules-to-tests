@@ -13,6 +13,9 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số theo 
 - **Trên CI, thiếu thẻ mốc là ĐỎ**, không còn bỏ qua. Bỏ qua ở đó là xanh giả: mốc có thể đã bị sửa
   mà không phép kiểm nào chạy. Trên máy, bản sao nông vẫn bỏ qua và nói ra.
 
+- **Mốc phải là thẻ phát hành mới nhất** (K6): bài kiểm hồi quy đỏ từ commit kế sau một thẻ mới mà
+  mốc chưa sinh lại; ở chính commit gắn thẻ thì không đỏ (mốc chỉ sinh được sau khi có thẻ).
+
 ### Sửa
 
 - **File UTF-16 KHÔNG BOM được đọc đúng** ở `rule-lint`, bài kiểm do `new-rule-test` sinh ra, và mẫu

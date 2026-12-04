@@ -94,6 +94,77 @@ test(`luật cấm KHÔNG xanh hơn bản đã phát hành gần nhất (${BASEL
   assert.deepEqual(stale, [], 'ngoại lệ không còn đúng (bản này không còn xanh hơn ở đó) - xoá khỏi forbid-exceptions.json')
 })
 
+/*
+ * Mốc phải là thẻ phát hành MỚI NHẤT (known-issues K6). Gắn thẻ mới mà quên sinh lại mốc thì bài so
+ * vẫn so với thẻ cũ và xanh - đúng thứ bài hồi quy tồn tại để chặn, chỉ lùi một bản.
+ *
+ * Xét thẻ mới nhất mà commit CHA của HEAD với tới được: ở chính commit gắn thẻ, commit cha nằm TRƯỚC
+ * thẻ nên mốc cũ còn hợp lệ (mốc chỉ sinh được SAU khi có thẻ); từ commit kế tiếp trở đi, chưa sinh
+ * lại mốc là đỏ.
+ */
+const semver = (t) => {
+  const m = /^v(\d+)\.(\d+)\.(\d+)$/.exec(t ?? '')
+  return m ? m.slice(1).map(Number) : null
+}
+export function staleBaseline(baselineTag, latestTag) {
+  const a = semver(baselineTag)
+  const b = semver(latestTag)
+  if (!a || !b) return false
+  for (let i = 0; i < 3; i += 1) if (a[i] !== b[i]) return b[i] > a[i]
+  return false
+}
+export function latestReleaseTagBefore(root) {
+  try {
+    return execFileSync('git', ['-C', root, 'describe', '--tags', '--abbrev=0', '--match', 'v[0-9]*', 'HEAD^'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim()
+  } catch {
+    return null
+  }
+}
+
+test('so phiên bản thẻ: mới hơn mới là "mốc cũ"', () => {
+  assert.equal(staleBaseline('v0.3.0', 'v0.3.1'), true)
+  assert.equal(staleBaseline('v0.3.0', 'v0.10.0'), true, 'so theo số, không theo chữ')
+  assert.equal(staleBaseline('v0.3.1', 'v0.3.1'), false)
+  assert.equal(staleBaseline('v0.3.1', 'v0.3.0'), false)
+  assert.equal(staleBaseline('v0.3.0', null), false)
+})
+
+test('mốc cũ bị bắt ở commit SAU thẻ, không bị bắt ở chính commit gắn thẻ (repo tạm)', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'r2t-k6-'))
+  const git = (...a) => execFileSync('git', ['-C', dir, ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] })
+  git('init', '-q')
+  git('config', 'user.email', 'test@example.invalid')
+  git('config', 'user.name', 'test')
+  const commit = (msg) => {
+    writeFileSync(join(dir, 'f.txt'), msg)
+    git('add', '-A')
+    git('commit', '-q', '-m', msg)
+  }
+  commit('a')
+  git('tag', 'v1.0.0')
+  commit('b')
+  commit('c - gắn thẻ ở đây')
+  git('tag', 'v1.1.0')
+  assert.equal(latestReleaseTagBefore(dir), 'v1.0.0', 'ở commit gắn thẻ: commit cha chỉ thấy thẻ cũ')
+  assert.equal(staleBaseline('v1.0.0', latestReleaseTagBefore(dir)), false)
+  commit('d - sau thẻ')
+  assert.equal(latestReleaseTagBefore(dir), 'v1.1.0')
+  assert.equal(staleBaseline('v1.0.0', latestReleaseTagBefore(dir)), true, 'quên sinh lại mốc → đỏ')
+  assert.equal(staleBaseline('v1.1.0', latestReleaseTagBefore(dir)), false, 'đã sinh lại mốc → xanh')
+})
+
+test(`mốc ${BASELINE_TAG} là thẻ phát hành mới nhất trước commit này`, (t) => {
+  if (!requireTag(t)) return
+  const latest = latestReleaseTagBefore(ROOT)
+  assert.ok(
+    !staleBaseline(BASELINE_TAG, latest),
+    `đã có thẻ ${latest} mới hơn mốc ${BASELINE_TAG} - sinh lại mốc: node tests/regression/make-baseline.mjs . ${latest}`
+  )
+})
+
 test('mọi ngoại lệ của bài kiểm hồi quy có lý do kèm ngày', () => {
   const bad = Object.entries(exceptions).filter(([, why]) => !/\d{4}-\d{2}-\d{2}/.test(String(why)))
   assert.deepEqual(bad, [], 'ngoại lệ không có ngày thì không ai rà lại bao giờ')
