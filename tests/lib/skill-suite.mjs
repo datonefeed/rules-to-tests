@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-export const SUITE_VERSION = '18'
+export const SUITE_VERSION = '19'
 
 /**
  * Đang chạy ở nơi SẮP GẮN THẺ (hoặc ĐÃ gắn) không: `main`, một commit có thẻ, hoặc khi đặt
@@ -584,7 +584,8 @@ export function registerSkillMetaTests(cfg) {
     assert.deepEqual(readdirSync(dir).filter((f) => f.endsWith('.md')), [], 'mẫu .md cũ phải thay bằng issue form .yml')
     for (const f of forms) {
       const t = read(join(dir, f))
-      for (const k of ['name:', 'description:', 'body:']) assert.ok(t.includes(k), `${f}: thiếu ${k}`)
+      // Khoá phải nằm ở ĐẦU dòng (cấp cao nhất): chữ "description:" lẫn trong body không được tính.
+      for (const k of ['name', 'description', 'body']) assert.ok(new RegExp(`^${k}:`, 'm').test(t), `${f}: thiếu khoá ${k}: ở cấp cao nhất`)
       const m = t.match(/^labels:\s*\[([^\]]*)\]/m)
       assert.ok(m, `${f}: thiếu dòng labels: [...]`)
       for (const l of m[1].split(',').map((s) => s.trim().replace(/^["']|["']$/g, '')).filter(Boolean)) {
@@ -592,7 +593,13 @@ export function registerSkillMetaTests(cfg) {
       }
     }
     const drafts = read(at('docs', 'issues-draft.md'))
-    const tagged = [...drafts.matchAll(/\*\*Nhãn:\*\*([^\n]*)/g)]
+    // Mỗi việc đánh số (## n.) đủ bốn phần người mới cần: mức, file, tiêu chí xong, nhãn (ít nhất một).
+    for (const sec of drafts.split(/(?=^## )/m).filter((s) => /^## \d+\./.test(s))) {
+      const title = sec.split('\n')[0]
+      for (const k of ['**Mức:**', '**File:**', '**Đạt khi:**']) assert.ok(sec.includes(k), `issues-draft "${title}": thiếu ${k}`)
+      assert.match(sec, /^\*\*Nhãn:\*\*[^\n]*`[^`]+`/m, `issues-draft "${title}": dòng **Nhãn:** phải có ít nhất một nhãn`)
+    }
+    const tagged = [...drafts.matchAll(/^\*\*Nhãn:\*\*([^\n]*)/gm)]
     assert.ok(tagged.length >= 8, `docs/issues-draft.md: cần 8-10 việc có dòng **Nhãn:**, đang có ${tagged.length}`)
     for (const t of tagged) {
       for (const l of [...t[1].matchAll(/`([^`]+)`/g)].map((x) => x[1])) {
