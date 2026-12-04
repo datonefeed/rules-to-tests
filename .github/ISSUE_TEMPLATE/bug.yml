@@ -1,0 +1,43 @@
+name: Báo lỗi
+description: Có gì đó chạy không đúng như tài liệu nói
+labels: ["bug", "needs-repro"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Cảm ơn bạn đã báo. Lỗi bảo mật thì ĐỪNG mở issue công khai - dùng *Security → Report a vulnerability*.
+        Đừng dán link thiết kế của tổ chức bạn, dữ liệu khách hàng hay đường dẫn có tên người dùng.
+  - type: textarea
+    id: what
+    attributes:
+      label: Chuyện gì xảy ra
+      description: Một câu.
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Lệnh đã chạy, dán nguyên văn
+      render: bash
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Kết quả nhận được, dán nguyên văn
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Bạn mong đợi điều gì
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Phiên bản
+      description: "`claude --version`, phiên bản plugin, hệ điều hành, `node --version`"
+    validations:
+      required: true
