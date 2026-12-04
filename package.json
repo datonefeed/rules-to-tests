@@ -1,6 +1,6 @@
 {
   "name": "rules-to-tests",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Biến những luật hay bị quên thành bài kiểm tự động chạy được - luật kiến trúc, luật dữ liệu, luật tài liệu - để vi phạm đỏ ngay trên máy thay vì chờ người soát.",
   "type": "module",
   "scripts": {

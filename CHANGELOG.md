@@ -2,7 +2,7 @@
 
 Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số theo [SemVer](https://semver.org/lang/vi/).
 
-## [Unreleased]
+## [0.3.1] - 2026-12-04
 
 ### Bài kiểm hồi quy luật cấm - mốc đối chiếu được với bản đã phát hành
 
