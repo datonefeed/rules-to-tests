@@ -26,7 +26,8 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số theo 
 ### Bộ kiểm dùng chung (người đóng góp)
 
 - Mục đầu CHANGELOG được là `[Unreleased]` trên nhánh phát triển; trên `main`, thẻ, hoặc khi đặt
-  `RELEASE_CHECK` thì vẫn phải là số bản trùng `plugin.json`.
+  `RELEASE_CHECK` thì vẫn phải là số bản trùng `plugin.json`. Commit đã có thẻ cũng tính là nơi phát hành,
+  và CI chạy cả khi đẩy thẻ `v*`.
 
 ## [0.3.0] - 2026-12-03
 

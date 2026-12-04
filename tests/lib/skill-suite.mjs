@@ -23,22 +23,23 @@ import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-export const SUITE_VERSION = '14'
+export const SUITE_VERSION = '15'
 
 /**
- * Đang chạy ở nơi SẮP GẮN THẺ không: `main`, một thẻ, hoặc khi đặt `RELEASE_CHECK`. Trên CI đọc biến
- * của GitHub Actions (PR chạy trên `refs/pull/…` - nhánh phát triển); trên máy đọc nhánh hiện tại.
- * Không xác định được thì trả `true` - phép kiểm phát hành chặt là mặc định an toàn.
+ * Đang chạy ở nơi SẮP GẮN THẺ (hoặc ĐÃ gắn) không: `main`, một commit có thẻ, hoặc khi đặt
+ * `RELEASE_CHECK`. Trên CI đọc biến của GitHub Actions (PR chạy trên `refs/pull/…` - nhánh phát triển;
+ * CI chạy cả khi đẩy thẻ `v*`); trên máy đọc nhánh hiện tại VÀ thẻ trỏ vào HEAD - bản đầu chỉ đọc tên
+ * nhánh, nên gắn thẻ lên một commit ở nhánh `release/…` mà CHANGELOG còn `[Unreleased]` vẫn xanh (người
+ * kiểm độc lập chỉ ra). Không xác định được thì trả `true` - phép kiểm phát hành chặt là mặc định an toàn.
  */
 export function releaseTarget(root, env = process.env) {
   if (env.RELEASE_CHECK) return true
   if (env.GITHUB_REF) return env.GITHUB_REF === 'refs/heads/main' || env.GITHUB_REF.startsWith('refs/tags/')
+  const git = (...args) =>
+    execFileSync('git', ['-C', root, ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
   try {
-    const branch = execFileSync('git', ['-C', root, 'rev-parse', '--abbrev-ref', 'HEAD'], {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim()
-    return branch === 'main' || branch === 'HEAD'
+    const branch = git('rev-parse', '--abbrev-ref', 'HEAD')
+    return branch === 'main' || branch === 'HEAD' || git('tag', '--points-at', 'HEAD') !== ''
   } catch {
     return true
   }
@@ -391,6 +392,14 @@ export function registerSkillMetaTests(cfg) {
     ]
     for (const [env, want] of cases) assert.equal(releaseTarget(root, env), want, JSON.stringify(env))
     assert.equal(releaseTarget(join(tmpdir(), 'khong-co-kho-git-o-day'), {}), true, 'không xác định được thì phải chặt')
+    /* Trên máy: nhánh phát triển thì được; gắn thẻ lên chính commit đó thì thành nơi phát hành. */
+    const repo = mkdtempSync(join(tmpdir(), 'release-target-'))
+    const git = (...a) => execFileSync('git', ['-C', repo, ...a], { stdio: 'ignore' })
+    git('init', '-q', '-b', 'release/v9.9.9')
+    git('-c', 'user.name=t', '-c', 'user.email=t@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'x')
+    assert.equal(releaseTarget(repo, {}), false, 'nhánh phát triển, chưa thẻ')
+    git('tag', 'v9.9.9')
+    assert.equal(releaseTarget(repo, {}), true, 'HEAD đã có thẻ - [Unreleased] ở đây là thẻ sai')
   })
 
   test('một số version, khai ở đâu cũng phải khớp', () => {

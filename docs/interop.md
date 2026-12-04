@@ -103,8 +103,9 @@ Các dòng của bảng thông tin (`Người duyệt`, `Chạy kiểm`) chỉ �
 `##` đầu tiên, và không trong khối code hay `<!-- -->`.
 
 Bảng nằm trong trích dẫn `>` (GFM vẫn hiện là bảng) được đọc như bảng thường - cả `check-parity` lẫn
-hook (từ v0.3.1; trước đó bị bỏ qua, nên dòng `TODO` trong đó không được đếm). Không đổi version hợp
-đồng: chỉ thêm dòng được đếm, không bớt.
+hook (từ v0.3.1; trước đó bị bỏ qua, nên dòng `TODO` trong đó không được đếm). Khối code hay `<!--` mở
+TRONG trích dẫn đóng khi trích dẫn hết; khối mở NGOÀI trích dẫn thì dòng `> …` bên trong là nội dung của
+khối - như CommonMark. Không đổi version hợp đồng: chỉ thêm dòng được đếm, không bớt.
 
 Một dòng có mã dòng và một ô trạng thái mà **không thuộc bảng nào có cột `Trạng thái`** - thường do
 một dòng trống giữa bảng, hoặc cột đặt tên khác - là LỖI: dòng đó không được đếm, nên không được im.
