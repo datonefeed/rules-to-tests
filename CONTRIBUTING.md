@@ -37,6 +37,9 @@ nói **vì sao**, kèm lần bài kiểm đỏ trước khi sửa nếu có.
 
 ### Quy trình review
 
+0. Trước khi gửi: `npm test` VÀ `claude plugin validate . --profile directory` (cả hai phải qua). Sửa hành vi
+   thì ghi một dòng vào mục `[Unreleased]` của `CHANGELOG.md` (tạo tiểu mục `### Sửa` / `### Thêm` nếu chưa có), và
+   gỡ dòng tương ứng trong `docs/known-issues.md` nếu việc bạn làm trỏ tới nó.
 1. Mở PR vào `main`. CI phải xanh (Linux + Windows × Node 18/20/22, cùng `plugin validate`) - chờ CI chạy XONG.
 2. Thay đổi hành vi phải có bài kiểm, và bài kiểm phải đỏ được: dán lần đỏ vào mô tả PR.
 3. Không thêm phụ thuộc; không đổi hợp đồng file trong `docs/interop.md` mà không nâng version.
@@ -89,13 +92,6 @@ Từ 0.2.0 repo này là một **plugin Claude Code**. Ba luật riêng cho ph�
 
 3. **Hook không bao giờ được chặn.** Không `process.exit(2)`, ở bất kỳ đâu, kể cả nhánh lỗi. Hook
    chạy bằng quyền của người dùng, trong dự án của họ, trên sự kiện họ không gọi. Có bài kiểm canh.
-
-## Trước khi gửi
-
-```bash
-node --test "tests/*.test.mjs"
-claude plugin validate . --profile directory
-```
 
 ## Một chỗ chưa canh được, nói thẳng
 
