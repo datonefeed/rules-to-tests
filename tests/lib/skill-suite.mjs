@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-export const SUITE_VERSION = '15'
+export const SUITE_VERSION = '16'
 
 /**
  * Đang chạy ở nơi SẮP GẮN THẺ (hoặc ĐÃ gắn) không: `main`, một commit có thẻ, hoặc khi đặt
@@ -566,6 +566,30 @@ export function registerSkillMetaTests(cfg) {
       readme.includes(`/plugin install ${pluginName} --marketplace`),
       'thiếu dòng cài một bước mà trình kiểm của plugin directory đòi'
     )
+  })
+
+  /* ------------------------------------------------------- không link artifact */
+
+  /*
+   * Link artifact của claude.ai chỉ mở được với người cùng tổ chức được chia sẻ, nhưng ĐỌC được bởi
+   * bất kỳ ai thấy repo công khai - và nó trỏ tới thiết kế thật của một người dùng thật. Không link nào
+   * có id được nằm trong repo, kể cả ví dụ, benchmark, bài kiểm (bài kiểm dựng link lúc chạy). Mẫu bắt
+   * mọi dạng `claude.ai/…/artifact(s)/<id>`; chữ trơn mô tả dạng link (không id) thì không bị bắt.
+   * Duyệt cả file CHƯA commit: link lỡ dán vào một file nháp thì đỏ trước khi kịp commit.
+   */
+  test('không file nào trong repo chứa link artifact có id', () => {
+    const re = /claude\.ai\/(?:[A-Za-z0-9-]+\/)*artifacts?\/[A-Za-z0-9][A-Za-z0-9_-]{7,}/
+    const hits = []
+    const walk = (dir) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        if (e.name === '.git' || e.name === 'node_modules') continue
+        const p = join(dir, e.name)
+        if (e.isDirectory()) walk(p)
+        else if (e.isFile() && re.test(readFileSync(p, 'latin1'))) hits.push(relative(root, p).replaceAll('\\', '/'))
+      }
+    }
+    walk(root)
+    assert.deepEqual(hits, [], `có link artifact có id trong: ${hits.join(', ')}`)
   })
 
   /* ---------------------------------------- gói tự áp luật một-nguồn-luật cho mình */

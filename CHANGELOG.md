@@ -28,6 +28,8 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số theo 
 - Mục đầu CHANGELOG được là `[Unreleased]` trên nhánh phát triển; trên `main`, thẻ, hoặc khi đặt
   `RELEASE_CHECK` thì vẫn phải là số bản trùng `plugin.json`. Commit đã có thẻ cũng tính là nơi phát hành,
   và CI chạy cả khi đẩy thẻ `v*`.
+- Bộ kiểm dùng chung: không file nào trong repo (kể cả file chưa commit) được chứa link artifact có id -
+  mọi dạng `claude.ai/…/artifact(s)/<id>`. Bài kiểm dựng link lúc chạy.
 - `docs/claude-code-features.md` (sinh từ file dùng chung `tests/lib/feature-usage.mjs`): thêm F57 (đưa link
   artifact được chia sẻ cho Claude đọc - có trong tài liệu) và F58 (tên công cụ đọc artifact - chưa xác nhận).
 
