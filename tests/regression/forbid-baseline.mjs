@@ -5,17 +5,18 @@
  * Bản mới không được XANH hơn mốc này ở ca nào trong `forbid-cases.json`, trừ ca ghi ở
  * `forbid-exceptions.json` (lý do + ngày). Đây là điều kiện phát hành từ v0.3.1.
  *
- * KHI PHÁT HÀNH một bản mới: sau khi gắn thẻ, sinh lại file này từ thẻ vừa phát hành (chép NGUYÊN VĂN
- * các hàm luật cấm của thẻ đó dùng, không viết lại), đổi `BASELINE_TAG`, chạy bài kiểm, và dọn
+ * KHI PHÁT HÀNH một bản mới: sau khi gắn thẻ, sinh lại file này từ thẻ vừa phát hành
+ * (`node tests/regression/make-baseline.mjs . <thẻ>`), chạy bài kiểm, và dọn
  * `forbid-exceptions.json` (ngoại lệ nào không còn đúng thì bài kiểm tự đỏ).
  *
- * Các hàm dưới là bản chép NGUYÊN VĂN của `scripts/rule-lint.mjs` ở thẻ `v0.3.0`. Bài kiểm sinh lại
- * TOÀN BỘ file này từ thẻ thật (`make-baseline.mjs`) và so nguyên văn, khi kho có thẻ (CI lấy đủ lịch
- * sử) - sửa tay bất kỳ dòng nào, kể cả hàm bọc dưới cùng, là bài kiểm đỏ.
+ * Các hàm trong `COPIED` là bản chép NGUYÊN VĂN của `scripts/rule-lint.mjs` ở thẻ `v0.3.0`; hàm bọc
+ * `baselineForbid` dưới cùng là khuôn viết tay trong `make-baseline.mjs`. Khi kho có thẻ (CI lấy đủ lịch
+ * sử, và trên CI thiếu thẻ là ĐỎ), bài kiểm (1) sinh lại TOÀN BỘ file này và so nguyên văn, (2) đối chiếu
+ * `baselineForbid` với `runRules` của chính thẻ trên mọi ca.
  */
 export const BASELINE_TAG = 'v0.3.0'
 
-/** Tên các hàm được chép - bài kiểm đối chiếu đúng danh sách này với thẻ. */
+/** Tên các hàm được chép nguyên văn từ thẻ. */
 export const COPIED = ["forbidViews","stripComments","stripCommentsLexed","decodeSource"]
 
 export function forbidViews(raw, plain, rel) {
@@ -196,7 +197,7 @@ export function decodeSource(buf) {
   return buf.toString('utf8').replace(/^﻿/, '')
 }
 
-/** v0.3.0: đỏ khi mẫu khớp ở BẤT KỲ cách đọc nào của forbidViews - đúng cách checkRule của thẻ làm. */
+/** v0.3.0: đỏ khi mẫu khớp ở BẤT KỲ cách đọc nào của forbidViews - cách checkRule của thẻ làm. */
 export function baselineForbid(buf, file, pattern, flags = '') {
   const raw = decodeSource(buf).replaceAll('\r\n', '\n')
   const plain = buf.toString('utf8').replaceAll('\r\n', '\n')

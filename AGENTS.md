@@ -54,10 +54,10 @@ Phải xanh hết. Bài kiểm chạy bằng Node có sẵn, không cài gì.
 - **Ví dụ trong `examples/loyalty-service/` phải còn nguyên hai vi phạm cài sẵn.** CI có một
   bước `grep` đòi chúng còn đó.
 - **Luật cấm không được xanh hơn bản đã phát hành gần nhất - điều kiện phát hành từ v0.3.1.**
-  `tests/forbid-regression.test.mjs` chạy cả hai bản trên 2052 ca lưu ở `tests/regression/`. Ca cố
-  ý xanh hơn thì khai vào `forbid-exceptions.json` kèm lý do và ngày. Sau mỗi lần gắn thẻ phát hành,
-  thay `tests/regression/forbid-baseline.mjs` bằng luật cấm của chính bản vừa phát hành (chép nguyên
-  văn, đổi `BASELINE_TAG`). Vì sao: trong đợt v0.3.0, ba lần liền một bản sửa "chặt hơn" lại làm luật
+  `tests/forbid-regression.test.mjs` chạy cả hai bản trên hơn 2000 ca lưu ở `tests/regression/`. Ca
+  cố ý xanh hơn thì khai vào `forbid-exceptions.json` kèm lý do và ngày. Sau mỗi lần gắn thẻ phát hành,
+  sinh lại mốc từ thẻ vừa phát hành: `node tests/regression/make-baseline.mjs . <thẻ>` - không sửa tay
+  (bài kiểm so mốc với thẻ thật, và trên CI thiếu thẻ là đỏ). Vì sao: trong đợt v0.3.0, ba lần liền một bản sửa "chặt hơn" lại làm luật
   cấm xanh ở ca mà bản trước đỏ đúng - chỉ phép so hai bản trên tập ca lớn mới thấy.
 - **Phạm vi chống: vi phạm vô tình, không phải cố tình lách** (chèn chú thích, ghép chuỗi…). Ca lách
   cố ý là giới hạn đã khai (`docs/known-issues.md`), không phải lỗi nặng.
