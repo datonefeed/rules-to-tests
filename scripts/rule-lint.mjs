@@ -418,7 +418,7 @@ export function stripCommentsLexed(source) {
 }
 
 /**
- * Đọc nội dung một file thành chuỗi, biết BOM. File UTF-16 (PowerShell, file sinh từ Windows) đọc
+ * Đọc nội dung một file thành chuỗi, biết BOM và nhận UTF-16 không BOM. File UTF-16 (PowerShell, file sinh từ Windows) đọc
  * bằng utf8 ra toàn ký tự rỗng xen giữa, và mọi mẫu dò trượt - một người kiểm độc lập để `eval(`
  * trong một `.ps1` UTF-16 và luật cấm vẫn ĐẠT. Tự chứa vì bài kiểm sinh ra chèn đúng thân hàm này.
  */
@@ -427,6 +427,21 @@ export function decodeSource(buf) {
   if (buf.length >= 2 && buf[0] === 0xfe && buf[1] === 0xff) {
     const body = Buffer.from(buf.subarray(2, 2 + ((buf.length - 2) & ~1)))
     return body.swap16().toString('utf16le')
+  }
+  /* UTF-16 KHÔNG BOM: mã nguồn gần như toàn ký tự ASCII, nên trong UTF-16 cứ một byte lại có một byte
+     rỗng, cùng một phía. Text utf8 không bao giờ chứa byte rỗng. Chỉ xét 4096 byte đầu. */
+  const n = Math.min(buf.length, 4096) & ~1
+  if (n >= 4) {
+    let zeroEven = 0
+    let zeroOdd = 0
+    for (let i = 0; i < n; i += 2) {
+      if (buf[i] === 0) zeroEven += 1
+      if (buf[i + 1] === 0) zeroOdd += 1
+    }
+    const half = n / 2
+    const body = Buffer.from(buf.subarray(0, buf.length & ~1))
+    if (zeroOdd >= half * 0.6 && zeroEven <= half * 0.05) return body.toString('utf16le')
+    if (zeroEven >= half * 0.6 && zeroOdd <= half * 0.05) return body.swap16().toString('utf16le')
   }
   return buf.toString('utf8').replace(/^﻿/, '')
 }

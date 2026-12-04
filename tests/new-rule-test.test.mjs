@@ -306,6 +306,10 @@ test('bài kiểm sinh ra: dò cả bin/ out/ build/, và đọc được file U
   const utf16 = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("$x = db.table('points_ledger')\r\n", 'utf16le')])
   const u = runGeneratedTest({ 'src/ok.js': 'export const a = 1\n', 'src/a.ps1': utf16 }, args)
   assert.ok(u.out.includes('src/a.ps1 ~ cấm'), 'file UTF-16 phải được dò')
+  /* UTF-16 KHÔNG BOM: v0.3.0 đọc bằng utf8 ở cả hai công cụ, mẫu cấm trượt. */
+  const noBom = Buffer.from("$x = db.table('points_ledger')\r\n", 'utf16le')
+  const v = runGeneratedTest({ 'src/ok.js': 'export const a = 1\n', 'src/b.ps1': noBom }, args)
+  assert.ok(v.out.includes('src/b.ps1 ~ cấm'), 'file UTF-16 không BOM phải được dò')
 })
 
 test('bài kiểm sinh ra: đi theo thư mục LIÊN KẾT như rule-lint, kể cả khi đích đã có tên khác', () => {

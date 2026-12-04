@@ -1,6 +1,6 @@
 # Lỗi đã biết - rules-to-tests
 
-Những chỗ đã biết là chưa đúng ở v0.3.0, tìm ra bằng các lượt dùng thử độc lập và hội đồng soát.
+Những chỗ đã biết là chưa đúng, tìm ra bằng các lượt dùng thử độc lập và hội đồng soát.
 Không chỗ nào thuộc loại **nặng** - báo xanh trên thứ hỏng, mất hoặc ghi đè dữ liệu người dùng, hay
 lệnh chính không chạy được. Lỗi nặng thì được sửa trước khi phát hành, không ghi vào đây.
 
@@ -15,7 +15,7 @@ chú thích chèn giữa tên, nhờ luật cấm dò cả bản đã gỡ chú 
 thường, mà công cụ không thấy. Từ v0.3.1, bài kiểm `tests/forbid-regression.test.mjs` là điều kiện phát
 hành: luật cấm của bản mới không được xanh hơn bản đã phát hành gần nhất trên bộ ca lưu trong repo.
 
-## Dự kiến sửa ở 0.3.1
+## Còn mở
 
 - **K1 (nhẹ).** `/rules-to-tests:new` dặn "thiếu `id` thì hỏi người dùng, đừng tự điền", nhưng dưới
   `claude -p` không hỏi được, nên model tự đặt mã (có nói ra). Skill cần một nhánh cho chế độ không
@@ -23,11 +23,15 @@ hành: luật cấm của bản mới không được xanh hơn bản đã phát
 - **K2 (nhẹ).** Mẫu dò model sinh ra có thể rất khó đọc bằng mắt (một lượt thử ra một regex hơn 200
   ký tự với lookbehind lồng nhau). Kiểm ngược vẫn chạy thật và `RULES.md` có giải thích, nhưng người
   sau muốn sửa luật thì gần như phải viết lại. *Cách tránh:* tách thành nhiều mục `forbid` đơn giản.
-- **K3 (nhẹ).** Mẫu viết tay `templates/architecture-rules.test.template.mjs` còn bỏ qua `dist/`,
-  `build/`, `coverage/`, `tmp/` và so ARCH-02 trên bản đã giải mã - lệch với `rule-lint`. *Cách tránh:*
-  sửa danh sách `SKIP_DIRS` trong bản chép về dự án.
-- **K4 (nhẹ).** File UTF-16 KHÔNG có BOM vẫn được đọc như utf8, nên mẫu dò trượt. *Cách tránh:* lưu
-  UTF-8, hoặc UTF-16 có BOM.
+
+- **K5 (nhẹ, bộ kiểm của người đóng góp).** Bài kiểm hồi quy luật cấm để lại trong thư mục tạm của hệ
+  điều hành bản sao `rule-lint.mjs` của thẻ và hơn 2000 file ca mỗi lần chạy, không dọn. *Cách tránh:*
+  dọn thư mục tạm định kỳ.
+- **K6 (nhẹ, bộ kiểm của người đóng góp).** Bài kiểm mốc không đòi `BASELINE_TAG` là thẻ phát hành mới
+  nhất: gắn thẻ mới mà quên sinh lại mốc thì bài vẫn so với thẻ cũ và xanh. *Cách tránh:* làm đúng bước
+  "sau khi gắn thẻ, sinh lại mốc" trong `AGENTS.md`.
+
+K3 (mẫu viết tay bỏ `dist/`, `build/`…) và K4 (UTF-16 không BOM) đã sửa - xem CHANGELOG.
 
 ## Giới hạn có chủ ý
 

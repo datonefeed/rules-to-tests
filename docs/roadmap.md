@@ -14,7 +14,7 @@ Nguyên tắc chung khi hoãn: **thà làm một thứ hẹp mà đúng, còn h�
 | # | Thứ chưa làm | Vì sao hoãn | Dấu hiệu đã tới lúc làm |
 |---|---|---|---|
 | 1 | **Đọc thiết kế bằng bộ phân tích cú pháp (AST)** thay cho mẫu chuỗi | Mẫu chuỗi hỏng theo cách **nhìn thấy được** (dòng lạ trong bảng) chứ không hỏng im lặng. AST đúng hơn nhưng kéo theo một phụ thuộc nặng, và luật số một của gói là không thêm phụ thuộc. | Khi có người chuyển **hàng chục màn mỗi tháng** từ cùng một công cụ, tức chi phí sai của mẫu chuỗi vượt chi phí nuôi một bộ phân tích |
-| 2 | **Pha 4 tự động bằng trình duyệt không giao diện** | Pha 4 tồn tại để **người nhìn thấy** cái mà bảng đã bỏ sót. Tự động hoá nó là biến nó thành một bài kiểm nữa - và bài kiểm chỉ bắt được thứ người viết đã nghĩ tới, đúng cái mà pha này sinh ra để chống | **Đã tới (chốt 2026-12-03):** hướng C dưới đây chụp màn tự động làm bằng chứng cho cổng XONG. Nhìn tận mắt vẫn là việc của Pha 4 - ảnh chụp là sàn, không thay mắt người |
+| 2 | **Pha 4 tự động bằng trình duyệt không giao diện** | Pha 4 tồn tại để **người nhìn thấy** cái mà bảng đã bỏ sót. Tự động hoá nó là biến nó thành một bài kiểm nữa - và bài kiểm chỉ bắt được thứ người viết đã nghĩ tới, đúng cái mà pha này sinh ra để chống | Phần chụp màn làm bằng chứng cho cổng XONG đã chuyển vào hướng C dưới đây (chốt 2026-12-03). Nhìn tận mắt vẫn là việc của Pha 4 - ảnh chụp là sàn, không thay mắt người |
 | 3 | **Nối sâu với công cụ thiết kế qua MCP** | Máy chủ MCP của công cụ thiết kế trả về cây node, không trả về **nghiệp vụ**. Phần đắt nhất của gói là cột "hành vi đúng phải là gì", và cây node không nói được điều đó | Khi nguồn thiết kế bắt đầu kèm mã hành vi đọc được qua MCP, chứ không chỉ hình. Bản Claude Design riêng đóng 2026-12-14 - gói không phụ thuộc MCP của nó; đường file (`.zip` xuất từ Claude) là đường chính |
 | 4 | **Sinh hợp đồng API từ bản thiết kế** | Thiết kế nói màn cần **gì**, không nói máy chủ trả về **thế nào**. Sinh ra một hợp đồng từ nguồn không chứa thông tin đó là bịa, và bịa một cách thuyết phục | Khi nguồn thiết kế khai sẵn hình dạng dữ liệu, không phải chỉ khai chỗ hiển thị |
 | 5 | **Thử phá có chủ đích (chaos)** trên bản dựng | Phải có môi trường chạy thật và dữ liệu thật mới làm được. Gói này cố tình không đụng tới hai thứ đó | Khi dự án đã có môi trường thử dùng được và một bộ dữ liệu bẩn thật |
@@ -26,11 +26,11 @@ Nguyên tắc chung khi hoãn: **thà làm một thứ hẹp mà đúng, còn h�
 
 ---
 
-## Hướng đã chốt: `html-to-code-handoff` từ v0.5 (chốt 2026-12-03)
+## Hướng đã chốt: `html-to-code-handoff` từ v0.4 (chốt 2026-12-03)
 
-Mục này **đã quyết sẽ làm**, khác với bảng "Hoãn" ở trên. Chưa có dòng code nào cho nó. Mọi tính
-năng Claude Code mà một mục cần phải được **xác nhận trong tài liệu chính thức trước khi làm** - mục
-nào chưa xác nhận được thì không làm phần đó, theo đúng luật của repo.
+Mục này **đã quyết sẽ làm**, khác với bảng "Hoãn" ở trên. Mọi tính năng Claude Code mà một mục cần
+phải được **xác nhận trong tài liệu chính thức trước khi làm** - mục nào chưa xác nhận được thì không
+làm phần đó, theo đúng luật của repo.
 
 **Bối cảnh nguồn thiết kế.** Bản Claude Design riêng (claude.ai/design) đóng ngày 2026-12-14 và
 chuyển vào Claude dưới dạng artifact ([bài hỗ trợ](https://support.claude.com/en/articles/17440474)).
@@ -43,13 +43,16 @@ Gói **không** phụ thuộc máy chủ MCP của bản riêng đó. Hai đư�
   xác nhận trước khi dựa vào nó. Link chỉ mở được bởi người cùng tổ chức đã được chia sẻ, nên **không
   link artifact nào được nằm trong repo công khai**, kể cả ví dụ và benchmark; CI dùng bản `.zip`.
 
-**Thứ tự:** 8 → 10 → 7 → 3 → C → 4 → 5 → 2 → 1 → 6 → 9 → 11. Cổng duyệt (8), tự kích hoạt khi bàn
-giao (10), nguồn link (7) và sổ quyết định (3) là cửa vào và nền của `build` - từ khi thiết kế chuyển
-vào Claude, bàn giao bằng link là đường người dùng thật đi. Có `build` rồi mới có thứ để dựng lại
-theo phần đổi, báo cáo, chạy cả thư mục và so với thiết kế; tối ưu model, Figma và việc mời cộng đồng
-đi sau cùng.
+**Thứ tự:**
 
-### C. Lệnh `/html-to-code-handoff:build` - v0.5, sau benchmark Pha 2
+- **v0.4:** 7 (nguồn là link artifact) và 10 (tự kích hoạt khi bàn giao). Từ khi thiết kế chuyển vào
+  Claude, bàn giao bằng link là đường người dùng thật đi - nhận được link và nhận ra câu lệnh bàn
+  giao là cửa vào của mọi thứ còn lại.
+- **v0.5 trở đi:** 8 → 3 → C → 4 → 5 → 2 → 1 → 6 → 9 → 11. Cổng duyệt (8) và sổ quyết định (3) là nền
+  của `build` (C). Có `build` rồi mới có thứ để dựng lại theo phần đổi, báo cáo, chạy cả thư mục và so
+  với thiết kế; tối ưu model, Figma và việc mời cộng đồng đi sau cùng.
+
+### C. Lệnh `/html-to-code-handoff:build` - sau benchmark
 
 - **Mô tả:** quét → câu hỏi nghiệp vụ gom vào `QUYET-DINH.md` → dựng → vai khác chấm → tự sửa → chụp
   màn từng trạng thái → cổng **XONG** do script quyết, không do model tự khai.
@@ -60,7 +63,7 @@ theo phần đổi, báo cáo, chạy cả thư mục và so với thiết kế;
     danh sách - không hạ tiêu chuẩn để qua.
   - Chỉ được ghi "tự động, chuẩn chỉ" vào README khi **kịch bản D** của benchmark đạt **0 lần tuyên bố
     xong khi còn thiếu**, trên màn có bẫy MỚI mà agent không được xem đáp án.
-- **Phụ thuộc:** benchmark Pha 2 (kịch bản A làm mốc, màn có bẫy làm bài nghiệm thu); mục 8, 10, 7, 3.
+- **Phụ thuộc:** benchmark (kịch bản A làm mốc, màn có bẫy làm bài nghiệm thu); mục 7, 10, 8, 3.
 - **Cần xác nhận trong tài liệu Claude Code:** cách điều khiển trình duyệt để chụp màn (trình duyệt
   tích hợp, Claude in Chrome, hay Playwright của chính dự án) và cái nào dùng được khi chạy `claude -p`.
 
@@ -114,7 +117,7 @@ theo phần đổi, báo cáo, chạy cả thư mục và so với thiết kế;
 
 - **Mô tả:** điền bảng dùng model nhỏ, dựng dùng model vừa, chấm dùng model mạnh nhất; mỗi lần chạy
   có trần chi phí.
-- **Phụ thuộc:** C; số đo chi phí từ benchmark Pha 2.
+- **Phụ thuộc:** C; số đo chi phí từ benchmark.
 - **Cần xác nhận:** khoá chọn model trong frontmatter skill / agent; cách đo hoặc chặn chi phí một
   lượt chạy.
 
@@ -170,16 +173,13 @@ theo phần đổi, báo cáo, chạy cả thư mục và so với thiết kế;
 
 ---
 
-## Đã làm ở v0.3.0, ghi lại để khỏi hỏi lại
+## Đã quyết KHÔNG làm
 
-| Thứ | Trạng thái |
+| Thứ | Vì sao |
 |---|---|
-| Hợp đồng file có version giữa ba plugin | xong - `docs/interop.md` |
-| Gợi ý chéo giữa ba plugin, **một dòng, tắt được** | xong - không plugin nào tự gọi plugin khác |
-| Repo marketplace chung | xong - `claude-plugins`, trỏ tới ba repo riêng |
-| Mã truy vết `@parity: BEH-xx` | xong - tuỳ chọn, `check-parity.mjs --trace` |
-| README tiếng Anh + bản tiếng Việt | xong |
-| Nguồn thiết kế qua MCP | **không làm** - bản Claude Design riêng đóng 2026-12-14; lấy thiết kế bằng file `.zip` xuất từ Claude, xem mục "Hướng đã chốt" |
+| Nguồn thiết kế qua MCP của bản Claude Design riêng | Bản đó đóng 2026-12-14; lấy thiết kế bằng file `.zip` xuất từ Claude, hoặc link artifact (mục 7) |
+
+Những gì đã có trong từng bản phát hành: xem `CHANGELOG.md`.
 
 ---
 

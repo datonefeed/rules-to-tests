@@ -1,4 +1,3 @@
 {
-  "$comment": "Ca mà luật cấm của bản mới CỐ Ý xanh hơn bản đã phát hành gần nhất. Mỗi mục: mã ca -> lý do kèm ngày. Ngoại lệ không còn đúng thì bài kiểm tự đỏ - dọn nó đi.",
-  "c3964:docs/a.md": "Markdown chỉ gỡ <!-- -->; eval/**/( trong một khối code của .md là cố tình lách bằng chú thích - ngoài phạm vi chống của rule-lint (chống vi phạm vô tình) - 2026-12-04"
+  "$comment": "Ca mà luật cấm của bản mới CỐ Ý xanh hơn bản đã phát hành gần nhất. Mỗi mục: mã ca -> lý do kèm ngày. Ngoại lệ không còn đúng thì bài kiểm tự đỏ - dọn nó đi. (Mốc v0.3.0: chưa có ngoại lệ nào. Ngoại lệ md của mốc v0.2.0 đã được dọn khi nâng mốc, 2026-12-04.)"
 }
