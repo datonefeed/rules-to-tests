@@ -19,7 +19,9 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { forbidViews, decodeSource } from '../scripts/rule-lint.mjs'
-import { BASELINE_TAG, stripComments as baselineStrip, baselineForbid } from './regression/forbid-baseline.mjs'
+import * as baseline from './regression/forbid-baseline.mjs'
+
+const { BASELINE_TAG, COPIED, baselineForbid } = baseline
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const DATA = join(ROOT, 'tests', 'regression')
@@ -40,7 +42,7 @@ function greenerThanBaseline() {
   for (const c of cases) {
     const buf = c.base64 !== undefined ? Buffer.from(c.base64, 'base64') : Buffer.from(c.text, 'utf8')
     for (const f of c.forbid) {
-      if (baselineForbid(buf, f.pattern, f.flags) && !currentForbid(buf, c.file, f.pattern, f.flags)) out.add(c.id)
+      if (baselineForbid(buf, c.file, f.pattern, f.flags) && !currentForbid(buf, c.file, f.pattern, f.flags)) out.add(c.id)
     }
   }
   return out
@@ -76,8 +78,14 @@ test('mốc so sánh là bản chép NGUYÊN VĂN của bản đã phát hành (
     t.skip(`kho không có thẻ ${BASELINE_TAG} (bản sao nông) - không đối chiếu được`)
     return
   }
-  assert.ok(
-    tagged.replaceAll('\r\n', '\n').includes(baselineStrip.toString()),
-    `tests/regression/forbid-baseline.mjs không còn khớp nguyên văn với ${BASELINE_TAG} - mốc so sánh bị sửa tay`
+  /* Đối chiếu MỌI hàm được chép - mốc v0.3.0 dò năm cách đọc qua bốn hàm, sửa tay một hàm nào cũng
+     làm mốc lệch khỏi bản đã phát hành. */
+  assert.ok(COPIED.length > 0, 'mốc không khai hàm nào được chép')
+  const text = tagged.replaceAll('\r\n', '\n')
+  const drifted = COPIED.filter((n) => typeof baseline[n] !== 'function' || !text.includes(baseline[n].toString()))
+  assert.deepEqual(
+    drifted,
+    [],
+    `tests/regression/forbid-baseline.mjs không còn khớp nguyên văn với ${BASELINE_TAG} ở các hàm trên - mốc bị sửa tay`
   )
 })
