@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-export const SUITE_VERSION = '19'
+export const SUITE_VERSION = '20'
 
 /**
  * Đang chạy ở nơi SẮP GẮN THẺ (hoặc ĐÃ gắn) không: `main`, một commit có thẻ, hoặc khi đặt
@@ -1049,6 +1049,10 @@ export function registerSkillMetaTests(cfg) {
             const src = read(at(ref[1]))
             assert.ok(!/\bdecision\b/.test(src), `${ref[1]}: hook UserPromptSubmit không được chặn (không "decision")`)
             assert.ok(!/systemMessage/.test(src), `${ref[1]}: hook UserPromptSubmit chỉ chèn ngữ cảnh, không nhắn người dùng`)
+            /* `{"continue": false}` (kèm `stopReason`) cũng dừng xử lý lời nhắn mà không cần chữ `decision` - kiểm độc lập
+               v0.4 chỉ ra. Dò khoá đối tượng `continue:` (câu lệnh `continue` trong vòng lặp không có dấu hai chấm). */
+            assert.ok(!/["']?\bcontinue\b["']?\s*:/.test(src), `${ref[1]}: hook UserPromptSubmit không được dừng lời nhắn (không khoá "continue")`)
+            assert.ok(!/\bstopReason\b/.test(src), `${ref[1]}: hook UserPromptSubmit không được dừng lời nhắn (không "stopReason")`)
           } else {
             assert.ok(
               /systemMessage/.test(read(at(ref[1]))),
