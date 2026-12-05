@@ -14,7 +14,8 @@
 
 # rules-to-tests
 
-**Luật bị quên lần thứ ba thì đừng viết lại - biến nó thành thứ đỏ được.**
+**Luật bị quên lần thứ ba thì đừng viết lại - biến nó thành thứ đỏ được.** Một plugin Claude Code biến luật đó thành
+một phép kiểm CI của bạn chạy - không phụ thuộc gì thêm.
 
 ---
 

@@ -12,7 +12,8 @@
 
 # rules-to-tests
 
-**A rule broken for the third time should stop being written down and start being red.**
+**A rule broken for the third time should stop being written down and start being red.** A Claude Code plugin that
+turns such a rule into a check your CI runs - with zero dependencies.
 
 > **Demo GIF — not recorded yet.** Record a 15–20 second clip following
 > [docs/demo-script.md](docs/demo-script.md), save it as `assets/demo.gif`, and replace this
