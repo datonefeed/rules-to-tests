@@ -2,6 +2,38 @@
 
 Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số theo [SemVer](https://semver.org/lang/vi/).
 
+## [Unreleased]
+
+### Đổi
+
+- README: thêm mục "Benchmark" nói thẳng gói này chưa có benchmark (README không đưa con số nào về mức giúp được); dòng
+  html-to-code-handoff trong bảng "bộ ba" mô tả theo định vị mới.
+
+### Cho người đóng góp
+
+- `CONTRIBUTING.md` mở đầu bằng "Bắt đầu trong 5 phút": `npm test` (dưới 1 phút, đã đo), `claude --plugin-dir .`, hình
+  cấu trúc, cách thêm ví dụ / luật / mẫu, quy ước commit, quy trình review.
+- Issue form dạng YAML (`.github/ISSUE_TEMPLATE/*.yml`) thay mẫu `.md`; `.github/CODEOWNERS`; `docs/labels.md`;
+  `docs/issues-draft.md` 8-10 việc có nhãn; `docs/discussions-draft.md` ba bài mở đầu. Bộ kiểm dùng chung (từ v18; bản phát hành dùng v20) canh
+  nhãn trong form / việc nháp phải có trong `docs/labels.md`.
+
+### Bài kiểm hồi quy luật cấm
+
+- **Mốc phải là thẻ phát hành mới nhất** (K6): bài kiểm hồi quy đỏ từ commit kế sau một thẻ mới mà
+  mốc chưa sinh lại; ở chính commit gắn thẻ thì không đỏ (mốc chỉ sinh được sau khi có thẻ).
+
+### Bộ kiểm dùng chung (người đóng góp)
+
+- Bộ kiểm dùng chung (v17, v20): hook `UserPromptSubmit` không được chặn (không `decision`, không khoá `continue`,
+  không `stopReason` - hai khoá sau thêm ở v20 sau kiểm độc lập v0.4) và không nhắn người dùng
+  (chỉ chèn ngữ cảnh); hook khác vẫn phải nói qua thông báo hệ thống. Bảng tính năng thêm F59 (stdout của hook
+  `UserPromptSubmit` vào ngữ cảnh của Claude - có trong tài liệu hooks).
+- Bộ kiểm dùng chung: không file nào trong repo (kể cả file chưa commit) được chứa link artifact có id -
+  dạng thường gặp `claude.ai/…/artifact(s)/<id>`. Bài kiểm dựng link lúc chạy. Dạng lạ (host viết hoa, `%2F`, file
+  UTF-16) không bắt được - xem `docs/known-issues.md`.
+- `docs/claude-code-features.md` (sinh từ file dùng chung `tests/lib/feature-usage.mjs`): thêm F57 (đưa link
+  artifact được chia sẻ cho Claude đọc - có trong tài liệu) và F58 (tên công cụ đọc artifact - chưa xác nhận).
+
 ## [0.3.1] - 2026-12-04
 
 ### Bài kiểm hồi quy luật cấm - mốc đối chiếu được với bản đã phát hành
@@ -310,7 +342,7 @@ SKILL.md ở gốc.
   thừa làm **hỏng hẳn** lượt tải lên chứ không bị bỏ qua.
 - `evals/` - 5 ca chấm plugin theo khuôn `claude plugin eval`: 4 ca **nên** kích hoạt, 1 ca
   **không nên**.
-- `docs/claude-code-features.md` - 56 tính năng Claude Code, mỗi dòng ghi có trong tài liệu chính
+- `docs/claude-code-features.md` - bảng tính năng Claude Code, mỗi dòng ghi có trong tài liệu chính
   thức hay **chưa xác nhận**, phiên bản tối thiểu, và dùng ở đâu trong repo. Tính năng chưa xác
   nhận thì **không dùng** - có một bài kiểm canh đúng điều đó.
 - `.claude-plugin/icon.png` - sinh bằng `zlib` có sẵn của Node, không kéo thư viện ảnh.

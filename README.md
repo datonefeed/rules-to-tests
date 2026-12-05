@@ -12,7 +12,8 @@
 
 # rules-to-tests
 
-**A rule broken for the third time should stop being written down and start being red.**
+**A rule broken for the third time should stop being written down and start being red.** A Claude Code plugin that
+turns such a rule into a check your CI runs - with zero dependencies.
 
 > **Demo GIF — not recorded yet.** Record a 15–20 second clip following
 > [docs/demo-script.md](docs/demo-script.md), save it as `assets/demo.gif`, and replace this
@@ -53,7 +54,7 @@ Four checkable shapes, and only four:
 | **threshold** | a pointer rule file stays under 10 lines |
 
 A rule that needs *intent* to judge ("name things clearly") is not on this list, on purpose.
-Nailing those down produces false alarms, and false alarms get switched off in the first week.
+Nailing those down produces false alarms, and false alarms tend to get switched off.
 
 ## The part that actually matters
 
@@ -104,6 +105,21 @@ claude --plugin-dir ./rules-to-tests
 
 Needs Node 18 or newer. No npm install.
 
+### "Host key verification failed" when installing or updating
+
+Claude Code fetches the plugin with git. It tries SSH first and falls back to HTTPS when SSH fails -
+but not when your machine has never seen GitHub's SSH host key: then it stops at
+`No ED25519 host key is known for github.com … Host key verification failed`. Add the key once,
+after checking its fingerprint against GitHub's official page ("GitHub's SSH key fingerprints"):
+
+```bash
+ssh-keyscan -t ed25519 github.com > github.key
+ssh-keygen -lf github.key        # must print the ED25519 fingerprint published by GitHub
+cat github.key >> ~/.ssh/known_hosts
+```
+
+Do not add the key if the fingerprint differs. Then run the install or `claude plugin update` again.
+
 ## Quick start
 
 There is a worked exercise in [`examples/loyalty-service/`](examples/loyalty-service/): two rules
@@ -126,6 +142,13 @@ That last one caught a brand-new script during v0.3 development, on its first ru
 decoration: before v0.3 this repo had **no** `rules.json`, which an independent reviewer called
 "a hook that is clinically dead at home".
 
+## Benchmark
+
+There is no benchmark for rules-to-tests yet, so this README makes no measured claim about how much it helps. What backs the
+behaviour described here is the test suite (`node --test "tests/*.test.mjs"`, no Claude, no network). The one plugin in
+the trio with a measured benchmark is html-to-code-handoff - see its
+[`benchmarks/`](https://github.com/datonefeed/html-to-code-handoff/tree/main/benchmarks).
+
 ## Part of a trio
 
 Three plugins that each run alone and connect through **versioned files**, never by calling each
@@ -144,7 +167,7 @@ other:
 
 | Repo | Use it when |
 |---|---|
-| [html-to-code-handoff](https://github.com/datonefeed/html-to-code-handoff) | A design has to become code and nothing may be dropped quietly |
+| [html-to-code-handoff](https://github.com/datonefeed/html-to-code-handoff) | A design has to become code, and every gap - including places where the design contradicts itself - must reach a person instead of being settled quietly |
 | **rules-to-tests** (this one) | The same mistake keeps coming back and writing it down again has stopped working |
 | [ai-rules-setup](https://github.com/datonefeed/ai-rules-setup) | Agent rules have sprawled, or two rule files have drifted apart |
 
@@ -163,7 +186,7 @@ three repos. Install all three: [datonefeed/claude-plugins](https://github.com/d
 
 The most common reason a project runs no tests in CI is *"our tests need a seeded database"*. That
 is true **only of functional tests**. Architecture rules read source files, run in seconds, and
-need nothing — and they catch the class of mistake people forget most.
+need nothing — and they catch a class of mistake people forget often.
 
 [references/ci-without-db.md](references/ci-without-db.md) ·
 [templates/ci.template.yml](templates/ci.template.yml)
@@ -201,7 +224,7 @@ Turn it off: `/plugin disable rules-to-tests`, or delete `hooks/hooks.json` from
 - `claude plugin eval` ships with 5 cases but **has never been run**; see `CHANGELOG.md`.
 
 **Non-interactive runs (`claude -p`, CI, one agent calling another).** Nobody is there to approve
-anything, so three things behave differently - measured, not assumed, by an independent trial run:
+anything, so three things behave differently - seen in independent trial runs (CHANGELOG), not assumed:
 
 - **Writing files is refused by default.** `new` writes into your project. Run with `--permission-mode acceptEdits`, or
   approve interactively. This plugin deliberately does **not** pre-grant `Write` or `Edit`: that

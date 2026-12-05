@@ -1,0 +1,24 @@
+name: Đề xuất
+description: Thêm hoặc đổi một hành vi
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Vấn đề bạn gặp
+      description: Chuyện gì đã xảy ra thật (không phải giải pháp). Có ví dụ cụ thể thì tốt nhất.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Bạn đề xuất gì
+    validations:
+      required: true
+  - type: textarea
+    id: test
+    attributes:
+      label: Bài kiểm nào sẽ đỏ nếu đề xuất này bị làm sai?
+      description: Luật của repo - thêm hành vi là thêm bài kiểm, và bài kiểm phải đỏ được.
+    validations:
+      required: false

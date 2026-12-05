@@ -32,6 +32,9 @@ Mục này **đã quyết sẽ làm**, khác với bảng "Hoãn" ở trên. M�
 phải được **xác nhận trong tài liệu chính thức trước khi làm** - mục nào chưa xác nhận được thì không
 làm phần đó, theo đúng luật của repo.
 
+**Đã có từ v0.4:** mục 7 (nguồn là link artifact - đường thử nghiệm), 10 (tự kích hoạt khi bàn giao) và 12 (chế độ nhẹ
+cho màn nhỏ). Các mục đó giữ lại dưới đây để thấy lý do ban đầu; hành vi thật xem `CHANGELOG.md` của html-to-code-handoff.
+
 **Bối cảnh nguồn thiết kế.** Bản Claude Design riêng (claude.ai/design) đóng ngày 2026-12-14 và
 chuyển vào Claude dưới dạng artifact ([bài hỗ trợ](https://support.claude.com/en/articles/17440474)).
 Gói **không** phụ thuộc máy chủ MCP của bản riêng đó. Hai đường lấy thiết kế, không cần MCP:
@@ -172,6 +175,16 @@ Gói **không** phụ thuộc máy chủ MCP của bản riêng đó. Hai đư�
 - **Cần xác nhận:** không cần tính năng mới.
 
 ---
+
+### 12. Chế độ nhẹ cho màn nhỏ
+
+- **Mô tả:** màn nhỏ (ít hành vi) đi một đường ngắn hơn: `scan` + bảng đối chiếu có người duyệt + một lượt tự đối
+  chiếu khi dựng, KHÔNG mở vai chấm riêng và không lặp lại toàn bộ quy trình - để giảm token.
+- **Vì sao:** benchmark chạy thử trên hai màn nhỏ (n = 1 mỗi màn): quy trình đủ tốn ~8 lần token so với không dùng
+  plugin mà chưa bắt thêm chỗ thiếu nào (`benchmarks/results/pilot.md`).
+- **Phụ thuộc:** số đo từ benchmark - ngưỡng "màn nhỏ" chọn theo số đo, không chọn theo cảm giác.
+- **Cần giữ:** cổng người duyệt bảng và câu "chưa xong" khi còn dòng chưa đối chiếu - chế độ nhẹ chỉ bớt bước tốn
+  token, không bớt chỗ dừng cho người.
 
 ## Đã quyết KHÔNG làm
 

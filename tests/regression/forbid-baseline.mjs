@@ -9,12 +9,12 @@
  * (`node tests/regression/make-baseline.mjs . <thẻ>`), chạy bài kiểm, và dọn
  * `forbid-exceptions.json` (ngoại lệ nào không còn đúng thì bài kiểm tự đỏ).
  *
- * Các hàm trong `COPIED` là bản chép NGUYÊN VĂN của `scripts/rule-lint.mjs` ở thẻ `v0.3.0`; hàm bọc
+ * Các hàm trong `COPIED` là bản chép NGUYÊN VĂN của `scripts/rule-lint.mjs` ở thẻ `v0.3.1`; hàm bọc
  * `baselineForbid` dưới cùng là khuôn viết tay trong `make-baseline.mjs`. Khi kho có thẻ (CI lấy đủ lịch
  * sử, và trên CI thiếu thẻ là ĐỎ), bài kiểm (1) sinh lại TOÀN BỘ file này và so nguyên văn, (2) đối chiếu
  * `baselineForbid` với `runRules` của chính thẻ trên mọi ca.
  */
-export const BASELINE_TAG = 'v0.3.0'
+export const BASELINE_TAG = 'v0.3.1'
 
 /** Tên các hàm được chép nguyên văn từ thẻ. */
 export const COPIED = ["forbidViews","stripComments","stripCommentsLexed","decodeSource"]
@@ -194,10 +194,25 @@ export function decodeSource(buf) {
     const body = Buffer.from(buf.subarray(2, 2 + ((buf.length - 2) & ~1)))
     return body.swap16().toString('utf16le')
   }
+  /* UTF-16 KHÔNG BOM: mã nguồn gần như toàn ký tự ASCII, nên trong UTF-16 cứ một byte lại có một byte
+     rỗng, cùng một phía. Text utf8 không bao giờ chứa byte rỗng. Chỉ xét 4096 byte đầu. */
+  const n = Math.min(buf.length, 4096) & ~1
+  if (n >= 4) {
+    let zeroEven = 0
+    let zeroOdd = 0
+    for (let i = 0; i < n; i += 2) {
+      if (buf[i] === 0) zeroEven += 1
+      if (buf[i + 1] === 0) zeroOdd += 1
+    }
+    const half = n / 2
+    const body = Buffer.from(buf.subarray(0, buf.length & ~1))
+    if (zeroOdd >= half * 0.6 && zeroEven <= half * 0.05) return body.toString('utf16le')
+    if (zeroEven >= half * 0.6 && zeroOdd <= half * 0.05) return body.swap16().toString('utf16le')
+  }
   return buf.toString('utf8').replace(/^﻿/, '')
 }
 
-/** v0.3.0: đỏ khi mẫu khớp ở BẤT KỲ cách đọc nào của forbidViews - cách checkRule của thẻ làm. */
+/** v0.3.1: đỏ khi mẫu khớp ở BẤT KỲ cách đọc nào của forbidViews - cách checkRule của thẻ làm. */
 export function baselineForbid(buf, file, pattern, flags = '') {
   const raw = decodeSource(buf).replaceAll('\r\n', '\n')
   const plain = buf.toString('utf8').replaceAll('\r\n', '\n')

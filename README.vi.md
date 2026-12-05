@@ -14,7 +14,8 @@
 
 # rules-to-tests
 
-**Luật bị quên lần thứ ba thì đừng viết lại - biến nó thành thứ đỏ được.**
+**Luật bị quên lần thứ ba thì đừng viết lại - biến nó thành thứ đỏ được.** Một plugin Claude Code biến luật đó thành
+một phép kiểm CI của bạn chạy - không phụ thuộc gì thêm.
 
 ---
 
@@ -105,6 +106,22 @@ node scripts/rule-lint.mjs
 node scripts/new-rule-test.mjs --id ARCH-01 --title "…" --why "…" --files "src/**/*.js" --forbid "…"
 ```
 
+
+### Lỗi "Host key verification failed" khi cài hoặc cập nhật
+
+Claude Code tải plugin bằng git: thử SSH trước, SSH hỏng thì tự lùi sang HTTPS - **trừ khi** máy chưa
+từng biết khoá host SSH của GitHub: khi đó nó dừng hẳn ở
+`No ED25519 host key is known for github.com … Host key verification failed`. Thêm khoá một lần, sau
+khi so dấu vân tay với trang chính thức của GitHub ("GitHub's SSH key fingerprints"):
+
+```bash
+ssh-keyscan -t ed25519 github.com > github.key
+ssh-keygen -lf github.key        # phải in đúng dấu vân tay ED25519 GitHub công bố
+cat github.key >> ~/.ssh/known_hosts
+```
+
+Dấu vân tay khác thì KHÔNG thêm. Rồi chạy lại lệnh cài hoặc `claude plugin update`.
+
 ---
 
 ## Bắt đầu nhanh
@@ -180,7 +197,7 @@ node "${CLAUDE_PLUGIN_ROOT}/hooks/rule-lint-warning.mjs"
 | Khi bộ luật xanh | im luôn - nó chỉ nói khi có vi phạm |
 | Tắt thế nào | đổi tên `rules.json`, hoặc tắt cả plugin bằng `/plugin disable` |
 
-Một hook chặn lượt trả lời vì một luật kiến trúc là một hook sẽ bị gỡ trong tuần đầu. Nhắc ngay lúc
+Một hook chặn lượt trả lời vì một luật kiến trúc là một hook dễ bị gỡ sớm. Nhắc ngay lúc
 vừa sửa xong thì rẻ hơn nhiều so với lúc CI đỏ, mà lại không cản ai.
 
 Vì sao không ship ở trạng thái tắt: hook của plugin chạy ngay khi plugin được bật, và tài liệu nói
@@ -245,7 +262,7 @@ Vài giới hạn nhỏ hơn:
   "đạt" - đó là lý do bước kiểm ngược là bắt buộc.
 
 **Chạy không tương tác (`claude -p`, CI, agent gọi agent).** Không ai ở đó để duyệt gì, nên ba thứ
-khác đi - đã đo bằng một lượt dùng thử độc lập, không phải đoán:
+khác đi - thấy ở các lượt dùng thử độc lập (CHANGELOG), không phải đoán:
 
 - **Ghi file mặc định bị từ chối.** `new` ghi vào dự án của bạn. Chạy với `--permission-mode acceptEdits`, hoặc duyệt
   trong phiên tương tác. Gói **cố ý không** khai sẵn `Write` hay `Edit`: làm vậy là cho plugin ghi
@@ -284,6 +301,13 @@ Người phá và người vá phải là hai vai.
 
 ---
 
+## Benchmark
+
+rules-to-tests chưa có benchmark, nên README này không đưa ra con số nào về việc gói giúp được bao nhiêu. Thứ đứng sau các hành vi
+mô tả ở đây là bộ bài kiểm (`node --test "tests/*.test.mjs"`, không cần Claude, không cần mạng). Trong bộ ba, gói duy nhất
+có benchmark đã đo là html-to-code-handoff - xem
+[`benchmarks/`](https://github.com/datonefeed/html-to-code-handoff/tree/main/benchmarks).
+
 ## Bộ ba
 
 Ba plugin, mỗi cái **chạy đủ một mình**, nối nhau bằng **file có version** chứ không gọi nhau:
@@ -301,7 +325,7 @@ Ba plugin, mỗi cái **chạy đủ một mình**, nối nhau bằng **file có
 
 | Repo | Dùng khi |
 |---|---|
-| [html-to-code-handoff](https://github.com/datonefeed/html-to-code-handoff) | một bản thiết kế phải thành code mà không được rơi mất gì |
+| [html-to-code-handoff](https://github.com/datonefeed/html-to-code-handoff) | một bản thiết kế phải thành code, và mọi chỗ hở - kể cả chỗ bản thiết kế tự mâu thuẫn - phải tới tay người quyết thay vì bị tự chọn im lặng |
 | **rules-to-tests** (repo này) | cùng một lỗi quay lại mãi, và viết vào tài liệu thêm lần nữa đã hết tác dụng |
 | [ai-rules-setup](https://github.com/datonefeed/ai-rules-setup) | luật cho agent đã phình to, hoặc hai file luật đã lệch nhau |
 
