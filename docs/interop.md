@@ -113,8 +113,10 @@ Vì sao nằm trong bảng: bỏ một lớp soát là quyết định của ng�
 dựng tự cắt bước chấm bài mình - đúng điều gói sinh ra để chặn.
 
 Các dòng của bảng thông tin (`Người duyệt`, `Chạy kiểm`, `Quy trình`) chỉ được đọc ở **phần đầu file**, trước mục
-`##` đầu tiên, và không trong khối code hay `<!-- -->`. Bảng thông tin nằm trong trích dẫn `>` được đọc như bảng thường,
-`\|` là gạch đứng trong ô, nhãn so ở dạng NFC (từ v0.4).
+`##` đầu tiên, và không trong khối code (rào hay thụt lề), `<pre>` hay `<!-- -->`. Bảng thông tin nằm trong trích dẫn `>`
+được đọc như bảng thường, `\|` là gạch đứng trong ô, nhãn so ở dạng NFC và bỏ dấu hai chấm cuối (từ v0.4). Dòng không mở
+bằng `|` chỉ được đọc khi nằm liền trong một bảng đang mở, như GFM - một câu văn có gạch đứng đứng riêng không phải dòng
+bảng.
 
 Bảng nằm trong trích dẫn `>` (GFM vẫn hiện là bảng) được đọc như bảng thường - cả `check-parity` lẫn
 hook (từ v0.3.1; trước đó bị bỏ qua, nên dòng `TODO` trong đó không được đếm). Khối code hay `<!--` mở

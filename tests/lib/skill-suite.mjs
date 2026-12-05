@@ -1050,8 +1050,12 @@ export function registerSkillMetaTests(cfg) {
             assert.ok(!/\bdecision\b/.test(src), `${ref[1]}: hook UserPromptSubmit không được chặn (không "decision")`)
             assert.ok(!/systemMessage/.test(src), `${ref[1]}: hook UserPromptSubmit chỉ chèn ngữ cảnh, không nhắn người dùng`)
             /* `{"continue": false}` (kèm `stopReason`) cũng dừng xử lý lời nhắn mà không cần chữ `decision` - kiểm độc lập
-               v0.4 chỉ ra. Dò khoá đối tượng `continue:` (câu lệnh `continue` trong vòng lặp không có dấu hai chấm). */
-            assert.ok(!/["']?\bcontinue\b["']?\s*:/.test(src), `${ref[1]}: hook UserPromptSubmit không được dừng lời nhắn (không khoá "continue")`)
+               v0.4 chỉ ra. Dò khoá `continue` ở mọi dạng viết: `continue:`, `"continue"`, `['continue']`, `o.continue =`
+               (câu lệnh `continue` trong vòng lặp không có dấu nháy, dấu chấm đứng trước, hay `:` / `=` theo sau). */
+            assert.ok(
+              !/["'`]continue["'`]|\bcontinue\s*[:=]|\.continue\b/.test(src),
+              `${ref[1]}: hook UserPromptSubmit không được dừng lời nhắn (không khoá "continue")`
+            )
             assert.ok(!/\bstopReason\b/.test(src), `${ref[1]}: hook UserPromptSubmit không được dừng lời nhắn (không "stopReason")`)
           } else {
             assert.ok(
