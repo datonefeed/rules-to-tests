@@ -104,15 +104,17 @@ thêm trường này cũng không đổi version hợp đồng.
 `| Quy trình | đủ |` hoặc `| Quy trình | nhẹ - <lý do> |` trong bảng thông tin. `scan` sinh sẵn `đủ`. Chữ ĐẦU
 TIÊN của ô quyết định (`đủ` / `du`, `nhẹ` / `nhe`, không phân biệt hoa thường), phần sau là lý do. `nhẹ` nghĩa là
 **người duyệt bảng** chọn bỏ Pha 3 (vai khác chấm code) cho màn này: `check-parity` luôn in NHẮC - kể cả `--quiet` - để
-cổng xanh của màn đi đường nhẹ không trông giống hệt cổng xanh của màn đã có người thứ hai soát. Không có dòng, hoặc ô
-trống, là `đủ`. Chữ khác, hoặc hai dòng `Quy trình`, là LỖI (mã thoát 1). Không đổi version hợp đồng: bảng v1 không có
-dòng này đọc y như trước.
+cổng xanh của màn đi đường nhẹ không trông giống hệt cổng xanh của màn đã có người thứ hai soát; dòng nhắc mang tên file.
+Không có dòng, hoặc ô chưa điền (trống, `-`, `TODO`, bắt đầu bằng "chưa" - cùng luật với `Người duyệt`), là `đủ`. Chữ
+khác, hai dòng `Quy trình`, hoặc một dòng `Quy trình` không đúng hai ô (vd `| Quy trình | nhẹ | lý do |`), là LỖI (mã
+thoát 1). Không đổi version hợp đồng: bảng v1 không có dòng này đọc y như trước.
 
 Vì sao nằm trong bảng: bỏ một lớp soát là quyết định của người ký bảng. Để agent tự chọn trong lời nhắn thì đó là người
 dựng tự cắt bước chấm bài mình - đúng điều gói sinh ra để chặn.
 
 Các dòng của bảng thông tin (`Người duyệt`, `Chạy kiểm`, `Quy trình`) chỉ được đọc ở **phần đầu file**, trước mục
-`##` đầu tiên, và không trong khối code hay `<!-- -->`.
+`##` đầu tiên, và không trong khối code hay `<!-- -->`. Bảng thông tin nằm trong trích dẫn `>` được đọc như bảng thường,
+`\|` là gạch đứng trong ô, nhãn so ở dạng NFC (từ v0.4).
 
 Bảng nằm trong trích dẫn `>` (GFM vẫn hiện là bảng) được đọc như bảng thường - cả `check-parity` lẫn
 hook (từ v0.3.1; trước đó bị bỏ qua, nên dòng `TODO` trong đó không được đếm). Khối code hay `<!--` mở
