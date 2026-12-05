@@ -4,6 +4,11 @@ Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số theo 
 
 ## [Unreleased]
 
+### Đổi
+
+- README: thêm mục "Benchmark" nói thẳng gói này chưa có benchmark (README không đưa con số nào về mức giúp được); dòng
+  html-to-code-handoff trong bảng "bộ ba" mô tả theo định vị mới.
+
 ### Cho người đóng góp
 
 - `CONTRIBUTING.md` mở đầu bằng "Bắt đầu trong 5 phút": `npm test` (dưới 1 phút, đã đo), `claude --plugin-dir .`, hình

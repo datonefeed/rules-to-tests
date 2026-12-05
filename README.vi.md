@@ -300,6 +300,13 @@ Người phá và người vá phải là hai vai.
 
 ---
 
+## Benchmark
+
+rules-to-tests chưa có benchmark, nên README này không đưa ra con số nào về việc gói giúp được bao nhiêu. Thứ đứng sau các hành vi
+mô tả ở đây là bộ bài kiểm (`node --test "tests/*.test.mjs"`, không cần Claude, không cần mạng). Trong bộ ba, gói duy nhất
+có benchmark đã đo là html-to-code-handoff - xem
+[`benchmarks/`](https://github.com/datonefeed/html-to-code-handoff/tree/main/benchmarks).
+
 ## Bộ ba
 
 Ba plugin, mỗi cái **chạy đủ một mình**, nối nhau bằng **file có version** chứ không gọi nhau:
@@ -317,7 +324,7 @@ Ba plugin, mỗi cái **chạy đủ một mình**, nối nhau bằng **file có
 
 | Repo | Dùng khi |
 |---|---|
-| [html-to-code-handoff](https://github.com/datonefeed/html-to-code-handoff) | một bản thiết kế phải thành code mà không được rơi mất gì |
+| [html-to-code-handoff](https://github.com/datonefeed/html-to-code-handoff) | một bản thiết kế phải thành code, và mọi chỗ hở - kể cả chỗ bản thiết kế tự mâu thuẫn - phải tới tay người quyết thay vì bị tự chọn im lặng |
 | **rules-to-tests** (repo này) | cùng một lỗi quay lại mãi, và viết vào tài liệu thêm lần nữa đã hết tác dụng |
 | [ai-rules-setup](https://github.com/datonefeed/ai-rules-setup) | luật cho agent đã phình to, hoặc hai file luật đã lệch nhau |
 
