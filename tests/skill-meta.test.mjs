@@ -20,7 +20,7 @@ registerSkillMetaTests({
     'tests/lib/feature-usage.mjs': '1c2c588c534ca85f',
     'tests/trio-hint.test.mjs': 'c3ec49dd8ef581e6',
     'docs/interop.md': '003a0bf4d3b416a1',
-    'docs/roadmap.md': '24443c59a6a864ad',
+    'docs/roadmap.md': 'e86225d4bb6ae7da',
     'scripts/trio-hint.mjs': '73c68845d0293c84',
     'scripts/read-doc.mjs': '6b3e4513be9683f9',
     'docs/decisions/0001-dong-bo-file-dung-chung.md': 'b73ab123631b6605',
