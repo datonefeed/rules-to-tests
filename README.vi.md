@@ -197,7 +197,7 @@ node "${CLAUDE_PLUGIN_ROOT}/hooks/rule-lint-warning.mjs"
 | Khi bộ luật xanh | im luôn - nó chỉ nói khi có vi phạm |
 | Tắt thế nào | đổi tên `rules.json`, hoặc tắt cả plugin bằng `/plugin disable` |
 
-Một hook chặn lượt trả lời vì một luật kiến trúc là một hook sẽ bị gỡ trong tuần đầu. Nhắc ngay lúc
+Một hook chặn lượt trả lời vì một luật kiến trúc là một hook dễ bị gỡ sớm. Nhắc ngay lúc
 vừa sửa xong thì rẻ hơn nhiều so với lúc CI đỏ, mà lại không cản ai.
 
 Vì sao không ship ở trạng thái tắt: hook của plugin chạy ngay khi plugin được bật, và tài liệu nói
@@ -262,7 +262,7 @@ Vài giới hạn nhỏ hơn:
   "đạt" - đó là lý do bước kiểm ngược là bắt buộc.
 
 **Chạy không tương tác (`claude -p`, CI, agent gọi agent).** Không ai ở đó để duyệt gì, nên ba thứ
-khác đi - đã đo bằng một lượt dùng thử độc lập, không phải đoán:
+khác đi - thấy ở các lượt dùng thử độc lập (CHANGELOG), không phải đoán:
 
 - **Ghi file mặc định bị từ chối.** `new` ghi vào dự án của bạn. Chạy với `--permission-mode acceptEdits`, hoặc duyệt
   trong phiên tương tác. Gói **cố ý không** khai sẵn `Write` hay `Edit`: làm vậy là cho plugin ghi

@@ -54,7 +54,7 @@ Four checkable shapes, and only four:
 | **threshold** | a pointer rule file stays under 10 lines |
 
 A rule that needs *intent* to judge ("name things clearly") is not on this list, on purpose.
-Nailing those down produces false alarms, and false alarms get switched off in the first week.
+Nailing those down produces false alarms, and false alarms tend to get switched off.
 
 ## The part that actually matters
 
@@ -186,7 +186,7 @@ three repos. Install all three: [datonefeed/claude-plugins](https://github.com/d
 
 The most common reason a project runs no tests in CI is *"our tests need a seeded database"*. That
 is true **only of functional tests**. Architecture rules read source files, run in seconds, and
-need nothing — and they catch the class of mistake people forget most.
+need nothing — and they catch a class of mistake people forget often.
 
 [references/ci-without-db.md](references/ci-without-db.md) ·
 [templates/ci.template.yml](templates/ci.template.yml)
@@ -224,7 +224,7 @@ Turn it off: `/plugin disable rules-to-tests`, or delete `hooks/hooks.json` from
 - `claude plugin eval` ships with 5 cases but **has never been run**; see `CHANGELOG.md`.
 
 **Non-interactive runs (`claude -p`, CI, one agent calling another).** Nobody is there to approve
-anything, so three things behave differently - measured, not assumed, by an independent trial run:
+anything, so three things behave differently - seen in independent trial runs (CHANGELOG), not assumed:
 
 - **Writing files is refused by default.** `new` writes into your project. Run with `--permission-mode acceptEdits`, or
   approve interactively. This plugin deliberately does **not** pre-grant `Write` or `Edit`: that
