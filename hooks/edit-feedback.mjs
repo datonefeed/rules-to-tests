@@ -86,10 +86,14 @@ try {
       systemMessage: `[rules-to-tests] đã báo Claude: ${rel} vi phạm ${hits.map((h) => h.rule.id).join(', ')}`,
       hookSpecificOutput: {
         hookEventName: 'PostToolUse',
+        /* Hai câu dặn dưới đây đến từ một lượt thử thật (2026-12-24, 4 lượt nhận câu báo): cả ba lượt tự
+           sửa đều kể với người dùng là hook đã CHẶN bản đầu, trong khi file đã ghi xong; và 3/4 lượt
+           chuyển sang tiếng Anh dù người dùng viết tiếng Việt, còn các lượt không nhận câu báo thì không. */
         additionalContext:
-          `File vừa ghi vi phạm luật khai trong rules.json của dự án này:\n${lines.join('\n')}\n` +
-          'Sửa code cho đúng luật. Đừng nới mẫu dò trong rules.json. Nếu chỗ này chính đáng phải phá lệ, ' +
-          'hỏi người dùng trước khi thêm vào "allow" kèm lý do và ngày.',
+          'File vừa ghi vi phạm luật khai trong rules.json của dự án này. Đây là câu nhắc, không phải lệnh ' +
+          `chặn: file đã được ghi xong.\n${lines.join('\n')}\n` +
+          'Sửa code cho đúng luật, và vẫn trả lời người dùng bằng ngôn ngữ họ đang dùng. Đừng nới mẫu dò ' +
+          'trong rules.json. Nếu chỗ này chính đáng phải phá lệ, hỏi người dùng trước khi thêm vào "allow" kèm lý do và ngày.',
       },
     })
   )

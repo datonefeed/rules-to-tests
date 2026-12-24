@@ -54,7 +54,7 @@ test('file vừa ghi vi phạm luật: Claude nhận được mã luật, vì sa
     const out = JSON.parse(p.edit('src/a.js'))
     assert.equal(out.hookSpecificOutput.hookEventName, 'PostToolUse')
     const text = out.hookSpecificOutput.additionalContext
-    for (const want of ['ARCH-01', 'hai nơi cùng ghi', 'src/a.js:2', 'ghi thẳng vào sổ cái']) assert.ok(text.includes(want), want)
+    for (const want of ['ARCH-01', 'hai nơi cùng ghi', 'src/a.js:2', 'ghi thẳng vào sổ cái', 'không phải lệnh chặn', 'ngôn ngữ họ đang dùng']) assert.ok(text.includes(want), want)
     assert.match(out.systemMessage, /ARCH-01/, 'người dùng phải thấy là plugin vừa nói gì đó với Claude')
     assert.equal(out.decision, undefined, 'không bao giờ chặn')
   } finally {
