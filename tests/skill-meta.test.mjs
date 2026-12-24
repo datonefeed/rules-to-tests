@@ -83,7 +83,7 @@ registerSkillMetaTests({
       mustBeQuiet: true,
     },
   ],
-  scripts: ['read-doc.mjs', 'rule-lint.mjs', 'new-rule-test.mjs'],
+  scripts: ['read-doc.mjs', 'rule-lint.mjs', 'new-rule-test.mjs', 'rule-proof.mjs', 'rule-variants.mjs', 'rule-history.mjs'],
   // trio-hint.mjs in RỖNG với --exit-zero (đó là cách nó im khi người dùng tắt gợi ý),
   // nên phép kiểm "mọi script in gì đó" không áp được. Nó có bài kiểm riêng:
   // tests/trio-hint.test.mjs.

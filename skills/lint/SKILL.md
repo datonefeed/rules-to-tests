@@ -8,7 +8,7 @@ effort: high
 paths: rules.json, **/rules.json
 argument-hint: "[mã luật, ví dụ ARCH-01 - bỏ trống thì chạy hết]"
 arguments: ruleId
-allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-lint.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/read-doc.mjs" *)
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-lint.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-proof.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/read-doc.mjs" *)
 ---
 
 # Chạy bộ luật của dự án
@@ -77,6 +77,16 @@ Chi tiết + cách rà định kỳ: [allow-list.md](../../references/allow-list
 Đây là câu hay bị bỏ. Công cụ dò **mẫu chuỗi**, không phân tích cú pháp - nó không bắt được tên dựng
 lúc chạy, gọi gián tiếp qua nhiều lớp, hay luật phụ thuộc kiểu dữ liệu.
 
+Chạy bằng chứng của bộ luật trước khi nói nó chắc tới đâu:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-proof.mjs"
+```
+
+`LỌT` là vi phạm viết kiểu khác thì xanh; `ĐỎ OAN` là code đúng viết kiểu khác thì đỏ; `THIẾU` là luật
+chưa ai chứng minh, nên màu xanh của nó chưa nói lên gì. Cách đọc và cách bổ sung:
+[proof-and-history.md](../../references/proof-and-history.md).
+
 **Trước khi nói luật bỏ lọt một cách viết cụ thể, trích đúng mẫu dò từ `rules.json` ra và đối chiếu
 từng mục.** Skill này chỉ đọc, không tự chạy thử được, nên điều gì chưa đối chiếu thì ghi là *nghi ngờ,
 chưa kiểm*, không ghi như sự thật. Một người dùng thử thấy skill này khẳng định luật bỏ lọt
@@ -125,6 +135,7 @@ jobs:
   rules:
     steps:
       - run: node scripts/rule-lint.mjs
+      - run: node scripts/rule-proof.mjs
       - run: node --test "tests/unit/*.test.mjs"
 ```
 

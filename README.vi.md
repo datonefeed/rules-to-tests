@@ -162,22 +162,50 @@ không phải khuyến nghị - luật không nói vì sao sẽ bị nới ở l
 
 ---
 
+## Bằng chứng: luật xanh có thật sự đang canh không
+
+`rule-lint` nói code có vi phạm không. Nó không nói được mẫu dò của bạn có nghĩa hay không. Hai công cụ này
+nói được:
+
+```bash
+node scripts/rule-history.mjs --files "src/**/*.js" --forbid "points_ledger"   # đã bị phá mấy lần, commit nào
+node scripts/rule-proof.mjs                                                    # từng luật có đỏ được không
+```
+
+`rule-proof` đọc mẫu vi phạm trong `rules.proof.json`, tự viết lại chúng theo những cách bình thường, rồi báo
+chỗ lọt. Lần đầu chạy trên chính repo này:
+
+```
+ĐỎ      HOOK-02 - hook không gọi mạng và không chạy tiến trình con (3 mẫu đỏ, 1 mẫu xanh, 19 cách viết lại)
+        LỌT ở red[2] (hooks/x.mjs) khi mô-đun có sẵn của Node: 'node:fs' ↔ 'fs':
+          | import { execSync } from 'child_process'
+```
+
+Luật đó đã xanh suốt từ v0.2.0. Khuôn file và cách áp dụng dần cho dự án có sẵn nhiều luật:
+[references/proof-and-history.md](references/proof-and-history.md).
+
+---
+
 ## Hook làm gì, bật tắt thế nào
 
-Gói đăng ký **một** hook, trên sự kiện `Stop` (khi Claude trả lời xong một lượt):
+Gói đăng ký **hai** hook. Cả hai chỉ báo, không bao giờ chặn:
 
-```
-node "${CLAUDE_PLUGIN_ROOT}/hooks/rule-lint-warning.mjs"
-```
+| | Sau mỗi lần Claude ghi file (`PostToolUse`) | Cuối mỗi lượt trả lời (`Stop`) |
+|---|---|---|
+| File | `hooks/edit-feedback.mjs` | `hooks/rule-lint-warning.mjs` |
+| Nói với ai | **Claude**, kèm một dòng cho bạn biết là đã nói | **bạn** |
+| Kiểm gì | đúng một file vừa ghi | cả dự án, in tối đa 4 chỗ |
+| Lặp lại | chỉ nói lại khi tập vi phạm của file đó đổi | chỉ nói lại khi tập vi phạm của dự án đổi |
+
+Điểm chung:
 
 | | |
 |---|---|
-| Làm gì | chạy bộ luật trên thư mục làm việc, in tối đa 4 chỗ vi phạm **kèm lý do của luật** |
-| Chặn gì | **không bao giờ**. Sự kiện `Stop` CHẶN ĐƯỢC bằng mã thoát 2 - file này không trả 2 ở bất kỳ đâu, kể cả khi hỏng |
-| Ghi gì | **không ghi gì vào dự án của bạn** - thư mục làm việc chỉ được đọc. Nó ghi đúng một file nhỏ NGOÀI dự án (thư mục dữ liệu của plugin, không có thì thư mục tạm) chứa một chữ ký, để khỏi nhắc lại y nguyên một câu ở mọi lượt |
+| Chặn gì | **không bao giờ** - luôn thoát 0, kể cả khi hỏng. File đã ghi xong rồi, hook chỉ báo |
+| Ghi gì | **không ghi gì vào dự án của bạn**. Mỗi hook ghi đúng một file nhỏ NGOÀI dự án (thư mục dữ liệu của plugin, không có thì thư mục tạm) để khỏi nhắc lại y nguyên một câu |
 | Gọi mạng | không. `plugin.json` khai `network.hosts: []` - gói không chạm tới host nào |
-| Bật thế nào | tự bật khi thư mục làm việc **có `rules.json`**. Không có thì nó im, không in gì |
-| Khi bộ luật xanh | im luôn - nó chỉ nói khi có vi phạm |
+| Bật thế nào | tự bật khi thư mục làm việc **có `rules.json`**. Không có thì im, không in gì |
+| Khi không có vi phạm | im luôn |
 | Tắt thế nào | đổi tên `rules.json`, hoặc tắt cả plugin bằng `/plugin disable` |
 
 Một hook chặn lượt trả lời vì một luật kiến trúc là một hook sẽ bị gỡ trong tuần đầu. Nhắc ngay lúc
@@ -185,8 +213,8 @@ vừa sửa xong thì rẻ hơn nhiều so với lúc CI đỏ, mà lại không
 
 Vì sao không ship ở trạng thái tắt: hook của plugin chạy ngay khi plugin được bật, và tài liệu nói
 rõ *"There is no way to disable an individual hook while keeping it in the configuration"*. Nên nó
-**tự im** thay vì tự tắt. Mã nguồn khoảng 70 dòng - hook chạy bằng quyền của bạn, nên hãy đọc trước
-khi bật, kể cả hook này.
+**tự im** thay vì tự tắt. Mỗi file khoảng 100 dòng - hook chạy bằng quyền của bạn, nên hãy đọc
+trước khi bật, kể cả hai hook này.
 
 ---
 
@@ -196,10 +224,10 @@ khi bật, kể cả hook này.
 .claude-plugin/   plugin.json · marketplace.json · icon.png
 skills/           choose · lint · new                 -> ba lệnh /…
 agents/           rule-breaker.md  (chỉ Read, Grep, Glob)
-hooks/            hooks.json + rule-lint-warning.mjs  (chỉ cảnh báo)
-scripts/          rule-lint.mjs · new-rule-test.mjs   (Node thuần, 0 phụ thuộc)
-references/       6 trang - chọn luật, viết bài kiểm đọc mã nguồn, ngoại lệ, CI, kiểm định kỳ
-templates/        5 mẫu: rules.json, bài kiểm, workflow CI, workflow định kỳ, hồ sơ luật
+hooks/            hooks.json + edit-feedback.mjs · rule-lint-warning.mjs  (chỉ cảnh báo)
+scripts/          rule-lint · rule-proof · rule-history · new-rule-test   (Node thuần, 0 phụ thuộc)
+references/       7 trang - chọn luật, bằng chứng và lịch sử, viết bài kiểm đọc mã nguồn, ngoại lệ, CI, kiểm định kỳ
+templates/        6 mẫu: rules.json, rules.proof.json, bài kiểm, workflow CI, workflow định kỳ, hồ sơ luật
 examples/         dự án mẫu có hai luật mô tả bằng lời và hai vi phạm thật
 portable/         bản một file cho công cụ không phải Claude Code
 evals/            5 ca chấm plugin (4 nên kích hoạt, 1 KHÔNG nên)
@@ -231,9 +259,9 @@ Khi nào nên nâng lên phân tích cú pháp thật: [references/beyond-grep.m
    chính đáng), nên nó in ra con số: `(N file, bỏ qua M)`. `M` lớn dần qua từng tháng là dấu hiệu
    luật đang chết dần - đó là lý do mọi ngoại lệ bắt buộc có **ngày**.
 
-**Và một chỗ công cụ không bao giờ biết:** nó không kiểm được mẫu dò của bạn **có nghĩa** hay
-không. Một mẫu không bao giờ khớp cái gì vẫn "đạt". Đó là lý do bước kiểm ngược là bắt buộc, và là
-lý do agent `rule-breaker` tồn tại.
+**Và một chỗ `rule-lint` không bao giờ biết:** mẫu dò của bạn **có nghĩa** hay không. Một mẫu không bao
+giờ khớp cái gì vẫn "đạt". `rule-proof` bắt được chuyện đó, với điều kiện bạn đưa cho nó mẫu vi phạm.
+Những đường nó không nghĩ ra thì agent `rule-breaker` đi tìm.
 
 Vài giới hạn nhỏ hơn:
 
@@ -241,8 +269,8 @@ Vài giới hạn nhỏ hơn:
   `rules.json`. Đặt `rules.json` cho một app con trong kho lớn thì nhớ điều này.
 - Hồ sơ luật (bước 5) **không có chỗ chứa mặc định** - gói không tạo thư mục mới cho nó. Để cạnh
   `rules.json` hoặc trong tài liệu kiến trúc của bạn.
-- `rule-lint.mjs` không kiểm tra rằng mẫu dò của bạn **có nghĩa**. Một mẫu không bao giờ khớp vẫn
-  "đạt" - đó là lý do bước kiểm ngược là bắt buộc.
+- `rule-proof.mjs` chỉ thử những cách viết lại trong danh sách của nó, nhiều nhất là cho JavaScript /
+  TypeScript. Đuôi khác thì chỉ mẫu gốc được thử, và nó in NHẮC.
 
 **Chạy không tương tác (`claude -p`, CI, agent gọi agent).** Không ai ở đó để duyệt gì, nên ba thứ
 khác đi - đã đo bằng một lượt dùng thử độc lập, không phải đoán:

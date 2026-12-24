@@ -31,6 +31,12 @@ hành: luật cấm của bản mới không được xanh hơn bản đã phát
   nhất: gắn thẻ mới mà quên sinh lại mốc thì bài vẫn so với thẻ cũ và xanh. *Cách tránh:* làm đúng bước
   "sau khi gắn thẻ, sinh lại mốc" trong `AGENTS.md`.
 
+- **K7 (nhẹ).** `rule-history` đếm một file bị xoá ở commit này rồi thêm lại ở commit sau là một lần phá
+  mới, vì git không thấy đó là đổi tên. Vi phạm chỉ sinh ra trong lúc gộp nhánh thì không được đếm.
+  *Cách tránh:* đọc từng commit nó in ra.
+- **K8 (nhẹ).** Bài kiểm do `new-rule-test` sinh ra chưa có phần viết lại tự động của `rule-proof` - vẫn phải
+  kiểm ngược bằng tay.
+
 K3 (mẫu viết tay bỏ `dist/`, `build/`…) và K4 (UTF-16 không BOM) đã sửa - xem CHANGELOG.
 
 ## Giới hạn có chủ ý

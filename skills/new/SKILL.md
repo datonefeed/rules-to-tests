@@ -4,7 +4,7 @@ description: Biến một luật mô tả bằng lời thành thứ chạy đư�
 when_to_use: Gõ tay khi đã chốt là luật này đáng dựng. Skill này GHI FILE vào dự án nên không tự kích hoạt.
 argument-hint: "<câu luật, viết bằng lời của bạn>"
 disable-model-invocation: true
-allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-lint.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/new-rule-test.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/trio-hint.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/read-doc.mjs" *)
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-lint.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-proof.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-history.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/new-rule-test.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/trio-hint.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/read-doc.mjs" *)
 effort: high
 ---
 
@@ -52,7 +52,7 @@ Thêm một mục vào `rules.json` ở gốc dự án:
   "exclude": ["src/ledger.js"],
   "forbid": [
     {
-      "pattern": "\\.table\\(\\s*['\"]points_ledger['\"]\\s*\\)[^;]{0,200}?\\.(insert|update|delete)\\(",
+      "pattern": "\\.table\\(\\s*['\"\\x60]points_ledger['\"\\x60]\\s*\\)[^;]{0,200}?\\.(insert|update|delete)\\(",
       "message": "ghi thẳng vào sổ cái - phải gọi hàm trong src/ledger.js"
     }
   ]
@@ -61,6 +61,8 @@ Thêm một mục vào `rules.json` ở gốc dự án:
 
 Hỗ trợ `forbid` · `require` · `identical` · `maxLines` · `allow` (ngoại lệ **bắt buộc có ngày**).
 Mẫu đủ năm kiểu: [rules.template.json](../../templates/rules.template.json).
+
+`\x60` là dấu huyền. Viết thẳng nó vào một lệnh shell trong ngoặc kép thì shell hiểu thành chạy lệnh con.
 
 **`exclude` khác `allow`:** `exclude` là *luật không áp cho nhóm file này* (file kiểm thử, mã sinh
 tự động). `allow` là *luật có áp, nhưng chỗ này được tha, vì lý do này, từ ngày này*. Chọn nhầm là
@@ -75,7 +77,7 @@ node "${CLAUDE_PLUGIN_ROOT}/scripts/new-rule-test.mjs" \
   --id ARCH-01 --title "chỉ một nơi được ghi sổ cái" \
   --why "hai nơi cùng ghi thì số lệch mà không truy được ai ghi - 2026-03-18" \
   --files "src/**/*.js" --exclude "src/ledger.js" \
-  --forbid "\.table\(\s*['\"]points_ledger['\"]\s*\)[^;]{0,200}?\.(insert|update|delete)\(" \
+  --forbid "\.table\(\s*['\"\x60]points_ledger['\"\x60]\s*\)[^;]{0,200}?\.(insert|update|delete)\(" \
   --out tests/unit/arch-01.test.mjs
 ```
 
@@ -125,6 +127,39 @@ Lần 3 phải đi **đường khác**: nếu vi phạm gốc là câu lệnh th
 và ngược lại. Chỉ lặp lại đúng vi phạm cũ thì bạn mới chứng minh mẫu dò khớp đúng một chuỗi, chưa
 chứng minh nó là một cái lưới.
 
+### Giữ bằng chứng lại (Cách A)
+
+Ba lần chạy trên chỉ đúng cho hôm nay. Sáu tháng sau có người sửa mẫu dò cho hết đỏ oan, và không ai làm
+lại ba lần đó. Nên ghi vi phạm vừa dùng vào `rules.proof.json`, cạnh `rules.json`:
+
+```json
+{
+  "contract": "rules.proof v1",
+  "proofs": {
+    "ARCH-01": {
+      "red":   [{ "file": "src/returns.js", "code": "await db.table('points_ledger').insert(row)" }],
+      "green": [{ "file": "src/reports.js", "code": "await db.table('points_ledger').where('member_code', code).sum('points')" }]
+    }
+  }
+}
+```
+
+`red` lấy từ vi phạm **thật** của dự án. `green` là code đúng **giống `red` nhất có thể**. Rồi chạy:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-proof.mjs" --only ARCH-01
+```
+
+Nó tự viết lại từng mẫu theo những cách bình thường (đổi nháy, xuống dòng, tách biến…). Với ví dụ ở trên
+nó báo một chỗ `LỌT`: tách lệnh ra `const q = db.table('points_ledger');`. Gặp `LỌT` hay `ĐỎ OAN` thì:
+
+1. Sửa mẫu dò rồi chạy lại **cả** `rule-proof` lẫn `rule-lint`.
+2. Vá không được mà không sinh ra đỏ oan thì **hỏi người dùng** trước khi khai `accept`, kèm lý do và ngày.
+   Không ai trả lời được (`claude -p`, CI) thì để nó đỏ và nói ra - đừng tự tha cho luật mình vừa dựng.
+
+Khuôn đầy đủ: [rules.proof.template.json](../../templates/rules.proof.template.json) ·
+[proof-and-history.md](../../references/proof-and-history.md).
+
 Chưa làm bước này thì bạn chưa biết mình vừa dựng cái gì: **một bài kiểm luôn xanh trông giống hệt
 một bài kiểm đang bảo vệ bạn.**
 
@@ -137,7 +172,7 @@ báo bằng một công cụ khác là một báo cáo trông đúng.
 
 ### Tấn công mẫu dò của chính mình
 
-Muốn biết luật bỏ lọt gì, đừng đoán. Giao cho agent `rules-to-tests:rule-breaker`: nó đi tìm những
+`rule-proof` chỉ đi những đường đã có trong danh sách của nó. Muốn biết luật còn bỏ lọt gì, giao cho agent `rules-to-tests:rule-breaker`: nó đi tìm những
 cách vi phạm mà mẫu dò **không bắt được**, và chỉ đọc, không sửa gì. Nhiều luật thì mở song song,
 mỗi luật một agent.
 
@@ -162,6 +197,7 @@ jobs:
   rules:
     steps:
       - run: node scripts/rule-lint.mjs
+      - run: node scripts/rule-proof.mjs
       - run: node --test "tests/unit/*.test.mjs"
 ```
 

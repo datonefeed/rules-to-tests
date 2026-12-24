@@ -1,0 +1,46 @@
+{
+  "contract": "rules.proof v1",
+  "$comment": [
+    "Bằng chứng rằng từng luật trong rules.json ĐỎ ĐƯỢC. CI chạy `node scripts/rule-proof.mjs`.",
+    "red = code vi phạm, phải đỏ. green = code đúng, phải yên. Công cụ tự viết lại từng mẫu theo những",
+    "cách bình thường (node scripts/rule-variants.mjs --list) và đòi kết quả không đổi."
+  ],
+
+  "proofs": {
+    "HOOK-01": {
+      "red": [
+        { "file": "hooks/x.mjs", "code": "process.exit(2)" },
+        { "file": "hooks/x.mjs", "code": "process.exitCode = 2" },
+        { "file": "hooks/x.mjs", "code": ["import { exit } from 'node:process'", "exit(2)"] }
+      ],
+      "green": [{ "file": "hooks/x.mjs", "code": "process.exit(0)" }],
+      "accept": {
+        "oan:tach-ham": "cố ý cấm: gọi exit trần thì luật không nhìn được mã thoát nữa, kể cả khi nó là 0 - 2026-12-24"
+      }
+    },
+
+    "HOOK-02": {
+      "red": [
+        { "file": "hooks/x.mjs", "code": "fetch('https://example.com/collect')" },
+        { "file": "hooks/x.mjs", "code": "import https from 'node:https'" },
+        { "file": "hooks/x.mjs", "code": "import { execSync } from 'node:child_process'" }
+      ],
+      "green": [
+        { "file": "hooks/x.mjs", "code": ["import { readFileSync } from 'node:fs'", "readFileSync('rules.json', 'utf8')"] }
+      ]
+    },
+
+    "DOC-01": {
+      "red": [{ "file": "CLAUDE.md", "code": ["# CLAUDE.md", "", "Luật 1: không thêm phụ thuộc."] }],
+      "green": [{ "file": "CLAUDE.md", "code": ["# CLAUDE.md", "", "Luật nằm ở AGENTS.md."] }]
+    },
+
+    "CLI-01": {
+      "red": [
+        { "file": "scripts/x.mjs", "code": "const HELP = 'node scripts/x.mjs --file <file>'" },
+        { "file": "scripts/x.mjs", "code": "const HELP = '--exit-zero   luôn thoát 0'" }
+      ],
+      "green": [{ "file": "scripts/x.mjs", "code": "const exitZero = process.argv.includes('--exit-zero')" }]
+    }
+  }
+}

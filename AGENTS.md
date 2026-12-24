@@ -12,6 +12,7 @@ Repo này là một plugin Claude Code giúp biến luật hay bị quên thành
 node --test "tests/*.test.mjs"
 claude plugin validate . --profile directory
 node tests/lib/feature-usage.mjs          # bảng tính năng phải khớp repo
+node scripts/rule-proof.mjs               # từng luật trong rules.json phải đỏ được
 ```
 
 Phải xanh hết. Bài kiểm chạy bằng Node có sẵn, không cài gì.
@@ -41,7 +42,8 @@ Phải xanh hết. Bài kiểm chạy bằng Node có sẵn, không cài gì.
 
 3. **Hook không bao giờ được chặn, và không bao giờ ghi vào dự án của người dùng.** Không
    `process.exit` với số khác 0, ở bất kỳ đâu, kể cả nhánh lỗi. Hook chạy bằng quyền của người
-   dùng, trên sự kiện họ không gọi. Sự kiện đang dùng: `Stop`.
+   dùng, trên sự kiện họ không gọi. Sự kiện đang dùng: `Stop` (nói với người dùng) và
+   `PostToolUse` (nói với Claude, sau khi file đã ghi xong).
 
 ## Luật riêng của repo này
 
@@ -51,6 +53,10 @@ Phải xanh hết. Bài kiểm chạy bằng Node có sẵn, không cài gì.
 - **Không có đường nào ra "xanh giả".** Phạm vi quét rỗng, `--only` không khớp mã nào, mẫu dò
   hỏng, `maxLines` sai kiểu - tất cả phải ĐỎ. Một công cụ luôn xanh trông giống hệt một công
   cụ đang bảo vệ bạn.
+- **Thêm hoặc sửa một luật trong `rules.json` là thêm hoặc sửa bằng chứng trong `rules.proof.json`.** Vì
+  sao: `HOOK-02` xanh với `import … from 'child_process'` suốt từ v0.2.0 tới v0.3.1 mà không ai biết.
+- **Cách viết lại trong `rule-variants.mjs` phải là cách VÔ TÌNH và phải ra code chạy được.** Thêm một cách
+  cố tình lách thì mọi luật đều "lọt", và người ta học cách khai `accept` cho xong.
 - **Ví dụ trong `examples/loyalty-service/` phải còn nguyên hai vi phạm cài sẵn.** CI có một
   bước `grep` đòi chúng còn đó.
 - **Luật cấm không được xanh hơn bản đã phát hành gần nhất - điều kiện phát hành từ v0.3.1.**

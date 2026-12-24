@@ -1,0 +1,58 @@
+{
+  "contract": "rules.proof v1",
+  "$comment": [
+    "Mẫu bằng chứng cho rule-proof.mjs, đi kèm rules.template.json. Chép ra `rules.proof.json` cạnh `rules.json`.",
+    "red = code VI PHẠM, luật phải đỏ. Tốt nhất là chép từ lần hỏng thật (rule-history.mjs chỉ ra commit).",
+    "green = code ĐÚNG và gần giống red nhất có thể. Code đúng mà xa lắc thì mẫu nào cũng qua.",
+    "code là một chuỗi, hoặc một mảng các dòng. file phải nằm trong phạm vi của luật.",
+    "accept = cách viết mà luật cố ý không xử lý: \"lot:<kiểu>\" (vi phạm mà xanh) hoặc \"oan:<kiểu>\"",
+    "(code đúng mà đỏ), BẮT BUỘC kèm lý do và ngày. Các kiểu: xem rule-variants.mjs --list"
+  ],
+
+  "proofs": {
+    "ARCH-01": {
+      "red": [
+        { "file": "src/orders.js", "code": "await mailer.send({ to: customer.email, template: 'order-confirmed' })" },
+        { "file": "src/orders.js", "code": "const client = new SmtpClient({ host })" }
+      ],
+      "green": [
+        { "file": "src/orders.js", "code": "await notificationQueue.push({ to: customer.email, template: 'order-confirmed' })" }
+      ]
+    },
+
+    "ARCH-02": {
+      "red": [
+        {
+          "file": "src/invoices.js",
+          "code": ["for (const invoice of invoices) {", "  invoice.rate = await rateClient.get(invoice.currency)", "}"]
+        }
+      ],
+      "green": [
+        {
+          "file": "src/invoices.js",
+          "code": ["const rates = await rateClient.getMany(currencies)", "for (const invoice of invoices) {", "  invoice.rate = rates[invoice.currency]", "}"]
+        }
+      ]
+    },
+
+    "DATA-01": {
+      "red": [
+        {
+          "file": "migrations/0042_coupons.js",
+          "code": ["db.createTable('coupons', (t) => {", "  t.string('code')", "  // TODO created_at, created_by", "})"]
+        }
+      ],
+      "green": [
+        {
+          "file": "migrations/0042_coupons.js",
+          "code": ["db.createTable('coupons', (t) => {", "  t.string('code')", "  t.timestamp('created_at')", "  t.integer('created_by')", "})"]
+        }
+      ]
+    },
+
+    "DOC-01": {
+      "red": [{ "file": "CLAUDE.md", "code": "Luật 1: không gửi thư thẳng." }],
+      "green": [{ "file": "CLAUDE.md", "code": "Luật của repo nằm ở AGENTS.md." }]
+    }
+  }
+}

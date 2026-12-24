@@ -110,6 +110,23 @@ There is a worked exercise in [`examples/loyalty-service/`](examples/loyalty-ser
 written in prose, and **two real violations** planted in the source. Turn the rules into something
 runnable, watch them go red on the right lines, fix, and break them again.
 
+## Prove a rule, don't trust it
+
+`rule-lint` tells you whether the code breaks a rule. It cannot tell you whether your pattern means
+anything. Two tools can:
+
+```bash
+node scripts/rule-history.mjs --files "src/**/*.js" --forbid "points_ledger"   # how often was it broken, and where
+node scripts/rule-proof.mjs                                                    # can every rule actually go red
+```
+
+`rule-proof` keeps real violations next to the rules, in `rules.proof.json`. It rewrites each one the
+way a colleague or a formatter would (other quotes, line breaks, a call split into a variable,
+`node:fs` vs `fs`) and fails if the result changes. On its first run here it found that our own
+`HOOK-02` had been green on `import { execSync } from 'child_process'` since v0.2.0.
+
+Format and gradual adoption: [references/proof-and-history.md](references/proof-and-history.md).
+
 ## This repo runs its own tool on itself
 
 `rules.json` at the root declares four rules about this package, and CI runs `rule-lint` against
@@ -168,19 +185,19 @@ need nothing — and they catch the class of mistake people forget most.
 [references/ci-without-db.md](references/ci-without-db.md) ·
 [templates/ci.template.yml](templates/ci.template.yml)
 
-## What the hook does, and how to turn it off
+## What the hooks do, and how to turn them off
 
-One hook, on `Stop`. If the working directory has a `rules.json` and the source currently violates
-one of its rules, it prints a one-line reminder.
+Two hooks. Both only speak when the working directory has a `rules.json` and something violates it:
 
-```bash
-node "${CLAUDE_PLUGIN_ROOT}/hooks/rule-lint-warning.mjs"
-```
+| | After Claude writes a file (`PostToolUse`) | At the end of a turn (`Stop`) |
+|---|---|---|
+| File | `hooks/edit-feedback.mjs` | `hooks/rule-lint-warning.mjs` |
+| Tells | **Claude**, plus one line so you know it did | **you** |
+| Checks | the one file just written | the whole project |
 
-It **never blocks** (always exits 0, on every branch including errors), **never writes** anything
-into your project, and **never touches the network** — `HOOK-01` and `HOOK-02` above are the tests
-that keep that true. It stays silent until a `rules.json` exists, so installing changes nothing
-until you opt in.
+They **never block** (always exit 0, on every branch including errors), **never write** anything
+into your project, and **never touch the network** — `HOOK-01` and `HOOK-02` above are the tests
+that keep that true. Installing changes nothing until a `rules.json` exists.
 
 Turn it off: `/plugin disable rules-to-tests`, or delete `hooks/hooks.json` from your copy.
 

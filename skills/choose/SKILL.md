@@ -3,7 +3,7 @@ name: choose
 description: Quyết định một luật có đáng biến thành bài kiểm tự động hay không, và nếu đáng thì thuộc kiểu nào trong bốn kiểu kiểm được (cấm một mẫu, bắt buộc một mẫu, hai nơi phải giống hệt, ngưỡng). Chặn cả hai hướng sai - đóng đinh một luật chưa ai vi phạm, và cố kiểm một luật phải hiểu ý định mới phán được.
 when_to_use: Khi người dùng nói một luật lại bị phá, hỏi có nên viết test cho một quy ước, hỏi luật kiến trúc nên canh thế nào, hoặc đang cân nhắc thêm một phép kiểm vào CI. Cũng dùng khi người dùng định viết lại một luật vào tài liệu lần thứ ba.
 effort: medium
-allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/read-doc.mjs" *)
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/read-doc.mjs" *) Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-history.mjs" *)
 ---
 
 # Luật này có đáng thành bài kiểm không
@@ -18,6 +18,19 @@ Thang đo, theo số lần bị phá:
 
 Luật không ai nhớ thì viết lần thứ tư cũng không ai nhớ, vì **không có gì đỏ khi vi phạm**. Một bài
 kiểm đỏ ngay trên máy thì không cần ai nhớ.
+
+### Đếm, đừng đoán
+
+Luật có mẫu nhận dạng được và dự án là kho git thì đếm trên lịch sử trước khi trả lời, kể cả khi người
+dùng đã nói con số:
+
+```bash
+node "${CLAUDE_PLUGIN_ROOT}/scripts/rule-history.mjs" --files "src/**/*.js" --exclude "src/ledger.js" --forbid "points_ledger"
+```
+
+Nó in từng commit đã phá luật. **Đọc các chỗ đó, loại chỗ khớp nhầm, rồi mới nói con số.** Ra 0 mà người
+dùng nhớ là đã hỏng thì mẫu dò sai, không phải người dùng nhớ sai. Nó in NHẮC thì chuyển cả câu nhắc:
+lịch sử bị cắt thì số lần thật có thể nhiều hơn.
 
 ---
 

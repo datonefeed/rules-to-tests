@@ -34,6 +34,11 @@ jobs:
       - name: Luật kiến trúc (đọc mã nguồn, không cần DB)
         run: node scripts/rule-lint.mjs
 
+      # Luật xanh chưa chắc là luật đang canh. Bước này chạy mẫu vi phạm trong rules.proof.json và đòi
+      # từng luật ĐỎ. Dự án đã có nhiều luật cũ thì thêm --allow-missing lúc đầu, đủ bằng chứng rồi gỡ.
+      - name: Từng luật đỏ được
+        run: node scripts/rule-proof.mjs
+
       - name: Bài kiểm đơn vị
         run: node --test "tests/unit/*.test.mjs"
 

@@ -1,5 +1,5 @@
 {
-  "description": "Cuối mỗi lượt, nhắc nếu mã nguồn đang vi phạm một luật khai trong rules.json. Chỉ cảnh báo, không bao giờ chặn, không ghi gì vào dự án. Im lặng nếu thư mục làm việc chưa có rules.json hoặc bộ luật đang xanh.",
+  "description": "Ngay sau khi Claude ghi một file: báo cho Claude nếu file đó vi phạm rules.json. Cuối mỗi lượt: nhắc người dùng nếu mã nguồn đang vi phạm. Cả hai chỉ cảnh báo, không bao giờ chặn, không ghi gì vào dự án, và im lặng khi thư mục làm việc chưa có rules.json hoặc không có vi phạm.",
   "hooks": {
     "Stop": [
       {
@@ -7,6 +7,18 @@
           {
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/rule-lint-warning.mjs\"",
+            "timeout": 8
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Write|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/edit-feedback.mjs\"",
             "timeout": 8
           }
         ]

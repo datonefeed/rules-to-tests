@@ -45,6 +45,9 @@ jobs:
       - name: Gói tự chạy luật của chính nó
         run: node scripts/rule-lint.mjs
 
+      - name: Từng luật của gói đỏ được (rules.proof.json)
+        run: node scripts/rule-proof.mjs
+
       # Công cụ sinh mã phải ra file CHẠY ĐƯỢC, không chỉ BIÊN DỊCH được.
       # CONTRIBUTING cấm lấy "node --check xanh" làm bằng chứng - nên bước này chạy thật bài kiểm
       # vừa sinh ra và ĐÒI nó ĐỎ, vì ví dụ có sẵn một vi phạm.

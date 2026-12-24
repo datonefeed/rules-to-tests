@@ -2,6 +2,33 @@
 
 Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số theo [SemVer](https://semver.org/lang/vi/).
 
+## [Unreleased]
+
+Luật xanh giờ phải kèm bằng chứng. Lý do và các phương án đã bỏ:
+[docs/decisions/0004](docs/decisions/0004-bang-chung-canh-luat.md).
+
+### Thêm
+
+- **`scripts/rule-proof.mjs` + `rules.proof.json`** - giữ mẫu vi phạm cạnh luật và đòi từng luật đỏ được ở
+  mỗi lần chạy. Sửa hỏng mẫu dò là đỏ ngay, không chờ ai nhớ kiểm ngược lại.
+- **`scripts/rule-variants.mjs`** - tự viết lại mẫu theo những cách bình thường (đổi nháy, xuống dòng, tách
+  biến, `node:fs` ↔ `fs`…) và báo `LỌT` hoặc `ĐỎ OAN`.
+- **`scripts/rule-history.mjs`** - đếm trên lịch sử git xem luật đã bị phá mấy lần, chạy được trước khi có
+  luật. `/rules-to-tests:choose` dùng nó thay cho trí nhớ.
+- **Hook `PostToolUse`** - file Claude vừa ghi vi phạm luật thì chính Claude được báo, kèm lý do của luật.
+  Hook cuối lượt chỉ nói được với người dùng. Vẫn không bao giờ chặn.
+
+### Sửa
+
+- **`HOOK-02` của chính repo này xanh giả** với `child_process`, `https`… khi thiếu tiền tố `node:`, và
+  thiếu hẳn `http2`, `tls`. `HOOK-01` lọt `const { exit } = process` và đỏ oan `process.exit( 0 )`.
+- **Mẫu ví dụ trong `/rules-to-tests:new`** lọt chuỗi viết bằng dấu huyền.
+
+### Bên trong
+
+- `checkContent` và `inScope` tách khỏi `checkRule`, để lượt quét, bằng chứng, lịch sử và hook dùng chung
+  đúng một phép kiểm. Kết quả của `rule-lint` không đổi.
+
 ## [0.3.1] - 2026-12-04
 
 ### Bài kiểm hồi quy luật cấm - mốc đối chiếu được với bản đã phát hành

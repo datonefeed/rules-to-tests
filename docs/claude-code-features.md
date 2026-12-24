@@ -39,7 +39,7 @@ node tests/lib/feature-usage.mjs --write   # sinh lại file này từ repo
 | F16 | Agent của plugin bỏ qua `permissionMode`, `hooks`, `mcpServers` | [Có](https://code.claude.com/docs/en/plugins/components.md) | - | biết để KHÔNG khai ba khoá đó trong `agents/` |
 | F17 | Agent `model`, `effort`, `color`, `maxTurns` | [Có](https://code.claude.com/docs/en/sub-agents.md) | - | `effort: high` |
 | F18 | Nhiều agent chạy song song (mặc định ít nhất 20 cùng lúc) | [Có](https://code.claude.com/docs/en/sub-agents.md) | - | `lint`, `new` |
-| F19 | `hooks/hooks.json` ở gốc plugin, cùng khuôn với `settings.json` | [Có](https://code.claude.com/docs/en/plugins/components.md) | - | `Stop` |
+| F19 | `hooks/hooks.json` ở gốc plugin, cùng khuôn với `settings.json` | [Có](https://code.claude.com/docs/en/plugins/components.md) | - | `Stop`, `PostToolUse` |
 | F20 | Hook thoát 0 + `systemMessage` → cảnh báo cho người dùng, không chặn | [Có](https://code.claude.com/docs/en/hooks.md) | - | hook của gói chỉ cảnh báo |
 | F21 | Hook thoát 2 CHẶN ở các sự kiện chặn được (`Stop`, `PreToolUse`…) | [Có](https://code.claude.com/docs/en/hooks.md) | - | biết để KHÔNG dùng - hook của gói luôn thoát 0 |
 | F22 | Tắt riêng một hook mà vẫn giữ nó trong cấu hình | **chưa xác nhận** | - | **không dùng** - xem cách thay thế bên dưới |
