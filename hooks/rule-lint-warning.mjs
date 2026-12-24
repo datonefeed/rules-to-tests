@@ -103,6 +103,9 @@ try {
   if (prevSig === signature && (sessionId === null || prevSession === sessionId)) quiet()
   try {
     mkdirSync(dirname(store), { recursive: true })
+    /* Gỡ mục cũ rồi mới thêm: ghi đè giữ nguyên VỊ TRÍ của khoá, nên dự án đang dùng vẫn bị coi là cũ nhất
+       và bị loại khi có dự án thứ 51 - rồi bị nhắc lại y nguyên. */
+    delete seen[cwd]
     const entries = Object.entries({ ...seen, [cwd]: { sig: signature, session: sessionId } }).slice(-50)
     writeFileSync(store, JSON.stringify({ byCwd: Object.fromEntries(entries) }), 'utf8')
   } catch {

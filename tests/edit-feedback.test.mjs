@@ -81,6 +81,47 @@ test('không nhắc lại y nguyên; vi phạm mới, phiên mới, hay phá l�
   }
 })
 
+test('sổ nhớ đầy: loại mục CŨ nhất, không loại mục vừa dùng - ở cả hai hook', () => {
+  const p = project()
+  const data = join(p.base, 'data')
+  const stop = (dir) => {
+    const env = { ...process.env, CLAUDE_PLUGIN_ROOT: ROOT, CLAUDE_PLUGIN_DATA: data }
+    delete env.NODE_TEST_CONTEXT
+    return spawnSync(process.execPath, [join(ROOT, 'hooks', 'rule-lint-warning.mjs')], {
+      cwd: dir, input: '{"session_id":"s1"}', encoding: 'utf8', env,
+    }).stdout.trim()
+  }
+  /* Thêm mục lạ vào SAU mục đang có, cho sổ đầy đúng trần. */
+  const fill = (file, field, max, value) => {
+    const book = JSON.parse(readFileSync(join(data, file), 'utf8'))
+    for (let i = Object.keys(book[field]).length; i < max; i += 1) book[field][`lạ ${i}`] = value
+    writeFileSync(join(data, file), JSON.stringify(book))
+  }
+  try {
+    p.put('src/a.js', 'points_ledger\n')
+    assert.notEqual(p.edit('src/a.js'), '')
+    fill('edit-feedback.json', 'seen', 200, 'x')
+    p.put('src/a.js', 'points_ledger\nsổ_cái\n')
+    assert.notEqual(p.edit('src/a.js'), '', 'vi phạm mới - a.js giờ là mục vừa dùng')
+    p.put('src/b.js', 'points_ledger\n')
+    assert.notEqual(p.edit('src/b.js'), '', 'mục thứ 201 đẩy một mục ra')
+    assert.equal(p.edit('src/a.js'), '', 'mục bị đẩy ra không được là a.js')
+
+    assert.notEqual(stop(p.dir), '')
+    fill('rule-lint-warning.json', 'byCwd', 50, { sig: 'x', session: 's0' })
+    p.put('src/c.js', 'points_ledger\n')
+    assert.notEqual(stop(p.dir), '', 'vi phạm mới - dự án này giờ là mục vừa dùng')
+    const other = join(p.base, 'p2')
+    mkdirSync(join(other, 'src'), { recursive: true })
+    writeFileSync(join(other, 'rules.json'), JSON.stringify(RULES))
+    writeFileSync(join(other, 'src', 'a.js'), 'points_ledger\n')
+    assert.notEqual(stop(other), '', 'dự án thứ 51 đẩy một mục ra')
+    assert.equal(stop(p.dir), '', 'mục bị đẩy ra không được là dự án đang dùng')
+  } finally {
+    p.done()
+  }
+})
+
 test('im khi file sạch, ngoài phạm vi, trong exclude / allow, hay ngoài dự án', () => {
   const p = project()
   try {

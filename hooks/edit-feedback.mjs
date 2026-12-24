@@ -64,6 +64,9 @@ try {
   if ((seen[key] ?? '') === signature) quiet()
   try {
     mkdirSync(dirname(store), { recursive: true })
+    /* Gỡ mục cũ rồi mới thêm: ghi đè giữ nguyên VỊ TRÍ của khoá, nên file vừa ghi vẫn đứng đầu hàng và là
+       thứ bị loại trước - đúng ngược với "giữ những mục gần nhất". */
+    delete seen[key]
     const entries = Object.entries({ ...seen, [key]: signature }).filter(([, v]) => v !== '').slice(-200)
     writeFileSync(store, JSON.stringify({ seen: Object.fromEntries(entries) }), 'utf8')
   } catch {

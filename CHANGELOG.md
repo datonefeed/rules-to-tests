@@ -23,6 +23,8 @@ Luật xanh giờ phải kèm bằng chứng. Lý do và các phương án đã 
 - **`HOOK-02` của chính repo này xanh giả** với `child_process`, `https`… khi thiếu tiền tố `node:`, và
   thiếu hẳn `http2`, `tls`. `HOOK-01` lọt `const { exit } = process` và đỏ oan `process.exit( 0 )`.
 - **Mẫu ví dụ trong `/rules-to-tests:new`** lọt chuỗi viết bằng dấu huyền.
+- **Sổ nhớ của hook loại nhầm mục vừa dùng** khi đầy, nên dự án đang làm bị nhắc lại y nguyên. Một phiên Claude
+  đi tìm bug trong bài thi nội bộ chỉ ra (2026-12-24).
 
 ### Bên trong
 
