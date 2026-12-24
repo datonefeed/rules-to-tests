@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os'
 import { createHash } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-export const SUITE_VERSION = '15'
+export const SUITE_VERSION = '20'
 
 /**
  * Đang chạy ở nơi SẮP GẮN THẺ (hoặc ĐÃ gắn) không: `main`, một commit có thẻ, hoặc khi đặt
@@ -568,6 +568,71 @@ export function registerSkillMetaTests(cfg) {
     )
   })
 
+  /* -------------------------------------------------- đường cho người đóng góp */
+
+  /*
+   * Issue form và việc nháp chỉ dùng nhãn có trong docs/labels.md: nhãn gõ sai trong form thì GitHub lặng lẽ không
+   * gắn gì, và bộ lọc "good first issue" không thấy issue đó - người mới không tìm ra việc.
+   */
+  test('issue form đủ trường, nhãn trong form và việc nháp đều có trong docs/labels.md, có CODEOWNERS', () => {
+    const labelsDoc = read(at('docs', 'labels.md'))
+    const known = new Set([...labelsDoc.matchAll(/^\|\s*`([^`]+)`\s*\|/gm)].map((m) => m[1]))
+    assert.ok(known.size >= 5, 'docs/labels.md phải liệt kê nhãn trong bảng')
+    const dir = at('.github', 'ISSUE_TEMPLATE')
+    const forms = readdirSync(dir).filter((f) => f.endsWith('.yml') && f !== 'config.yml')
+    assert.ok(forms.length >= 2, 'cần ít nhất form báo lỗi và form đề xuất')
+    assert.deepEqual(readdirSync(dir).filter((f) => f.endsWith('.md')), [], 'mẫu .md cũ phải thay bằng issue form .yml')
+    for (const f of forms) {
+      const t = read(join(dir, f))
+      // Khoá phải nằm ở ĐẦU dòng (cấp cao nhất): chữ "description:" lẫn trong body không được tính.
+      for (const k of ['name', 'description', 'body']) assert.ok(new RegExp(`^${k}:`, 'm').test(t), `${f}: thiếu khoá ${k}: ở cấp cao nhất`)
+      const m = t.match(/^labels:\s*\[([^\]]*)\]/m)
+      assert.ok(m, `${f}: thiếu dòng labels: [...]`)
+      for (const l of m[1].split(',').map((s) => s.trim().replace(/^["']|["']$/g, '')).filter(Boolean)) {
+        assert.ok(known.has(l), `${f}: nhãn "${l}" không có trong docs/labels.md`)
+      }
+    }
+    const drafts = read(at('docs', 'issues-draft.md'))
+    // Mỗi việc đánh số (## n.) đủ bốn phần người mới cần: mức, file, tiêu chí xong, nhãn (ít nhất một).
+    for (const sec of drafts.split(/(?=^## )/m).filter((s) => /^## \d+\./.test(s))) {
+      const title = sec.split('\n')[0]
+      for (const k of ['**Mức:**', '**File:**', '**Đạt khi:**']) assert.ok(sec.includes(k), `issues-draft "${title}": thiếu ${k}`)
+      assert.match(sec, /^\*\*Nhãn:\*\*[^\n]*`[^`]+`/m, `issues-draft "${title}": dòng **Nhãn:** phải có ít nhất một nhãn`)
+    }
+    const tagged = [...drafts.matchAll(/^\*\*Nhãn:\*\*([^\n]*)/gm)]
+    assert.ok(tagged.length >= 8, `docs/issues-draft.md: cần 8-10 việc có dòng **Nhãn:**, đang có ${tagged.length}`)
+    for (const t of tagged) {
+      for (const l of [...t[1].matchAll(/`([^`]+)`/g)].map((x) => x[1])) {
+        assert.ok(known.has(l), `issues-draft: nhãn "${l}" không có trong docs/labels.md`)
+      }
+    }
+    assert.ok(existsSync(at('.github', 'CODEOWNERS')), 'thiếu .github/CODEOWNERS')
+  })
+
+  /* ------------------------------------------------------- không link artifact */
+
+  /*
+   * Link artifact của claude.ai chỉ mở được với người cùng tổ chức được chia sẻ, nhưng ĐỌC được bởi
+   * bất kỳ ai thấy repo công khai - và nó trỏ tới thiết kế thật của một người dùng thật. Không link nào
+   * có id được nằm trong repo, kể cả ví dụ, benchmark, bài kiểm (bài kiểm dựng link lúc chạy). Mẫu bắt
+   * mọi dạng `claude.ai/…/artifact(s)/<id>`; chữ trơn mô tả dạng link (không id) thì không bị bắt.
+   * Duyệt cả file CHƯA commit: link lỡ dán vào một file nháp thì đỏ trước khi kịp commit.
+   */
+  test('không file nào trong repo chứa link artifact có id', () => {
+    const re = /claude\.ai\/(?:[A-Za-z0-9-]+\/)*artifacts?\/[A-Za-z0-9][A-Za-z0-9_-]{7,}/
+    const hits = []
+    const walk = (dir) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        if (e.name === '.git' || e.name === 'node_modules') continue
+        const p = join(dir, e.name)
+        if (e.isDirectory()) walk(p)
+        else if (e.isFile() && re.test(readFileSync(p, 'latin1'))) hits.push(relative(root, p).replaceAll('\\', '/'))
+      }
+    }
+    walk(root)
+    assert.deepEqual(hits, [], `có link artifact có id trong: ${hits.join(', ')}`)
+  })
+
   /* ---------------------------------------- gói tự áp luật một-nguồn-luật cho mình */
 
   test('repo có file luật thật và một con trỏ ngắn', () => {
@@ -976,10 +1041,28 @@ export function registerSkillMetaTests(cfg) {
              viết lại câu đó. */
           checkHookSource(ref[1], read(at(ref[1])))
           for (const f of files.slice(1)) checkHookDependency(f, read(at(f)))
-          assert.ok(
-            /systemMessage/.test(read(at(ref[1]))),
-            `${ref[1]}: hook cảnh báo phải nói qua systemMessage`
-          )
+          if (event === 'UserPromptSubmit') {
+            /* Hook chèn chỉ dẫn cho Claude (stdout → ngữ cảnh, theo tài liệu hooks). Không bao giờ
+               chặn lời nhắn của người dùng: không có `decision` ở bất kỳ đâu. Không nói với người
+               dùng (`systemMessage`): hook không đọc được nội dung link, nên không được tự kết luận
+               trước mặt người dùng - lời nhắc sai chỗ là đúng thứ bị dặn không làm. */
+            const src = read(at(ref[1]))
+            assert.ok(!/\bdecision\b/.test(src), `${ref[1]}: hook UserPromptSubmit không được chặn (không "decision")`)
+            assert.ok(!/systemMessage/.test(src), `${ref[1]}: hook UserPromptSubmit chỉ chèn ngữ cảnh, không nhắn người dùng`)
+            /* `{"continue": false}` (kèm `stopReason`) cũng dừng xử lý lời nhắn mà không cần chữ `decision` - kiểm độc lập
+               v0.4 chỉ ra. Dò khoá `continue` ở mọi dạng viết: `continue:`, `"continue"`, `['continue']`, `o.continue =`
+               (câu lệnh `continue` trong vòng lặp không có dấu nháy, dấu chấm đứng trước, hay `:` / `=` theo sau). */
+            assert.ok(
+              !/["'`]continue["'`]|\bcontinue\s*[:=]|\.continue\b/.test(src),
+              `${ref[1]}: hook UserPromptSubmit không được dừng lời nhắn (không khoá "continue")`
+            )
+            assert.ok(!/\bstopReason\b/.test(src), `${ref[1]}: hook UserPromptSubmit không được dừng lời nhắn (không "stopReason")`)
+          } else {
+            assert.ok(
+              /systemMessage/.test(read(at(ref[1]))),
+              `${ref[1]}: hook cảnh báo phải nói qua systemMessage`
+            )
+          }
 
         }
       }

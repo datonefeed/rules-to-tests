@@ -77,6 +77,9 @@ node tests/lib/feature-usage.mjs --write   # sinh lại file này từ repo
 | F54 | Cài một bước: `/plugin install <tên> --marketplace <owner>/<repo>` | [Có](https://code.claude.com/docs/en/plugins/create-marketplace.md) | 2.1.275 | README, mục cài đặt |
 | F55 | `network.hosts` - khai những host plugin chạm tới | [Có](https://code.claude.com/docs/en/plugins/manifest-reference.md) | 2.1.328 | `plugin.json` khai `[]` |
 | F56 | `${CLAUDE_PLUGIN_DATA}` - thư mục dữ liệu sống qua các lần cập nhật | [Có](https://code.claude.com/docs/en/plugins/components.md) | - | hook đọc qua `process.env.CLAUDE_PLUGIN_DATA` |
+| F57 | Artifact được chia sẻ: đưa link cho Claude là Claude đọc được | [Có](https://code.claude.com/docs/en/artifacts.md) | - | không dùng |
+| F58 | Tên máy chủ / công cụ đọc artifact (để gọi đích danh hay khai miễn hỏi) | **chưa xác nhận** | - | **không dùng** - xem cách thay thế bên dưới |
+| F59 | Hook `UserPromptSubmit`: stdout thường được thêm vào ngữ cảnh của Claude (không hiện cho người dùng) | [Có](https://code.claude.com/docs/en/hooks.md) | - | không dùng |
 
 ---
 
@@ -118,7 +121,7 @@ họ**. Hai ngữ cảnh, hai cách viết - chỗ nào cũng nói rõ đang ở
 
 ---
 
-## Hai dòng không lấy từ trang tài liệu
+## Ba dòng không lấy từ trang tài liệu
 
 **F52** (thư mục skill của người dùng tự nạp thành plugin) lấy từ phần trợ giúp của CLI
 (`claude plugin init --help`, bản 2.1.333). **F55** (`network.hosts`) lấy từ thông báo
@@ -126,6 +129,11 @@ của `claude plugin validate`; trang manifest-reference chỉ nói `network` l�
 
 Cả hai kiểm chứng được bằng một lệnh trên máy bạn, nhưng nếu bạn chỉ tin trang tài liệu thì đây là
 hai dòng cần tự tra lại.
+
+**F58** ngược lại: đọc thử link thiết kế trên máy cho thấy Claude Code đọc nó bằng một bộ công cụ có
+tên riêng, nhưng trang tài liệu chỉ nói *"give Claude its URL"* (F57), không nêu tên công cụ nào. Nên
+skill chỉ dặn "đưa link cho công cụ đọc artifact mà phiên này có", không gọi đích danh, không khai
+miễn hỏi cho nó - người dùng sẽ được hỏi quyền ở lần đọc đầu.
 
 ---
 
