@@ -39,6 +39,16 @@ hành: luật cấm của bản mới không được xanh hơn bản đã phát
   *Cách tránh:* đọc từng commit nó in ra.
 - **K9 (nhẹ).** Bài kiểm do `new-rule-test` sinh ra chưa có phần viết lại tự động của `rule-proof` - vẫn phải
   kiểm ngược bằng tay.
+- **K10 (vừa).** `new-rule-test --out` nhận đường dẫn TUYỆT ĐỐI thì gốc dự án suy ra sai: độ sâu được đếm trên cả
+  đường dẫn (ổ đĩa, thư mục hệ thống), nên `ROOT` của bài kiểm sinh ra thành gốc ổ đĩa và bài kiểm quét cả ổ.
+  *Cách tránh:* truyền `--out` tương đối (`tests/x.test.mjs`), hoặc truyền `--root` rõ ràng.
+- **K11 (vừa).** Hook cuối lượt không xoá chữ ký khi dự án hết vi phạm, nên một vi phạm đã sửa rồi quay lại y nguyên
+  (cùng chữ ký) bị nuốt im ở lượt sau. `rule-lint` và CI vẫn đỏ - chỉ lời nhắc trong phiên bị mất.
+- **K12 (nhẹ).** Gỡ chú thích cho `require` không nhận `.gitignore`, `.env`, `.editorconfig`, `.dockerignore` dù bảng cú
+  pháp có khai (tên file bắt đầu bằng dấu chấm bị coi là không có đuôi): in NHẮC "không biết cú pháp" sai và gỡ theo tập
+  chung. *Cách tránh:* khai `"keepComments": true` cho luật quét các file đó.
+
+K10-K12 tìm ra trong bài thi bug nội bộ (2026-12-24); các lỗi nặng cùng đợt đã sửa - xem CHANGELOG.
 
 K3 (mẫu viết tay bỏ `dist/`, `build/`…), K4 (UTF-16 không BOM) và K6 (mốc không bị đòi là thẻ mới nhất) đã sửa - xem CHANGELOG.
 

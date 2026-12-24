@@ -889,3 +889,27 @@ test('identical N5: so byte thật - hai file Latin-1 khác một byte là KHÁC
   assert.equal(runRules({ contract: CONTRACT, rules: [rule(['a.txt', 'b.txt'])] }, dir).violations.length, 1)
   assert.equal(runRules({ contract: CONTRACT, rules: [rule(['c.txt', 'd.txt'])] }, dir).violations.length, 0)
 })
+
+/* ------------------------------------------- bài thi bug nội bộ 2026-12-24: hai đường ra xanh giả */
+
+test('luật chỉ có mảng RỖNG (forbid: [], require: [], identical: []) cũng là luật không kiểm gì cả', () => {
+  /* Bản cũ chỉ xét khoá có mặt hay không: `forbid: []` qua bước cấu hình, luật không dò mẫu nào mà vẫn ĐẠT. */
+  for (const empty of [{ forbid: [] }, { require: [] }, { identical: [] }, { forbid: [], require: [], identical: [] }]) {
+    const problems = validateConfig({ rules: [{ id: 'A', title: 'x', why: 'y - 2026-01-01', files: ['src/**'], ...empty }] })
+    assert.ok(problems.some((p) => /không kiểm gì/.test(p)), `${JSON.stringify(empty)}: ${problems.join(' | ')}`)
+  }
+  /* Chiều ngược: một mảng rỗng cạnh một phép kiểm thật thì vẫn hợp lệ. */
+  const ok = validateConfig({ rules: [{ id: 'A', title: 'x', why: 'y', forbid: [{ pattern: 'a' }], require: [] }] })
+  assert.deepEqual(ok, [])
+})
+
+test('phạm vi quét RỖNG vì exclude phủ hết - luật KHÔNG khai files - vẫn là vi phạm', () => {
+  /* Bản cũ chỉ báo phạm vi rỗng khi luật có khai `files`: luật quét cả kho mà exclude nuốt hết thì "ĐẠT (0 file)". */
+  const dir = makeProject({ 'src/a.js': 'eval(x)\n' })
+  const rule = { id: 'A', title: 'x', why: 'y - 2026-01-01', exclude: ['**'], forbid: [{ pattern: 'eval' }] }
+  const { violations } = runRules({ rules: [rule] }, dir)
+  assert.equal(violations.length, 1, JSON.stringify(violations))
+  assert.match(violations[0].message, /phạm vi quét rỗng/)
+  /* Cố ý thì vẫn khai được. */
+  assert.deepEqual(runRules({ rules: [{ ...rule, allowEmpty: true }] }, dir).violations, [])
+})

@@ -558,12 +558,16 @@ function checkRule(rule, allFiles, root) {
      Đổi tên thư mục nguồn, đổi đuôi file, chuyển cấu trúc kho mã - glob trượt hết và luật xanh mãi
      mãi mà không canh gì. Đây là kiểu hỏng tệ nhất vì nó giả vờ đang bảo vệ bạn. Luật cố ý trỏ vào
      thư mục chưa tồn tại thì khai `"allowEmpty": true`. */
-  if (!rule.allowEmpty && (rule.files?.length ?? 0) > 0 && files.length === 0) {
+  /* Áp cả khi luật KHÔNG khai `files` (quét cả kho) mà `exclude` nuốt hết: bản cũ chỉ xét luật có `files`, nên ca
+     đó in "ĐẠT (0 file)" (bài thi bug nội bộ 2026-12-24). Luật chỉ có `identical` không quét theo phạm vi. */
+  const declared = (rule.files?.length ?? 0) > 0
+  const scans = (rule.forbid?.length ?? 0) > 0 || (rule.require?.length ?? 0) > 0 || rule.maxLines !== undefined
+  if (!rule.allowEmpty && (declared || scans) && files.length === 0) {
     violations.push({
       rule: rule.id,
-      file: rule.files.join(' , '),
+      file: declared ? rule.files.join(' , ') : '(cả kho, trừ exclude)',
       message:
-        'phạm vi quét rỗng - luật đang không canh gì cả. Kiểm lại glob `files` và thư mục gốc ' +
+        'phạm vi quét rỗng - luật đang không canh gì cả. Kiểm lại glob `files` / `exclude` và thư mục gốc ' +
         '(--root, mặc định là thư mục chứa file cấu hình). Cố ý thì khai "allowEmpty": true.',
     })
   }
@@ -725,12 +729,10 @@ export function validateConfig(config) {
     if (!rule.title) problems.push(`${where}: thiếu title`)
     // "why" là bắt buộc, có chủ đích: luật không nói vì sao sẽ bị nới ra ở lần phiền đầu tiên.
     if (!rule.why) problems.push(`${where}: thiếu why - luật không có lý do thì sớm muộn bị nới`)
-    if (
-      !rule.forbid &&
-      !rule.require &&
-      !rule.identical &&
-      rule.maxLines === undefined
-    ) {
+    /* Mảng RỖNG cũng là không kiểm gì: bản cũ chỉ xét khoá có mặt, nên `"forbid": []` qua bước cấu hình và luật
+       ĐẠT mãi (bài thi bug nội bộ 2026-12-24). Khoá sai kiểu (không phải mảng) để phần kiểm kiểu dưới đây báo. */
+    const checks = (v) => (Array.isArray(v) ? v.length > 0 : v !== undefined)
+    if (!checks(rule.forbid) && !checks(rule.require) && !checks(rule.identical) && rule.maxLines === undefined) {
       problems.push(`${where}: luật không kiểm gì cả`)
     }
 
