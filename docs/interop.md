@@ -77,7 +77,8 @@ dòng khác, không phải dòng khai.
 ### Tuỳ chọn, nhưng là điều kiện vào Pha 2
 
 `| Người duyệt | <tên> - <YYYY-MM-DD> |` trong bảng thông tin. `scan` sinh sẵn `(chưa duyệt)`; giá trị
-trống, `-`, `TODO` hoặc bắt đầu bằng "chưa" đều nghĩa là chưa duyệt. `check-parity --require-review`
+trống, `-`, `TODO` hoặc bắt đầu bằng "chưa" đều nghĩa là chưa duyệt; hai dòng `Người duyệt` thì không biết dòng nào
+thật, cũng là chưa duyệt (từ v0.4). `check-parity --require-review`
 ĐỎ khi chưa có người duyệt, và skill `convert` dùng đúng phép kiểm đó làm điều kiện vào việc. Không
 có cờ thì `check-parity` chỉ in ra, không chặn - nên thêm trường này không đổi version hợp đồng: một
 bảng v1 không có dòng này vẫn đọc được y như trước.
@@ -113,10 +114,12 @@ Vì sao nằm trong bảng: bỏ một lớp soát là quyết định của ng�
 dựng tự cắt bước chấm bài mình - đúng điều gói sinh ra để chặn.
 
 Các dòng của bảng thông tin (`Người duyệt`, `Chạy kiểm`, `Quy trình`) chỉ được đọc ở **phần đầu file**, trước mục
-`##` đầu tiên, và không trong khối code (rào hay thụt lề), `<pre>` hay `<!-- -->`. Bảng thông tin nằm trong trích dẫn `>`
-được đọc như bảng thường, `\|` là gạch đứng trong ô, nhãn so ở dạng NFC và bỏ dấu hai chấm cuối (từ v0.4). Dòng không mở
-bằng `|` chỉ được đọc khi nằm liền trong một bảng đang mở, như GFM - một câu văn có gạch đứng đứng riêng không phải dòng
-bảng.
+`##` đầu tiên, và không trong khối code (rào hay thụt lề), `<pre>` hay `<!-- -->` - khối nhận như ở bảng dòng: gỡ `>`
+trước, rồi mới nhận khối. Bảng thông tin nằm trong trích dẫn `>` được đọc như bảng thường, `\|` là gạch đứng trong ô, nhãn
+so ở dạng NFC và bỏ dấu hai chấm cuối (từ v0.4). **Chỉ dòng mở bằng `|`** (sau khi gỡ `>`) là dòng thông tin, có hay
+không có hàng `---` (như v0.3.1). Dòng mang một trong ba nhãn mà không mở bằng `|` - gạch đầu dòng, câu văn, bảng GFM bỏ
+`|` đầu dòng - hoặc không đúng hai ô là LỖI (mã thoát 1), câu LỖI chỉ cách sửa: mở dòng bằng `|`. Không đọc lỏng: mỗi
+cách đọc lỏng đã thử ở v0.4 đều để một dòng người đọc thấy là ví dụ / gạch đầu dòng thành chữ ký.
 
 Bảng nằm trong trích dẫn `>` (GFM vẫn hiện là bảng) được đọc như bảng thường - cả `check-parity` lẫn
 hook (từ v0.3.1; trước đó bị bỏ qua, nên dòng `TODO` trong đó không được đếm). Khối code hay `<!--` mở

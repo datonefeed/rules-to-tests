@@ -19,7 +19,7 @@ registerSkillMetaTests({
     'tests/lib/skill-suite.mjs': '0be5703d1f26b609',
     'tests/lib/feature-usage.mjs': '1c2c588c534ca85f',
     'tests/trio-hint.test.mjs': 'c3ec49dd8ef581e6',
-    'docs/interop.md': '417fddabc9cba9f9',
+    'docs/interop.md': '9806f5876fa9bb04',
     'docs/roadmap.md': 'e86225d4bb6ae7da',
     'scripts/trio-hint.mjs': '73c68845d0293c84',
     'scripts/read-doc.mjs': '6b3e4513be9683f9',
