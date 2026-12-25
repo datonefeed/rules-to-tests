@@ -18,7 +18,8 @@ trọng nhất - luật không có chuyện hỏng kèm theo sẽ bị nới ra 
 
 **Luật đọc hiểu thế nào:** <mẫu nào bị cấm, mẫu nào bắt buộc, phạm vi quét tới đâu, chỗ nào không áp.>
 
-**Kiểm ngược đã làm:** <đã tạm làm sai ở đâu để chứng minh bài kiểm đỏ, ngày nào.>
+**Kiểm ngược đã làm:** <đã tạm làm sai ở đâu để chứng minh bài kiểm đỏ, ngày nào. Có mục trong
+`rules.proof.json` thì ghi mã luật ở đó, và chép các dòng `accept` xuống mục "KHÔNG bắt được" ngay dưới.>
 
 **Những gì bài kiểm này KHÔNG bắt được:** <nói thẳng. Người đọc cần biết bài kiểm xanh nghĩa là gì
 và không nghĩa là gì.>

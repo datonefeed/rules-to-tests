@@ -19,12 +19,16 @@
       "files": ["hooks/**/*.mjs"],
       "forbid": [
         {
-          "pattern": "process\\.exit\\(\\s*(?!0\\s*\\))",
+          "pattern": "process\\.exit\\((?!\\s*0\\s*\\))",
           "message": "hook thoát với mã khác 0 - chỉ được process.exit(0), kể cả ở nhánh lỗi"
         },
         {
           "pattern": "process\\.exitCode",
           "message": "process.exitCode cũng đặt được mã thoát - không dùng trong hook"
+        },
+        {
+          "pattern": "\\bexit(Code)?\\b[^}]*\\}\\s*(=|from)\\s*(await\\s+)?((require|import)\\(\\s*)?['\"`]?(node:)?process\\b",
+          "message": "lấy exit ra khỏi process rồi gọi trần - gọi thẳng process.exit(0) để luật nhìn thấy mã thoát"
         }
       ]
     },
@@ -36,8 +40,11 @@
       "files": ["hooks/**/*.mjs"],
       "forbid": [
         { "pattern": "\\bfetch\\s*\\(", "message": "hook gọi mạng" },
-        { "pattern": "node:(https?|net|dgram|dns)", "message": "hook nạp mô-đun mạng" },
-        { "pattern": "node:child_process", "message": "hook chạy tiến trình con" }
+        {
+          "pattern": "node:(https?|http2|net|tls|dgram|dns)\\b|['\"`](https?|http2|net|tls|dgram|dns)(/promises)?['\"`]",
+          "message": "hook nạp mô-đun mạng"
+        },
+        { "pattern": "node:child_process|['\"`]child_process['\"`]", "message": "hook chạy tiến trình con" }
       ]
     },
 

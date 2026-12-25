@@ -349,3 +349,14 @@ test('bài kiểm sinh ra N1: chuỗi có // cùng dòng + chú thích chèn gi�
   assert.equal(r.code, 1)
   assert.ok(r.out.includes('src/a.js ~ cấm'))
 })
+
+test('HỒI QUY (bài thi bug 2026-12-24): mẫu RỖNG ở --forbid hay --require bị từ chối, không ghi file - cùng chuẩn với rule-lint', () => {
+  /* rule-lint từ chối mẫu rỗng. new-rule-test cũ nhận `--require ""`: mẫu rỗng khớp mọi file nên phần require không
+     bao giờ đỏ; `--forbid ""` thì đỏ trên mọi file - bài kiểm hỏng trông y hệt bài vừa bắt được vi phạm. */
+  for (const flag of ['--forbid', '--require']) {
+    const out = join(newDir(), 'rong.test.mjs')
+    const r = gen(['--id', 'A', '--title', 't', '--why', 'w - 2026-12-24', '--files', 'src/**/*.js', flag, '', '--out', out])
+    assert.equal(r.status, 2, `${flag} "": phải thoát 2\n${r.out}`)
+    assert.equal(existsSync(out), false, `${flag} "": không được ghi file`)
+  }
+})

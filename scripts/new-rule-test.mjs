@@ -90,7 +90,12 @@ function parseArgs(argv) {
     else if (a === '--root') (args.root = v), i++
     else if (a === '--files') args.files.push(v), i++
     else if (a === '--exclude') args.exclude.push(v), i++
-    else if (a === '--forbid') args.forbid.push(v), i++
+    else if ((a === '--forbid' || a === '--require') && v === '') {
+      /* Cùng chuẩn với rule-lint: mẫu rỗng khớp mọi vị trí. `--require ""` sinh bài kiểm không bao giờ đỏ,
+         `--forbid ""` sinh bài kiểm đỏ trên mọi file (bài thi bug nội bộ 2026-12-24). */
+      console.error(`Cờ ${a} có mẫu RỖNG - mẫu rỗng khớp mọi vị trí, bài kiểm sinh ra sẽ vô nghĩa.`)
+      failExit(2)
+    } else if (a === '--forbid') args.forbid.push(v), i++
     else if (a === '--require') args.require.push(v), i++
     else if (a === '--message') (args.message = v), i++
     else if (a === '--out') (args.out = v), i++

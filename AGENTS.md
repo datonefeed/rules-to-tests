@@ -12,6 +12,7 @@ Repo này là một plugin Claude Code giúp biến luật hay bị quên thành
 node --test "tests/*.test.mjs"
 claude plugin validate . --profile directory
 node tests/lib/feature-usage.mjs          # bảng tính năng phải khớp repo
+node scripts/rule-proof.mjs               # từng luật trong rules.json phải đỏ được
 ```
 
 Phải xanh hết. Bài kiểm chạy bằng Node có sẵn, không cài gì.
@@ -41,7 +42,8 @@ Phải xanh hết. Bài kiểm chạy bằng Node có sẵn, không cài gì.
 
 3. **Hook không bao giờ được chặn, và không bao giờ ghi vào dự án của người dùng.** Không
    `process.exit` với số khác 0, ở bất kỳ đâu, kể cả nhánh lỗi. Hook chạy bằng quyền của người
-   dùng, trên sự kiện họ không gọi. Sự kiện đang dùng: `Stop`.
+   dùng, trên sự kiện họ không gọi. Sự kiện đang dùng: `Stop` (nói với người dùng) và
+   `PostToolUse` (nói với Claude, sau khi file đã ghi xong).
 
 ## Luật riêng của repo này
 
@@ -51,13 +53,17 @@ Phải xanh hết. Bài kiểm chạy bằng Node có sẵn, không cài gì.
 - **Không có đường nào ra "xanh giả".** Phạm vi quét rỗng, `--only` không khớp mã nào, mẫu dò
   hỏng, `maxLines` sai kiểu - tất cả phải ĐỎ. Một công cụ luôn xanh trông giống hệt một công
   cụ đang bảo vệ bạn.
+- **Thêm hoặc sửa một luật trong `rules.json` là thêm hoặc sửa bằng chứng trong `rules.proof.json`.** Vì
+  sao: `HOOK-02` xanh với `import … from 'child_process'` suốt từ v0.2.0 tới v0.3.1 mà không ai biết.
+- **Cách viết lại trong `rule-variants.mjs` phải là cách VÔ TÌNH và phải ra code chạy được.** Thêm một cách
+  cố tình lách thì mọi luật đều "lọt", và người ta học cách khai `accept` cho xong.
 - **Ví dụ trong `examples/loyalty-service/` phải còn nguyên hai vi phạm cài sẵn.** CI có một
   bước `grep` đòi chúng còn đó.
 - **Luật cấm không được xanh hơn bản đã phát hành gần nhất - điều kiện phát hành từ v0.3.1.**
   `tests/forbid-regression.test.mjs` chạy cả hai bản trên hơn 2000 ca lưu ở `tests/regression/`. Ca
   cố ý xanh hơn thì khai vào `forbid-exceptions.json` kèm lý do và ngày. Sau mỗi lần gắn thẻ phát hành,
   sinh lại mốc từ thẻ vừa phát hành: `node tests/regression/make-baseline.mjs . <thẻ>` - không sửa tay
-  (bài kiểm so mốc với thẻ thật, và trên CI thiếu thẻ là đỏ). Vì sao: trong đợt v0.3.0, ba lần liền một bản sửa "chặt hơn" lại làm luật
+  (bài kiểm so mốc với thẻ thật, trên CI thiếu thẻ là đỏ, và từ commit kế sau thẻ mới mà chưa sinh lại mốc cũng đỏ). Vì sao: trong đợt v0.3.0, ba lần liền một bản sửa "chặt hơn" lại làm luật
   cấm xanh ở ca mà bản trước đỏ đúng - chỉ phép so hai bản trên tập ca lớn mới thấy.
 - **Phạm vi chống: vi phạm vô tình, không phải cố tình lách** (chèn chú thích, ghép chuỗi…). Ca lách
   cố ý là giới hạn đã khai (`docs/known-issues.md`), không phải lỗi nặng.

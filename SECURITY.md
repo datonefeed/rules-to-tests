@@ -15,8 +15,8 @@ Nếu không mở được trang đó, mở một issue chỉ ghi *"cần kênh 
 
 | Phần | Quyền nó có |
 |---|---|
-| `scripts/` | Node thuần, **không phụ thuộc ngoài**. Đọc file bạn trỏ tới; ghi file chỉ khi bạn truyền `--out`. |
-| `hooks/` | **Chạy mỗi lượt, bằng quyền của bạn, trên sự kiện bạn không gọi.** Chỉ ĐỌC thư mục làm việc. Ghi đúng một file nhỏ **ngoài** dự án (thư mục dữ liệu của plugin). Không gọi mạng. Luôn thoát 0 - không bao giờ chặn. |
+| `scripts/` | Node thuần, **không phụ thuộc ngoài**. Đọc file bạn trỏ tới; ghi file chỉ khi bạn truyền `--out`. `rule-history.mjs` gọi lệnh `git` để đọc lịch sử, không ghi, không gọi mạng. |
+| `hooks/` | **Chạy cuối mỗi lượt và sau mỗi lần Claude ghi file, bằng quyền của bạn, trên sự kiện bạn không gọi.** Chỉ ĐỌC thư mục làm việc. Mỗi hook ghi đúng một file nhỏ **ngoài** dự án (thư mục dữ liệu của plugin; không có thì thư mục tạm của hệ thống). Hook sau khi ghi file đưa nội dung `rules.json` (mã, lý do, câu báo) vào ngữ cảnh của Claude. Không gọi mạng. Luôn thoát 0 - không bao giờ chặn. |
 | `agents/` | Vai soát khai `tools: Read, Grep, Glob` - không `Write`, `Edit`, `Bash`, `Task`. |
 | `plugin.json` | `network.hosts: []` - gói không khai một host nào. |
 
@@ -27,7 +27,7 @@ ba công cụ chỉ-đọc"*.
 ## Điều đáng lo nhất, nói trước
 
 Hook của **bất kỳ** plugin Claude Code nào cũng chạy bằng quyền của bạn. Đừng tin lời hứa trong
-README của ai - kể cả README này. Mở `hooks/` ra đọc; nó khoảng 100 dòng.
+README của ai - kể cả README này. Mở `hooks/` ra đọc; hai file, mỗi file khoảng 100 dòng.
 
 `claude plugin eval` cũng nạp plugin và chạy hook trên máy bạn. CLI hỏi xác nhận trước lần đầu;
 đừng gõ `--trust-plugin` cho một gói bạn chưa đọc.

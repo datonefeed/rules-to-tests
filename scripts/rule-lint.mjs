@@ -54,7 +54,7 @@ const BINARY_EXT = new Set([
   '.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.pdf', '.zip', '.gz', '.tar', '.jar',
   '.woff', '.woff2', '.ttf', '.otf', '.eot', '.mp4', '.mp3', '.wasm', '.so', '.dll', '.exe',
 ])
-const HAS_DATE = /\b(\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\b/
+export const HAS_DATE = /\b(\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\b/
 
 const HELP = `rule-lint.mjs - chạy các luật khai báo trong rules.json
 
@@ -199,19 +199,26 @@ function listFiles(root) {
   return out
 }
 
-function selectFiles(allFiles, root, include = [], exclude = []) {
-  const inc = include.map(globToRegExp)
-  const exc = exclude.map(globToRegExp)
-  return allFiles.filter((f) => {
-    const rel = toPosix(relative(root, f))
-    // Không khai `files` thì luật quét CẢ KHO, kể cả rules.json và file nhị phân - và một luật
-    // bắt được chính file cấu hình của nó trông như một lỗi của người dùng, không phải của luật.
-    if (BINARY_EXT.has(extname(rel).toLowerCase())) return false
-    if (inc.length === 0 && /(^|\/)rules\.json$/.test(rel)) return false
-    if (inc.length > 0 && !inc.some((re) => re.test(rel))) return false
-    if (exc.some((re) => re.test(rel))) return false
-    return true
-  })
+/* `inScope` được gọi cho TỪNG file, nên dịch mỗi glob một lần rồi giữ lại. */
+const GLOB_CACHE = new Map()
+function globMatches(glob, rel) {
+  if (!GLOB_CACHE.has(glob)) GLOB_CACHE.set(glob, globToRegExp(glob))
+  return GLOB_CACHE.get(glob).test(rel)
+}
+
+/** Một đường dẫn (tương đối, dấu `/`) có thuộc phạm vi của luật không - KHÔNG tính `allow`. */
+export function inScope(rule, rel) {
+  // Không khai `files` thì luật quét CẢ KHO, kể cả rules.json và file nhị phân - và một luật
+  // bắt được chính file cấu hình của nó trông như một lỗi của người dùng, không phải của luật.
+  if (BINARY_EXT.has(extname(rel).toLowerCase())) return false
+  const include = rule.files ?? []
+  if (include.length === 0 && /(^|\/)rules\.json$/.test(rel)) return false
+  if (include.length > 0 && !include.some((g) => globMatches(g, rel))) return false
+  return !(rule.exclude ?? []).some((g) => globMatches(g, rel))
+}
+
+function selectFiles(allFiles, root, rule) {
+  return allFiles.filter((f) => inScope(rule, toPosix(relative(root, f))))
 }
 
 /* --------------------------------------------------------- đọc mã nguồn */
@@ -463,24 +470,104 @@ function lineOf(text, index) {
 
 /* ---------------------------------------------------------- chạy một luật */
 
+/**
+ * Kiểm NỘI DUNG một file với một luật (`forbid`, `require`, `maxLines`). Không đọc đĩa, không xét phạm
+ * vi hay ngoại lệ - người gọi lo.
+ *
+ * Tách ra vì có ba nơi cần đúng phép kiểm này: lượt quét ở dưới, `rule-proof.mjs` (chạy mẫu đỏ / xanh)
+ * và `rule-history.mjs` (chạy trên bản cũ trong git). Chép lại thì sớm muộn bằng chứng nói về một công
+ * cụ khác với công cụ CI chạy.
+ */
+export function checkContent(rule, rel, buf) {
+  const violations = []
+  let commentUnknown = null
+  const raw = decodeSource(buf).replaceAll('\r\n', '\n')
+  const plain = buf.toString('utf8').replaceAll('\r\n', '\n')
+  /* `require` dò bản đã gỡ chú thích (gỡ thừa) - xem stripComments. */
+  const info = {}
+  const stripped = stripComments(raw, rel, info)
+  const required = rule.keepComments ? raw : stripped
+  if ((rule.require ?? []).length > 0 && !rule.keepComments && info.known === false) {
+    commentUnknown = rel.includes('.') ? rel.slice(rel.lastIndexOf('.')) : rel
+  }
+
+  /*
+   * `forbid` ĐỎ KHI MẪU KHỚP Ở BẤT KỲ CÁCH ĐỌC NÀO: bản thô (giữ BOM, byte UTF-16 như utf8 đọc ra),
+   * bản đã giải mã, và bản đã gỡ chú thích. Mỗi cách đọc vá lỗ của cách kia:
+   *   - gỡ chú thích có lúc nuốt nhầm code (`"image/*"`) -> bản không gỡ vẫn thấy vi phạm;
+   *   - chú thích chèn GIỮA tên bị cấm (`eval/**\/("1+1")` - JS vẫn gọi eval thật) -> chỉ bản đã gỡ thấy;
+   *   - luật về chính mã hoá (cấm BOM, cấm byte rỗng) -> chỉ bản thô thấy.
+   *   - chú thích đứng thay KHOẢNG TRẮNG (`new/**\/Function(`, `DROP/**\/TABLE`) -> bản gỡ nối bằng
+   *     dấu cách thấy; bản nối liền thì dính thành `newFunction`;
+   *   - chú thích chèn giữa tên, và trước nó có thứ làm bộ gỡ theo đuôi file nuốt luôn vi phạm
+   *     (`"http://…"` cùng dòng) -> bộ đọc biết chuỗi của bản cũ (`stripCommentsLexed`) thấy.
+   * Hội đồng soát chọn "chỉ dò toàn văn" sau khi đo 69 ca phá; bộ ca đó không có ca chèn chú thích vào
+   * giữa tên, và hai lượt so với bản cũ tìm ra các ca trên. Có đủ năm cách đọc - trong đó có đúng cách
+   * đọc của bản cũ - thì luật cấm không xanh hơn bất kỳ cách nào, kể cả bản cũ.
+   * Báo MỌI khớp, nhưng mỗi dòng một lần cho mỗi mẫu.
+   */
+  const views = forbidViews(raw, plain, rel)
+  for (const f of rule.forbid ?? []) {
+    const flags = (f.flags ?? '').includes('g') ? f.flags : `${f.flags ?? ''}g`
+    const byLine = new Map()
+    for (const text of views) {
+      const re = new RegExp(f.pattern, flags)
+      let m
+      while ((m = re.exec(text)) !== null) {
+        const line = lineOf(text, m.index)
+        if (!byLine.has(line)) byLine.set(line, m[0].slice(0, 90).replace(/\n/g, ' '))
+        if (m[0] === '') re.lastIndex += 1 // mẫu khớp rỗng: tránh lặp vô hạn
+      }
+    }
+    for (const [line, match] of [...byLine].sort((a, b) => a[0] - b[0])) {
+      violations.push({ rule: rule.id, file: rel, line, match, message: f.message ?? `khớp mẫu bị cấm: ${f.pattern}` })
+    }
+  }
+
+  for (const r of rule.require ?? []) {
+    const re = new RegExp(r.pattern, r.flags ?? '')
+    if (!re.test(required)) {
+      violations.push({
+        rule: rule.id,
+        file: rel,
+        message: r.message ?? `thiếu mẫu bắt buộc: ${r.pattern}`,
+      })
+    }
+  }
+
+  if (rule.maxLines && raw.trimEnd().split('\n').length > rule.maxLines) {
+    violations.push({
+      rule: rule.id,
+      file: rel,
+      message: `dài ${raw.trimEnd().split('\n').length} dòng, trần ${rule.maxLines}`,
+    })
+  }
+
+  return { violations, commentUnknown }
+}
+
 function checkRule(rule, allFiles, root) {
   const violations = []
   const skipped = []
   const commentUnknown = new Set()
 
-  const files = selectFiles(allFiles, root, rule.files ?? [], rule.exclude ?? [])
+  const files = selectFiles(allFiles, root, rule)
   const allow = rule.allow ?? {}
 
   /* PHẠM VI RỖNG LÀ MỘT VI PHẠM, không phải "đạt".
      Đổi tên thư mục nguồn, đổi đuôi file, chuyển cấu trúc kho mã - glob trượt hết và luật xanh mãi
      mãi mà không canh gì. Đây là kiểu hỏng tệ nhất vì nó giả vờ đang bảo vệ bạn. Luật cố ý trỏ vào
      thư mục chưa tồn tại thì khai `"allowEmpty": true`. */
-  if (!rule.allowEmpty && (rule.files?.length ?? 0) > 0 && files.length === 0) {
+  /* Áp cả khi luật KHÔNG khai `files` (quét cả kho) mà `exclude` nuốt hết: bản cũ chỉ xét luật có `files`, nên ca
+     đó in "ĐẠT (0 file)" (bài thi bug nội bộ 2026-12-24). Luật chỉ có `identical` không quét theo phạm vi. */
+  const declared = (rule.files?.length ?? 0) > 0
+  const scans = (rule.forbid?.length ?? 0) > 0 || (rule.require?.length ?? 0) > 0 || rule.maxLines !== undefined
+  if (!rule.allowEmpty && (declared || scans) && files.length === 0) {
     violations.push({
       rule: rule.id,
-      file: rule.files.join(' , '),
+      file: declared ? rule.files.join(' , ') : '(cả kho, trừ exclude)',
       message:
-        'phạm vi quét rỗng - luật đang không canh gì cả. Kiểm lại glob `files` và thư mục gốc ' +
+        'phạm vi quét rỗng - luật đang không canh gì cả. Kiểm lại glob `files` / `exclude` và thư mục gốc ' +
         '(--root, mặc định là thư mục chứa file cấu hình). Cố ý thì khai "allowEmpty": true.',
     })
   }
@@ -502,12 +589,9 @@ function checkRule(rule, allFiles, root) {
       continue
     }
 
-    let raw
-    let plain
+    let buf
     try {
-      const buf = readFileSync(file)
-      raw = decodeSource(buf).replaceAll('\r\n', '\n')
-      plain = buf.toString('utf8').replaceAll('\r\n', '\n')
+      buf = readFileSync(file)
     } catch (err) {
       /* Không đọc được thì KHÔNG kiểm được - phải nói ra, không được tính là đạt. */
       violations.push({
@@ -517,65 +601,9 @@ function checkRule(rule, allFiles, root) {
       })
       continue
     }
-    /* `require` dò bản đã gỡ chú thích (gỡ thừa) - xem stripComments. */
-    const info = {}
-    const stripped = stripComments(raw, rel, info)
-    const required = rule.keepComments ? raw : stripped
-    if ((rule.require ?? []).length > 0 && !rule.keepComments && info.known === false) {
-      commentUnknown.add(rel.includes('.') ? rel.slice(rel.lastIndexOf('.')) : rel)
-    }
-
-    /*
-     * `forbid` ĐỎ KHI MẪU KHỚP Ở BẤT KỲ CÁCH ĐỌC NÀO: bản thô (giữ BOM, byte UTF-16 như utf8 đọc ra),
-     * bản đã giải mã, và bản đã gỡ chú thích. Mỗi cách đọc vá lỗ của cách kia:
-     *   - gỡ chú thích có lúc nuốt nhầm code (`"image/*"`) -> bản không gỡ vẫn thấy vi phạm;
-     *   - chú thích chèn GIỮA tên bị cấm (`eval/**\/("1+1")` - JS vẫn gọi eval thật) -> chỉ bản đã gỡ thấy;
-     *   - luật về chính mã hoá (cấm BOM, cấm byte rỗng) -> chỉ bản thô thấy.
-     *   - chú thích đứng thay KHOẢNG TRẮNG (`new/**\/Function(`, `DROP/**\/TABLE`) -> bản gỡ nối bằng
-     *     dấu cách thấy; bản nối liền thì dính thành `newFunction`;
-     *   - chú thích chèn giữa tên, và trước nó có thứ làm bộ gỡ theo đuôi file nuốt luôn vi phạm
-     *     (`"http://…"` cùng dòng) -> bộ đọc biết chuỗi của bản cũ (`stripCommentsLexed`) thấy.
-     * Hội đồng soát chọn "chỉ dò toàn văn" sau khi đo 69 ca phá; bộ ca đó không có ca chèn chú thích vào
-     * giữa tên, và hai lượt so với bản cũ tìm ra các ca trên. Có đủ năm cách đọc - trong đó có đúng cách
-     * đọc của bản cũ - thì luật cấm không xanh hơn bất kỳ cách nào, kể cả bản cũ.
-     * Báo MỌI khớp, nhưng mỗi dòng một lần cho mỗi mẫu.
-     */
-    const views = forbidViews(raw, plain, rel)
-    for (const f of rule.forbid ?? []) {
-      const flags = (f.flags ?? '').includes('g') ? f.flags : `${f.flags ?? ''}g`
-      const byLine = new Map()
-      for (const text of views) {
-        const re = new RegExp(f.pattern, flags)
-        let m
-        while ((m = re.exec(text)) !== null) {
-          const line = lineOf(text, m.index)
-          if (!byLine.has(line)) byLine.set(line, m[0].slice(0, 90).replace(/\n/g, ' '))
-          if (m[0] === '') re.lastIndex += 1 // mẫu khớp rỗng: tránh lặp vô hạn
-        }
-      }
-      for (const [line, match] of [...byLine].sort((a, b) => a[0] - b[0])) {
-        violations.push({ rule: rule.id, file: rel, line, match, message: f.message ?? `khớp mẫu bị cấm: ${f.pattern}` })
-      }
-    }
-
-    for (const r of rule.require ?? []) {
-      const re = new RegExp(r.pattern, r.flags ?? '')
-      if (!re.test(required)) {
-        violations.push({
-          rule: rule.id,
-          file: rel,
-          message: r.message ?? `thiếu mẫu bắt buộc: ${r.pattern}`,
-        })
-      }
-    }
-
-    if (rule.maxLines && raw.trimEnd().split('\n').length > rule.maxLines) {
-      violations.push({
-        rule: rule.id,
-        file: rel,
-        message: `dài ${raw.trimEnd().split('\n').length} dòng, trần ${rule.maxLines}`,
-      })
-    }
+    const one = checkContent(rule, rel, buf)
+    violations.push(...one.violations)
+    if (one.commentUnknown) commentUnknown.add(one.commentUnknown)
   }
 
   // Hai nơi phải giống hệt nhau - luật kiểu "khung hạ tầng chép sang cả hai nhánh".
@@ -701,13 +729,16 @@ export function validateConfig(config) {
     if (!rule.title) problems.push(`${where}: thiếu title`)
     // "why" là bắt buộc, có chủ đích: luật không nói vì sao sẽ bị nới ra ở lần phiền đầu tiên.
     if (!rule.why) problems.push(`${where}: thiếu why - luật không có lý do thì sớm muộn bị nới`)
-    if (
-      !rule.forbid &&
-      !rule.require &&
-      !rule.identical &&
-      rule.maxLines === undefined
-    ) {
-      problems.push(`${where}: luật không kiểm gì cả`)
+    /* Mảng RỖNG cũng là không kiểm gì: bản cũ chỉ xét khoá có mặt, nên `"forbid": []` qua bước cấu hình và luật
+       ĐẠT mãi (bài thi bug nội bộ 2026-12-24). Khoá sai kiểu (không phải mảng) để phần kiểm kiểu dưới đây báo. */
+    const checks = (v) => (Array.isArray(v) ? v.length > 0 : v !== undefined)
+    if (!checks(rule.forbid) && !checks(rule.require) && !checks(rule.identical) && rule.maxLines === undefined) {
+      /* Nói cách sửa: người dùng thử (vòng người ngoài v0.4) đọc câu trần "luật không kiểm gì cả" mà không biết khoá nào
+         rỗng, thêm gì vào. */
+      problems.push(
+        `${where}: luật không kiểm gì cả - forbid, require, identical đều rỗng hoặc không có, và không có maxLines. ` +
+          'Thêm ít nhất một mẫu dò, ví dụ "forbid": [{ "pattern": "<mẫu>" }], hoặc xoá luật'
+      )
     }
 
     /*

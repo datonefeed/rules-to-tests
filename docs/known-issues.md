@@ -24,14 +24,45 @@ hành: luật cấm của bản mới không được xanh hơn bản đã phát
   ký tự với lookbehind lồng nhau). Kiểm ngược vẫn chạy thật và `RULES.md` có giải thích, nhưng người
   sau muốn sửa luật thì gần như phải viết lại. *Cách tránh:* tách thành nhiều mục `forbid` đơn giản.
 
+- **K7 (vừa, bộ kiểm của người đóng góp).** Bài "mốc là thẻ mới nhất" lấy thẻ GẦN nhất (`git describe`),
+  không lấy số bản cao nhất, và bỏ qua thẻ không đúng `vX.Y.Z`: thẻ `-rc` gắn sau, thẻ rc cùng commit với thẻ
+  thật, hay thẻ `v1.1` có thể che thẻ mới hơn mốc → xanh. Dự án chỉ gắn thẻ `vX.Y.Z`. *Cách tránh:* không gắn
+  thẻ `v*` khác khuôn đó. **Cũng thuộc bộ kiểm:**
+  bộ kiểm dùng chung "không link artifact có id" không bắt: file UTF-16, host viết hoa (`Claude.ai`), link
+  trong JSON có `/` thoát, link mã hoá phần trăm (`%2F`). Chỉ là lưới an toàn cho dán nhầm thông thường.
 - **K5 (nhẹ, bộ kiểm của người đóng góp).** Bài kiểm hồi quy luật cấm để lại trong thư mục tạm của hệ
   điều hành bản sao `rule-lint.mjs` của thẻ và hơn 2000 file ca mỗi lần chạy, không dọn. *Cách tránh:*
   dọn thư mục tạm định kỳ.
-- **K6 (nhẹ, bộ kiểm của người đóng góp).** Bài kiểm mốc không đòi `BASELINE_TAG` là thẻ phát hành mới
-  nhất: gắn thẻ mới mà quên sinh lại mốc thì bài vẫn so với thẻ cũ và xanh. *Cách tránh:* làm đúng bước
-  "sau khi gắn thẻ, sinh lại mốc" trong `AGENTS.md`.
 
-K3 (mẫu viết tay bỏ `dist/`, `build/`…) và K4 (UTF-16 không BOM) đã sửa - xem CHANGELOG.
+- **K8 (nhẹ).** `rule-history` đếm một file bị xoá ở commit này rồi thêm lại ở commit sau là một lần phá
+  mới, vì git không thấy đó là đổi tên. Vi phạm chỉ sinh ra trong lúc gộp nhánh thì không được đếm.
+  *Cách tránh:* đọc từng commit nó in ra.
+- **K9 (nhẹ).** Bài kiểm do `new-rule-test` sinh ra chưa có phần viết lại tự động của `rule-proof` - vẫn phải
+  kiểm ngược bằng tay.
+- **K10 (vừa).** `new-rule-test --out` nhận đường dẫn TUYỆT ĐỐI thì gốc dự án suy ra sai: độ sâu được đếm trên cả
+  đường dẫn (ổ đĩa, thư mục hệ thống), nên `ROOT` của bài kiểm sinh ra thành gốc ổ đĩa và bài kiểm quét cả ổ.
+  *Cách tránh:* truyền `--out` tương đối (`tests/x.test.mjs`), hoặc truyền `--root` rõ ràng.
+- **K11 (vừa).** Hook cuối lượt không xoá chữ ký khi dự án hết vi phạm, nên một vi phạm đã sửa rồi quay lại y nguyên
+  (cùng chữ ký) bị nuốt im ở lượt sau. `rule-lint` và CI vẫn đỏ - chỉ lời nhắc trong phiên bị mất.
+- **K12 (nhẹ).** Gỡ chú thích cho `require` không nhận `.gitignore`, `.env`, `.editorconfig`, `.dockerignore` dù bảng cú
+  pháp có khai (tên file bắt đầu bằng dấu chấm bị coi là không có đuôi): in NHẮC "không biết cú pháp" sai và gỡ theo tập
+  chung. *Cách tránh:* khai `"keepComments": true` cho luật quét các file đó.
+
+K10-K12 tìm ra trong bài thi bug nội bộ (2026-12-24); các lỗi nặng cùng đợt đã sửa - xem CHANGELOG.
+
+- **K13 (nhẹ).** `new-rule-test --help` nói đặt bài kiểm ở `tests/unit/` thì phải truyền `--root ../..`; thực tế công cụ
+  tự suy gốc từ độ sâu của `--out` (như `skills/new/SKILL.md` nói). Lời giúp đã cũ.
+- **K14 (nhẹ).** Lệnh mẫu trong README (`--title "…" --why "…" --forbid "…"`) chạy nguyên văn vẫn "thành công": nhận dấu
+  `…` làm tiêu đề, lý do, mẫu dò, và in cả bài kiểm ra màn hình vì lệnh mẫu không có `--out`.
+- **K15 (nhẹ).** Ví dụ `loyalty-service`: luật A cấm cả câu ghi thô nhắc tên bảng, nhưng mẫu dò ví dụ trong skill `new`
+  chỉ bắt `.table(...).insert/update/delete` - làm theo ví dụ thì nửa luật không được canh (skill `lint` có nói điều
+  này; `rule-proof` không có cách viết lại sang SQL thô nên vẫn ĐẠT).
+- **K16 (nhẹ).** README.md còn khối "Demo GIF - not recorded yet", và nói phạm vi quét rỗng là "red at config load";
+  thật ra nó được báo ĐỎ ở kết quả của luật, không ở bước đọc cấu hình.
+
+K13-K16 tìm ra trong vòng "người ngoài" trước v0.4.0 (2026-12-25).
+
+K3 (mẫu viết tay bỏ `dist/`, `build/`…), K4 (UTF-16 không BOM) và K6 (mốc không bị đòi là thẻ mới nhất) đã sửa - xem CHANGELOG.
 
 ## Giới hạn có chủ ý
 

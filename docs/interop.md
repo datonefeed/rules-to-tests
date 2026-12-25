@@ -76,8 +76,10 @@ dòng khác, không phải dòng khai.
 
 ### Tuỳ chọn, nhưng là điều kiện vào Pha 2
 
-`| Người duyệt | <tên> - <YYYY-MM-DD> |` trong bảng thông tin. `scan` sinh sẵn `(chưa duyệt)`; giá trị
-trống, `-`, `TODO` hoặc bắt đầu bằng "chưa" đều nghĩa là chưa duyệt. `check-parity --require-review`
+`| Người duyệt | <tên> - <YYYY-MM-DD> |` trong bảng thông tin. `scan` sinh sẵn `(chưa duyệt)`. Chỉ giá trị **đúng
+khuôn** `<tên> - <YYYY-MM-DD>` (tên có chữ, ngày có thật, như phần cuối dòng `Chạy kiểm`) mới là đã duyệt - "Chờ duyệt",
+"N/A", một cái tên trần đều là chưa (từ v0.4); hai dòng `Người duyệt` thì không biết dòng nào thật, cũng là chưa duyệt.
+`check-parity --require-review`
 ĐỎ khi chưa có người duyệt, và skill `convert` dùng đúng phép kiểm đó làm điều kiện vào việc. Không
 có cờ thì `check-parity` chỉ in ra, không chặn - nên thêm trường này không đổi version hợp đồng: một
 bảng v1 không có dòng này vẫn đọc được y như trước.
@@ -92,15 +94,53 @@ duyệt. Một người dùng thử độc lập bị chặn ở đó và phải
 `<tên> - <YYYY-MM-DD>` (tên có chữ, ngày có thật - từ v0.3.1), bảng thông tin chỉ có **một** dòng
 `Chạy kiểm` (hai dòng thì không biết dòng nào thật - từ v0.3.1), không còn chỗ giữ chỗ `<…>`, và mọi phần ở giữa (kết quả) **có dấu xanh** - chữ xanh / đạt / pass / ok
 / green / success đứng thành từ riêng, hoặc một số đếm lỗi bằng 0 (`Failures: 0`, `0 failures`) - và
-**không có số đếm lỗi nào > 0** (fail, error, lỗi, hỏng, broken, đỏ, trượt, crash, cancelled, timed out),
-**có ít nhất một bài chạy** (`0 passed`, `pass 0`, `0/0` là hỏng), không có "không chạy", "từ chối",
-`exit 1`, lời phủ định ("không pass", "chưa xanh", "chẳng xanh", "didn't pass", "not run"), và `a/b`
-hay `a of b` thì `a = b`. "bỏ qua" không phải dấu xanh. Có dòng `DONE` mà trường này chưa đúng khuôn thì
+**không có số đếm lỗi nào > 0** (fail, error, lỗi, hỏng, broken, đỏ, trượt, tạch, vỡ, crash, panicked, aborted,
+cancelled, timed out; cả `npm ERR!`, `red`, `❌ 3`), **có ít nhất một bài chạy** (`0 passed`, `pass 0`, `0/0` là hỏng),
+`exit 1` / `exit code: 1`, lời phủ định ("không pass", "chưa xanh", "xanh: không", "didn't pass", "not run"), và `a/b`,
+`a⁄b`, `a of b`, `a trên b`, `a trong b` thì `a = b`. "không chạy", "chưa chạy", "chưa thử", "dự kiến", "sẽ chạy",
+"từ chối" ở **bất kỳ** phần nào của dòng (cả phần lệnh, phần tên) là chưa chạy. Chữ bị gạch ngang `~~…~~` là chữ đã rút,
+không tính làm dấu xanh. "bỏ qua" không phải dấu xanh. Danh sách chữ vẫn là danh sách: chữ báo hỏng chưa có ở đây thì
+lọt - dòng này là lời khai. Có dòng `DONE` mà trường này chưa đúng khuôn thì
 `check-parity` in NHẮC (kèm lý do), và với `--require-done` thì ĐỎ. Không có cờ thì không chặn - nên
 thêm trường này cũng không đổi version hợp đồng.
 
-Các dòng của bảng thông tin (`Người duyệt`, `Chạy kiểm`) chỉ được đọc ở **phần đầu file**, trước mục
-`##` đầu tiên, và không trong khối code hay `<!-- -->`.
+### Tuỳ chọn: chọn quy trình đủ hay nhẹ (từ v0.4)
+
+`| Quy trình | đủ |` hoặc `| Quy trình | nhẹ - <lý do> |` trong bảng thông tin. `scan` sinh sẵn `đủ`. Chữ ĐẦU
+TIÊN của ô quyết định (`đủ` / `du`, `nhẹ` / `nhe`, không phân biệt hoa thường), phần sau là lý do. `nhẹ` nghĩa là
+**người duyệt bảng** chọn bỏ Pha 3 (vai khác chấm code) cho màn này: `check-parity` luôn in NHẮC - kể cả `--quiet` - để
+cổng xanh của màn đi đường nhẹ không trông giống hệt cổng xanh của màn đã có người thứ hai soát; dòng nhắc mang tên file.
+Không có dòng, hoặc ô chưa điền (trống, `-`, `TODO`, bắt đầu bằng "chưa" - cùng luật với `Người duyệt`), là `đủ`. Chữ
+khác, hai dòng `Quy trình`, hoặc một dòng `Quy trình` không đúng hai ô (vd `| Quy trình | nhẹ | lý do |`), là LỖI (mã
+thoát 1). Không đổi version hợp đồng: bảng v1 không có dòng này đọc y như trước.
+
+Vì sao nằm trong bảng: bỏ một lớp soát là quyết định của người ký bảng. Để agent tự chọn trong lời nhắn thì đó là người
+dựng tự cắt bước chấm bài mình - đúng điều gói sinh ra để chặn.
+
+Các dòng của bảng thông tin (`Người duyệt`, `Chạy kiểm`, `Quy trình`) chỉ được đọc ở **phần đầu file**, trước mục
+`##` đầu tiên, và không trong khối code (rào hay thụt lề), `<pre>` hay `<!-- -->` - khối nhận như ở bảng dòng: gỡ `>`
+trước, rồi mới nhận khối. Bảng thông tin nằm trong trích dẫn `>` được đọc như bảng thường, `\|` là gạch đứng trong ô, nhãn
+so ở dạng NFC và bỏ dấu hai chấm cuối (từ v0.4). **Chỉ dòng mở bằng `|`** (sau khi gỡ `>`) là dòng thông tin, có hay
+không có hàng `---` (như v0.3.1). Dòng mang một trong ba nhãn mà không mở bằng `|` - gạch đầu dòng, câu văn, bảng GFM bỏ
+`|` đầu dòng - hoặc không đúng hai ô là LỖI (mã thoát 1), câu LỖI chỉ cách sửa: mở dòng bằng `|`. Không đọc lỏng: mỗi
+cách đọc lỏng đã thử ở v0.4 đều để một dòng người đọc thấy là ví dụ / gạch đầu dòng thành chữ ký.
+
+Ở **phần đầu file**, nhãn `Người duyệt`, `Chạy kiểm`, `Quy trình`, `Hợp đồng` đứng trước một dấu `|` được đếm trên
+**chữ thô** - cả trong chú thích, khối code, HTML; nhãn viết bằng thẻ HTML, thực thể HTML hay có ký tự vô hình vẫn được
+đếm. Quá một lần là LỖI kèm số dòng (từ v0.4): `check-parity` không hiển thị Markdown như GitHub, nên không biết một dòng
+có bị giấu hay không; nhưng bảng do `scan` hay bảng mẫu sinh luôn có dòng thật, và bản giấu thành lần thứ hai. Dòng cũ để
+lại trong chú thích cũng bị đếm - chuyển nó xuống dưới mục `##` đầu tiên.
+
+Đọc như GitHub hiện ra, cho cả bảng dòng, dòng thông tin, dòng khai hợp đồng và hook (từ v0.4): bỏ BOM ở đầu file; nhận
+xuống dòng CR đơn; `|` cuối dòng không bắt buộc; mỗi ô được chuẩn hoá về NFC, bỏ ký tự định dạng vô hình (ZWSP, gạch mềm,
+word joiner…), đọc dấu thoát `\(` như `(`; ```` ``` ```` nằm trong một khối `<!--` đang mở là chữ thô, không mở khối
+code; sau `>` có thể là tab.
+
+**Giới hạn có chủ ý:** chữ ký là lời khai. Ai xoá dòng `Người duyệt` (hay `Chạy kiểm`) mà `scan` và bảng mẫu luôn sinh,
+rồi đặt một dòng ở chỗ GitHub giấu đi (khối HTML như `<details>`, chú thích mở giữa dòng, alt của ảnh, định nghĩa liên
+kết) hoặc hiện như một ví dụ (khối code trong gạch đầu dòng, thụt lề bằng tab, dòng nối lười của trích dẫn, mục `###` hay
+tiêu đề H2 kiểu gạch dưới trước `##` đầu tiên), thì `--require-review` / `--require-done` vẫn thoát 0. Cố ý giấu thì
+qua được; người duyệt bảng đọc file mới là người chặn.
 
 Bảng nằm trong trích dẫn `>` (GFM vẫn hiện là bảng) được đọc như bảng thường - cả `check-parity` lẫn
 hook (từ v0.3.1; trước đó bị bỏ qua, nên dòng `TODO` trong đó không được đếm). Khối code hay `<!--` mở
@@ -164,7 +204,13 @@ Dòng bảng có thể được nối với đoạn code tương ứng bằng m�
 ```
 
 Mã này **tuỳ chọn**. Có thì `check-parity.mjs --trace <thư mục code>` đối chiếu được hai chiều:
-dòng bảng không còn mã nào trong code, và mã trong code không có dòng bảng nào.
+dòng bảng không còn mã nào trong code, và mã trong code không có dòng bảng nào. Mọi dấu `@parity:` trên một dòng đều được
+đọc (từ v0.4).
+
+Nhiều bảng một lượt (`parity-*.md --trace src`): mọi bảng so với cùng thư mục code, nên mã phải **khác nhau giữa các
+bảng** - sinh mỗi bảng với tiền tố riêng (`scan-design --id-prefix DON-`). Mã có ở bảng khác thì không phải mã mồ côi;
+mã có ở **hai** bảng thì không biết đoạn code mang nó thuộc màn nào, nên không bao giờ được báo "khớp": NHẮC, và với
+`--trace-strict` là LỖI (từ v0.4).
 
 ---
 
