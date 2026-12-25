@@ -2,7 +2,7 @@
 
 Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số theo [SemVer](https://semver.org/lang/vi/).
 
-## [Unreleased]
+## [0.4.1] - 2026-12-25
 
 ### Sửa
 
