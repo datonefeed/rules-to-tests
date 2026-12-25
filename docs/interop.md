@@ -204,7 +204,13 @@ Dòng bảng có thể được nối với đoạn code tương ứng bằng m�
 ```
 
 Mã này **tuỳ chọn**. Có thì `check-parity.mjs --trace <thư mục code>` đối chiếu được hai chiều:
-dòng bảng không còn mã nào trong code, và mã trong code không có dòng bảng nào.
+dòng bảng không còn mã nào trong code, và mã trong code không có dòng bảng nào. Mọi dấu `@parity:` trên một dòng đều được
+đọc (từ v0.4).
+
+Nhiều bảng một lượt (`parity-*.md --trace src`): mọi bảng so với cùng thư mục code, nên mã phải **khác nhau giữa các
+bảng** - sinh mỗi bảng với tiền tố riêng (`scan-design --id-prefix DON-`). Mã có ở bảng khác thì không phải mã mồ côi;
+mã có ở **hai** bảng thì không biết đoạn code mang nó thuộc màn nào, nên không bao giờ được báo "khớp": NHẮC, và với
+`--trace-strict` là LỖI (từ v0.4).
 
 ---
 
