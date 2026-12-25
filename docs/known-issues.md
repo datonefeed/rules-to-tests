@@ -42,13 +42,11 @@ hành: luật cấm của bản mới không được xanh hơn bản đã phát
 - **K10 (vừa).** `new-rule-test --out` nhận đường dẫn TUYỆT ĐỐI thì gốc dự án suy ra sai: độ sâu được đếm trên cả
   đường dẫn (ổ đĩa, thư mục hệ thống), nên `ROOT` của bài kiểm sinh ra thành gốc ổ đĩa và bài kiểm quét cả ổ.
   *Cách tránh:* truyền `--out` tương đối (`tests/x.test.mjs`), hoặc truyền `--root` rõ ràng.
-- **K11 (vừa).** Hook cuối lượt không xoá chữ ký khi dự án hết vi phạm, nên một vi phạm đã sửa rồi quay lại y nguyên
-  (cùng chữ ký) bị nuốt im ở lượt sau. `rule-lint` và CI vẫn đỏ - chỉ lời nhắc trong phiên bị mất.
 - **K12 (nhẹ).** Gỡ chú thích cho `require` không nhận `.gitignore`, `.env`, `.editorconfig`, `.dockerignore` dù bảng cú
   pháp có khai (tên file bắt đầu bằng dấu chấm bị coi là không có đuôi): in NHẮC "không biết cú pháp" sai và gỡ theo tập
   chung. *Cách tránh:* khai `"keepComments": true` cho luật quét các file đó.
 
-K10-K12 tìm ra trong bài thi bug nội bộ (2026-12-24); các lỗi nặng cùng đợt đã sửa - xem CHANGELOG.
+K10, K12 tìm ra trong bài thi bug nội bộ (2026-12-24); các lỗi nặng cùng đợt đã sửa - xem CHANGELOG.
 
 - **K13 (nhẹ).** `new-rule-test --help` nói đặt bài kiểm ở `tests/unit/` thì phải truyền `--root ../..`; thực tế công cụ
   tự suy gốc từ độ sâu của `--out` (như `skills/new/SKILL.md` nói). Lời giúp đã cũ.
@@ -61,6 +59,13 @@ K10-K12 tìm ra trong bài thi bug nội bộ (2026-12-24); các lỗi nặng c�
   thật ra nó được báo ĐỎ ở kết quả của luật, không ở bước đọc cấu hình.
 
 K13-K16 tìm ra trong vòng "người ngoài" trước v0.4.0 (2026-12-25).
+
+- **K17 (nhẹ).** Glob gộp `{a,b}` chỉ cần **một** nhánh còn khớp là được coi còn sống: `{src,lib-cu}/**` không báo khi
+  `lib-cu` đã đổi tên. Bắt từng nhánh thì `*.{ts,tsx}` đỏ oan ở mọi dự án chưa có file `.tsx`. *Cách tránh:* thư mục thì
+  viết thành từng glob riêng, chỉ gộp đuôi file.
+- **K18 (nhẹ).** Hook tìm `rules.json` từ thư mục làm việc ngược lên gốc kho git, không tìm xuống. Mở phiên ở gốc monorepo
+  mà `rules.json` nằm trong `packages/a/` thì hook im. *Cách tránh:* đặt `rules.json` ở gốc, hoặc mở phiên trong gói đó.
+K17, K18 biết từ lúc vá xanh giả của glob (2026-12-25).
 
 K3 (mẫu viết tay bỏ `dist/`, `build/`…), K4 (UTF-16 không BOM) và K6 (mốc không bị đòi là thẻ mới nhất) đã sửa - xem CHANGELOG.
 

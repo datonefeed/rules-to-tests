@@ -9,12 +9,12 @@
  * (`node tests/regression/make-baseline.mjs . <thẻ>`), chạy bài kiểm, và dọn
  * `forbid-exceptions.json` (ngoại lệ nào không còn đúng thì bài kiểm tự đỏ).
  *
- * Các hàm trong `COPIED` là bản chép NGUYÊN VĂN của `scripts/rule-lint.mjs` ở thẻ `v0.3.1`; hàm bọc
+ * Các hàm trong `COPIED` là bản chép NGUYÊN VĂN của `scripts/rule-lint.mjs` ở thẻ `v0.4.0`; hàm bọc
  * `baselineForbid` dưới cùng là khuôn viết tay trong `make-baseline.mjs`. Khi kho có thẻ (CI lấy đủ lịch
  * sử, và trên CI thiếu thẻ là ĐỎ), bài kiểm (1) sinh lại TOÀN BỘ file này và so nguyên văn, (2) đối chiếu
  * `baselineForbid` với `runRules` của chính thẻ trên mọi ca.
  */
-export const BASELINE_TAG = 'v0.3.1'
+export const BASELINE_TAG = 'v0.4.0'
 
 /** Tên các hàm được chép nguyên văn từ thẻ. */
 export const COPIED = ["forbidViews","stripComments","stripCommentsLexed","decodeSource"]
@@ -212,7 +212,7 @@ export function decodeSource(buf) {
   return buf.toString('utf8').replace(/^﻿/, '')
 }
 
-/** v0.3.1: đỏ khi mẫu khớp ở BẤT KỲ cách đọc nào của forbidViews - cách checkRule của thẻ làm. */
+/** v0.4.0: đỏ khi mẫu khớp ở BẤT KỲ cách đọc nào của forbidViews - cách checkRule của thẻ làm. */
 export function baselineForbid(buf, file, pattern, flags = '') {
   const raw = decodeSource(buf).replaceAll('\r\n', '\n')
   const plain = buf.toString('utf8').replaceAll('\r\n', '\n')

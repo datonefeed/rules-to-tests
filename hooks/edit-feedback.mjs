@@ -12,11 +12,12 @@
  *
  * Chỉ kiểm ĐÚNG MỘT file vừa ghi, nên không quét kho. Luật `identical` là việc của lượt quét đầy đủ.
  */
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 const MAX_SHOWN = 6
+const LIMIT_MS = 2000
 
 function quiet() {
   process.exit(0)
@@ -28,27 +29,33 @@ try {
   const target = input?.tool_input?.file_path
   if (typeof target !== 'string' || target === '') quiet()
 
+  const { checkContent, findRulesRoot, inScope, validateConfig, withLimit } = await import(
+    new URL('../scripts/rule-lint.mjs', import.meta.url).href
+  )
   const cwd = process.cwd()
-  const configPath = join(cwd, 'rules.json')
-  if (!existsSync(configPath)) quiet()
+  const root = findRulesRoot(cwd)
+  if (root === null) quiet()
 
   /* Đường dẫn THẬT ở cả hai bên: trên macOS `/tmp` là liên kết, so chuỗi thô thì mọi file nằm "ngoài". */
   const full = realpathSync(resolve(cwd, target))
-  const rel = relative(realpathSync(cwd), full).split(sep).join('/')
+  const rel = relative(realpathSync(root), full).split(sep).join('/')
   if (rel === '' || rel.startsWith('../') || isAbsolute(rel)) quiet()
 
-  const { checkContent, inScope, validateConfig } = await import(
-    new URL('../scripts/rule-lint.mjs', import.meta.url).href
-  )
-  /* Cấu hình hỏng hoặc khai version lạ: hook cuối lượt và `rule-lint` lo phần nói ra. */
-  const config = JSON.parse(readFileSync(configPath, 'utf8'))
+  /* Cấu hình hỏng hoặc khai version lạ: hook cuối lượt nói ra, một lần mỗi phiên. */
+  const config = JSON.parse(readFileSync(join(root, 'rules.json'), 'utf8'))
   if (validateConfig(config).length > 0) quiet()
 
   const buf = readFileSync(full)
-  const hits = config.rules
-    .filter((rule) => inScope(rule, rel) && !rule.allow?.[rel])
-    .map((rule) => ({ rule, violations: checkContent(rule, rel, buf).violations }))
-    .filter((h) => h.violations.length > 0)
+  /* Hết giờ thì im: một mẫu dò chạy mãi mà bắt Claude chờ sau MỖI lần ghi file thì tệ hơn. Hook cuối lượt và
+     `rule-lint` nói ra luật nào chưa kiểm xong. */
+  const check = withLimit(LIMIT_MS, () =>
+    config.rules
+      .filter((rule) => inScope(rule, rel) && !rule.allow?.[rel])
+      .map((rule) => ({ rule, violations: checkContent(rule, rel, buf).violations }))
+      .filter((h) => h.violations.length > 0)
+  )
+  if (!check.done) quiet()
+  const hits = check.value
 
   /* Một file có vi phạm cũ sẽ được sửa nhiều lần liền. Chỉ nói lại khi tập vi phạm ĐỔI - chữ ký không
      tính số dòng, vì thêm một dòng ở đầu file không phải một vi phạm mới. */

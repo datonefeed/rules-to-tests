@@ -2,6 +2,20 @@
 
 Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số theo [SemVer](https://semver.org/lang/vi/).
 
+## [0.4.1] - 2026-12-25
+
+### Sửa
+
+- **Xanh giả khi một glob chết nấp sau glob còn sống.** `eval(` nằm trong `src/bad.ts`, luật khai
+  `["src/**/*.js", "src/**/*.{ts,tsx}"]`, và `rule-lint` in "ĐẠT (1 file)". Nay glob hiểu `{a,b}` và bỏ `./` ở đầu, còn
+  **từng** glob không khớp file nào là ĐỎ. Bài kiểm do `new-rule-test` sinh ra dùng chung đúng hàm đó. Một đánh giá
+  ngoài tìm ra (2026-12-25).
+  **Có thể làm đỏ bộ luật đang xanh:** khai cả `*.js` lẫn `*.ts` ở dự án chỉ có một loại thì gộp thành `*.{js,ts}`.
+- **Hook im khi đáng ra phải nói:** `rules.json` hỏng hay gõ nhầm khoá (nay nói một lần mỗi phiên); mở phiên ở thư mục con
+  (nay tìm ngược lên tới gốc kho git); vi phạm đã sửa rồi quay lại y nguyên (K11).
+- **Mẫu dò kiểu `(a+)+` làm treo CI và làm hook chết im.** Nay có hạn giờ; luật chưa kiểm xong là ĐỎ.
+- `rules.json` là `null` hay một mảng thì báo lỗi cấu hình thay vì văng ngoại lệ.
+
 ## [0.4.0] - 2026-12-25
 
 Luật xanh giờ phải kèm bằng chứng. Lý do và các phương án đã bỏ:

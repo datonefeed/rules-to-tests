@@ -159,3 +159,19 @@ test('hooks.json: hook này gắn đúng sự kiện và chỉ chạy sau lệnh
   assert.equal(group.matcher, 'Write|Edit')
   assert.match(group.hooks[0].command, /edit-feedback\.mjs/)
 })
+
+test('đứng ở thư mục con của kho git: vẫn tìm ra rules.json và báo đường dẫn tính từ gốc', () => {
+  const p = project()
+  try {
+    p.put('.git/HEAD', 'x')
+    p.put('src/a.js', 'points_ledger\n')
+    const env = { ...process.env, CLAUDE_PLUGIN_ROOT: ROOT, CLAUDE_PLUGIN_DATA: join(p.base, 'data') }
+    delete env.NODE_TEST_CONTEXT
+    const input = JSON.stringify({ session_id: 's1', tool_input: { file_path: join(p.dir, 'src/a.js') } })
+    const r = spawnSync(process.execPath, [HOOK], { cwd: join(p.dir, 'src'), input, encoding: 'utf8', env })
+    assert.equal(r.status, 0)
+    assert.match(JSON.parse(r.stdout).hookSpecificOutput.additionalContext, /src\/a\.js:1/)
+  } finally {
+    p.done()
+  }
+})

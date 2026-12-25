@@ -932,3 +932,124 @@ test('mẫu CI cho người dùng: luật về file .md vẫn chạy, và bướ
   const guard = ci.indexOf('Phải có ít nhất một bài kiểm đơn vị')
   assert.ok(guard > 0 && guard < ci.indexOf('node --test "tests/unit/*.test.mjs"'), 'bước chặn "0 bài kiểm" phải đứng trước bước chạy bài kiểm')
 })
+
+/* ------------------------------------------- từng glob phải còn sống (đánh giá ngoài 2026-12-25) */
+
+test('glob hiểu {a,b} - lồng nhau, có glob bên trong - và bỏ ./ ở đầu', () => {
+  const ok = (g, ...files) => files.forEach((f) => assert.ok(globToRegExp(g).test(f), `${g} phải khớp ${f}`))
+  const no = (g, ...files) => files.forEach((f) => assert.ok(!globToRegExp(g).test(f), `${g} không được khớp ${f}`))
+  ok('src/**/*.{ts,tsx}', 'src/a.ts', 'src/x/b.tsx')
+  no('src/**/*.{ts,tsx}', 'src/a.js', 'src/a.ts,tsx')
+  ok('{src,lib/**}/*.js', 'src/a.js', 'lib/x/y/a.js')
+  ok('a.{js,{ts,m{j,t}s}}', 'a.js', 'a.ts', 'a.mjs', 'a.mts')
+  no('a.{js,{ts,m{j,t}s}}', 'a.m', 'a.ms')
+  ok('a{,.test}.js', 'a.js', 'a.test.js')
+  ok('./src/**/*.js', 'src/a.js')
+  /* Không phải danh sách thì là chữ thường: tên thư mục có ngoặc nhọn, và `[id]` của Next.js. */
+  ok('t/{slug}/a.js', 't/{slug}/a.js')
+  ok('app/[id]/{a,b}.js', 'app/[id]/a.js')
+  ok('x{a,b', 'x{a,b')
+  ok('x}a,b', 'x}a,b')
+})
+
+test('một glob chết giữa các glob sống là VI PHẠM, nêu đúng tên glob đó', () => {
+  const EVAL = { id: 'E', title: 'cấm eval', why: 'w - 2026-01-01', forbid: [{ pattern: '\\beval\\(' }] }
+  const dir = makeProject({ 'src/ok.js': 'let a = 1\n', 'src/gen/a.js': 'let a = 1\n' })
+  const run = (extra) => runRules({ rules: [{ ...EVAL, ...extra }] }, dir).violations
+  for (const dead of ['lib-cu/**/*.ts', 'src/', 'src\\\\**', '/src/**', 'src/{1..3}.js']) {
+    const out = run({ files: ['src/**/*.js', dead] })
+    assert.equal(out.length, 1, dead)
+    assert.equal(out[0].file, dead)
+    assert.match(out[0].message, /không khớp file nào/)
+  }
+  assert.match(run({ files: ['src/**/*.js', 'src/gen/**'], exclude: ['src/gen/**'] })[0].message, /không khớp file nào/, 'khớp nhưng exclude nuốt hết thì glob đó cũng không canh gì')
+  assert.deepEqual(run({ files: ['src/**/*.js', 'src/**/*.{js,ts}'] }), [], 'glob gộp còn khớp một đuôi là còn sống')
+  assert.deepEqual(run({ files: ['src/**/*.js', 'lib-cu/**'], allowEmpty: true }), [], 'allowEmpty là cố ý')
+  assert.equal(run({ files: ['a/**', 'b/**'] }).length, 1, 'cả phạm vi rỗng thì báo MỘT lần, không báo lại từng glob')
+})
+
+test('vi phạm nằm trong file chỉ glob kiểu {ts,tsx} hay ./ mới phủ thì phải ĐỎ', () => {
+  const dir = makeProject({ 'src/ok.js': 'let a = 1\n', 'src/bad.ts': 'eval("x")\n' })
+  for (const g of ['src/**/*.{ts,tsx}', './src/**/*.ts']) {
+    const rule = { id: 'E', title: 't', why: 'w', files: ['src/**/*.js', g], forbid: [{ pattern: '\\beval\\(' }] }
+    assert.deepEqual(runRules({ rules: [rule] }, dir).violations.map((v) => v.file), ['src/bad.ts'], g)
+  }
+})
+
+/* ----------------------------------------------------- hook Stop: không im khi đáng ra phải nói */
+
+async function stopHook(files) {
+  const { spawnSync } = await import('node:child_process')
+  const dir = makeProject(files)
+  const data = mkdtempSync(join(tmpdir(), 'stop-data-'))
+  const env = { ...process.env, CLAUDE_PLUGIN_DATA: data, CLAUDE_PLUGIN_ROOT: ROOT }
+  delete env.NODE_TEST_CONTEXT
+  const run = (session = 's1', cwd = dir) => {
+    const r = spawnSync(process.execPath, [join(ROOT, 'hooks', 'rule-lint-warning.mjs')], {
+      cwd, encoding: 'utf8', input: JSON.stringify({ session_id: session }), env,
+    })
+    assert.equal(r.status, 0, `hook phải LUÔN thoát 0: ${r.stderr}`)
+    return r.stdout.trim() === '' ? '' : JSON.parse(r.stdout).systemMessage
+  }
+  return { dir, run, put: (f, t) => writeFileSync(join(dir, f), t) }
+}
+const RULES_JSON = JSON.stringify({ contract: CONTRACT, rules: [FORBID_RULE] })
+const BAD = "export const b = (db) => db.table('points_ledger').insert({})\n"
+
+test('hook Stop: sửa xong rồi phá lại y nguyên trong cùng phiên thì phải nói lại (K11)', async () => {
+  const p = await stopHook({ 'rules.json': RULES_JSON, 'src/bad.js': BAD })
+  assert.match(p.run(), /vi phạm/)
+  assert.equal(p.run(), '', 'chưa đổi gì thì im')
+  p.put('src/bad.js', 'export const b = 1\n')
+  assert.equal(p.run(), '')
+  p.put('src/bad.js', BAD)
+  assert.match(p.run(), /vi phạm/, 'phá lại sau khi đã sạch')
+})
+
+test('hook Stop: rules.json hỏng hay khoá gõ sai thì nói MỘT lần mỗi phiên, không im', async () => {
+  const typo = RULES_JSON.replace('"files"', '"file"')
+  for (const [broken, want] of [['{"contract":', /không đọc được/], ['null', /rules\.json/], [typo, /khoá lạ "file"/], ['{"contract":"rules.json v9","rules":[]}', /v9/]]) {
+    const p = await stopHook({ 'rules.json': broken, 'src/bad.js': BAD })
+    const said = p.run()
+    assert.match(said, want)
+    assert.match(said, /không luật nào|KHÔNG chạy luật nào/i, 'phải nói hậu quả: đang không canh gì')
+    assert.equal(p.run(), '', 'cùng phiên thì im')
+    assert.match(p.run('s2'), want, 'phiên khác chưa nghe')
+    p.put('rules.json', RULES_JSON)
+    assert.match(p.run('s2'), /vi phạm/, 'sửa xong cấu hình thì canh lại')
+  }
+})
+
+test('hook Stop: đứng ở thư mục con của kho git vẫn tìm ra rules.json, và lệnh in ra chạy được từ đó', async () => {
+  const p = await stopHook({ '.git/HEAD': 'x', 'rules.json': RULES_JSON, 'src/bad.js': BAD, 'src/sau/x.js': '1\n' })
+  const said = p.run('s1', join(p.dir, 'src', 'sau'))
+  assert.match(said, /src\/bad\.js/)
+  assert.ok(said.includes('--config'), 'đứng ở thư mục con thì lệnh phải chỉ rõ file cấu hình')
+})
+
+test('hook Stop: không lục rules.json ngoài kho git đang làm', async () => {
+  const p = await stopHook({ 'rules.json': RULES_JSON, 'src/bad.js': BAD, 'kho/.git/HEAD': 'x', 'kho/a/x.js': '1\n', 'tran/x.js': '1\n' })
+  assert.equal(p.run('s1', join(p.dir, 'kho', 'a')), '', 'rules.json nằm trên gốc kho git')
+  assert.equal(p.run('s1', join(p.dir, 'tran')), '', 'không phải kho git thì chỉ xem đúng thư mục hiện tại')
+})
+
+/* ------------------------------------------------------------------ mẫu dò chạy mãi không xong */
+
+const HANG = { id: 'TREO', title: 't', why: 'w - 2026-01-01', files: ['src/**'], forbid: [{ pattern: '(a+)+$' }] }
+const HANG_LINE = `${'a'.repeat(40)}!\n`
+
+test('mẫu dò chạy mãi: cắt được, luật đó ĐỎ, và luật khác vẫn kiểm bình thường', () => {
+  const dir = makeProject({ 'src/a.js': HANG_LINE, 'src/bad.js': BAD })
+  const from = Date.now()
+  const { results } = runRules({ rules: [{ ...FORBID_RULE }, HANG] }, dir, { limitMs: 700 })
+  assert.ok(Date.now() - from < 5000)
+  assert.equal(results[0].violations.length, 1)
+  assert.match(results[1].violations[0].message, /CHƯA kiểm xong/)
+})
+
+test('hook Stop: mẫu dò chạy mãi thì hook tự dừng trước hạn 8 giây và NÓI RA', async () => {
+  const p = await stopHook({ 'rules.json': JSON.stringify({ contract: CONTRACT, rules: [HANG] }), 'src/a.js': HANG_LINE })
+  const from = Date.now()
+  assert.match(p.run(), /CHƯA kiểm xong/)
+  assert.ok(Date.now() - from < 7800)
+})

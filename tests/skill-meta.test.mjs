@@ -44,8 +44,8 @@ registerSkillMetaTests({
        * người duyệt vô hiệu hoá cả nhánh đó và 88/88 vẫn xanh. Repo nghiêm nhất của bộ vừa vi
        * phạm luật số 2 của chính nó, ở đúng dòng code nó vừa thêm.
        *
-       * Cấu hình HỎNG thì hook im là đúng (việc của `rule-lint` lúc người ta chạy nó). Cấu hình
-       * ĐÚNG mà công cụ quá cũ thì im là sai - người dùng tưởng mọi luật vẫn đang được canh.
+       * Từ 0.5 cấu hình HỎNG cũng phải nói (một lần mỗi phiên): im thì người dùng tưởng mọi luật vẫn
+       * đang được canh, y như với version lạ.
        */
       name: 'rules.json khai version LẠ - hook phải NÓI',
       files: { 'rules.json': JSON.stringify({ contract: 'rules.json v9', rules: [] }) },
@@ -70,17 +70,17 @@ registerSkillMetaTests({
       },
       mustSpeak: true,
     },
-    { name: 'rules.json HỎNG cú pháp', files: { 'rules.json': '{ "rules": [ , ] }' } },
-    { name: 'rules.json là MẢNG', files: { 'rules.json': '[]' } },
+    { name: 'rules.json HỎNG cú pháp - hook phải NÓI', files: { 'rules.json': '{ "rules": [ , ] }' }, mustSpeak: true },
+    { name: 'rules.json là MẢNG - hook phải NÓI', files: { 'rules.json': '[]' }, mustSpeak: true },
     {
-      name: 'luật thiếu pattern - hook phải im, không in hàng vạn vi phạm giả',
+      name: 'luật thiếu pattern - hook báo cấu hình hỏng, không in hàng vạn vi phạm giả',
       files: {
         'rules.json': JSON.stringify({
           rules: [{ id: 'X', title: 't', why: 'w - v0.2.0', files: ['**/*'], forbid: [{ regex: 'x' }] }],
         }),
         'src/a.js': 'const x = 1\n',
       },
-      mustBeQuiet: true,
+      mustSpeak: true,
     },
   ],
   scripts: ['read-doc.mjs', 'rule-lint.mjs', 'new-rule-test.mjs', 'rule-proof.mjs', 'rule-variants.mjs', 'rule-history.mjs'],

@@ -20,7 +20,8 @@
  */
 
 import { readFileSync, readdirSync, existsSync, statSync, realpathSync } from 'node:fs'
-import { join, relative, sep, extname } from 'node:path'
+import { dirname, join, relative, sep, extname } from 'node:path'
+import { runInNewContext } from 'node:vm'
 
 /*
  * `--exit-zero` phải được tôn trọng KỂ CẢ ở nhánh lỗi đối số.
@@ -124,17 +125,38 @@ function parseArgs(argv) {
 /* ------------------------------------------------------------- glob nhỏ */
 
 /**
- * Glob tối giản, đủ cho `src/**\/*.js` và `!**\/*.test.js`.
+ * Glob tối giản, đủ cho `src/**\/*.js`, `src/**\/*.{ts,tsx}` và `./src/a.js`.
  * Tự viết thay vì kéo thư viện: script này phải chạy được trên một máy chỉ có Node.
+ *
+ * `{a,b}` là danh sách, lồng nhau được. Ngoặc nhọn không có dấu phẩy, hay không khép, là chữ thường; `[id]`
+ * cũng là chữ thường, vì Next.js đặt tên thư mục như vậy. Thứ glob này không hiểu thì không khớp file nào, và
+ * `checkRule` báo ĐỎ từng glob như thế.
+ *
+ * `new-rule-test.mjs` chèn CHÍNH hàm này vào bài kiểm nó sinh ra, nên hàm phải tự chứa.
  */
 export function globToRegExp(pattern) {
+  const glob = pattern.replace(/^(?:\.\/)+/, '')
+  /* Đọc trước cặp ngoặc nào là danh sách: khép được, và có dấu phẩy ở đúng tầng của nó. */
+  const role = new Map()
+  const open = []
+  for (let i = 0; i < glob.length; i += 1) {
+    if (glob[i] === '{') open.push({ at: i, commas: [] })
+    else if (glob[i] === ',' && open.length > 0) open[open.length - 1].commas.push(i)
+    else if (glob[i] === '}' && open.length > 0) {
+      const list = open.pop()
+      if (list.commas.length === 0) continue
+      role.set(list.at, '(?:').set(i, ')')
+      for (const c of list.commas) role.set(c, '|')
+    }
+  }
   let out = ''
-  for (let i = 0; i < pattern.length; i += 1) {
-    const c = pattern[i]
-    if (c === '*') {
-      if (pattern[i + 1] === '*') {
+  for (let i = 0; i < glob.length; i += 1) {
+    const c = glob[i]
+    if (role.has(i)) out += role.get(i)
+    else if (c === '*') {
+      if (glob[i + 1] === '*') {
         // `**/` nuốt luôn dấu gạch để `src/**\/*.js` khớp cả `src/a.js`
-        if (pattern[i + 2] === '/') {
+        if (glob[i + 2] === '/') {
           out += '(?:.*/)?'
           i += 2
         } else {
@@ -462,12 +484,6 @@ export function forbidViews(raw, plain, rel) {
   return [raw, plain, stripComments(raw, rel, {}, ''), stripComments(raw, rel, {}, ' '), stripCommentsLexed(raw)]
 }
 
-function lineOf(text, index) {
-  let line = 1
-  for (let i = 0; i < index && i < text.length; i += 1) if (text[i] === '\n') line += 1
-  return line
-}
-
 /* ---------------------------------------------------------- chạy một luật */
 
 /**
@@ -485,9 +501,8 @@ export function checkContent(rule, rel, buf) {
   const plain = buf.toString('utf8').replaceAll('\r\n', '\n')
   /* `require` dò bản đã gỡ chú thích (gỡ thừa) - xem stripComments. */
   const info = {}
-  const stripped = stripComments(raw, rel, info)
-  const required = rule.keepComments ? raw : stripped
-  if ((rule.require ?? []).length > 0 && !rule.keepComments && info.known === false) {
+  const required = rule.keepComments || !rule.require?.length ? raw : stripComments(raw, rel, info)
+  if (info.known === false) {
     commentUnknown = rel.includes('.') ? rel.slice(rel.lastIndexOf('.')) : rel
   }
 
@@ -513,8 +528,10 @@ export function checkContent(rule, rel, buf) {
     for (const text of views) {
       const re = new RegExp(f.pattern, flags)
       let m
+      let line = 1
+      let at = 0
       while ((m = re.exec(text)) !== null) {
-        const line = lineOf(text, m.index)
+        for (; at < m.index; at += 1) if (text[at] === '\n') line += 1
         if (!byLine.has(line)) byLine.set(line, m[0].slice(0, 90).replace(/\n/g, ' '))
         if (m[0] === '') re.lastIndex += 1 // mẫu khớp rỗng: tránh lặp vô hạn
       }
@@ -565,11 +582,30 @@ function checkRule(rule, allFiles, root) {
   if (!rule.allowEmpty && (declared || scans) && files.length === 0) {
     violations.push({
       rule: rule.id,
+      unchecked: true,
       file: declared ? rule.files.join(' , ') : '(cả kho, trừ exclude)',
       message:
         'phạm vi quét rỗng - luật đang không canh gì cả. Kiểm lại glob `files` / `exclude` và thư mục gốc ' +
         '(--root, mặc định là thư mục chứa file cấu hình). Cố ý thì khai "allowEmpty": true.',
     })
+  }
+
+  /* TỪNG GLOB phải còn canh được gì, không chỉ cả nhóm. Bản trước chỉ đỏ khi tổng phạm vi rỗng, nên một glob
+     gõ sai hay trỏ vào thư mục đã đổi tên nấp sau một glob còn sống: `eval(` nằm trong `src/bad.ts`, luật khai
+     `["src/**\/*.js", "src/**\/*.{ts,tsx}"]`, và công cụ in "ĐẠT (1 file)" (đánh giá ngoài 2026-12-25). */
+  if (!rule.allowEmpty && files.length > 0) {
+    const rels = files.map((f) => toPosix(relative(root, f)))
+    for (const glob of rule.files ?? []) {
+      if (rels.some((rel) => globMatches(glob, rel))) continue
+      violations.push({
+        rule: rule.id,
+        unchecked: true,
+        file: glob,
+        message:
+          'glob này không khớp file nào (sau khi trừ `exclude`) - phần nó định canh đang không ai canh. Sửa hoặc xoá ' +
+          'glob; dự án chỉ dùng một trong vài đuôi thì gộp lại, ví dụ "src/**/*.{js,ts}". Cố ý thì khai "allowEmpty": true.',
+      })
+    }
   }
 
   for (const [path, reason] of Object.entries(allow)) {
@@ -637,14 +673,77 @@ function checkRule(rule, allFiles, root) {
 
 /* ------------------------------------------------------------ chạy tất cả */
 
-export function runRules(config, root) {
+/**
+ * Chạy `fn`, cắt sau `ms` mili giây - cắt được cả một regex đang chạy.
+ *
+ * Mẫu dò là do người dùng (hay Claude) viết. `(a+)+$` gặp một dòng 32 chữ a là chạy hàng phút: CI treo tới hết
+ * hạn, còn hook bị Claude Code giết trong im lặng ở giây thứ 8 - trông y hệt "không có vi phạm" (đánh giá
+ * ngoài 2026-12-25). Hạn giờ của `node:vm` cắt được mọi JS đang chạy, kể cả hàm ở ngoài gọi vào.
+ */
+export function withLimit(ms, fn) {
+  let value
+  const run = () => {
+    value = fn()
+  }
+  try {
+    runInNewContext('run()', { run }, { timeout: Math.max(1, Math.floor(ms)) })
+    return { done: true, value }
+  } catch (err) {
+    if (err?.code === 'ERR_SCRIPT_EXECUTION_TIMEOUT') return { done: false }
+    throw err
+  }
+}
+
+/**
+ * `limitMs` là tổng thời gian cho cả bộ luật. Luật chưa kiểm xong là ĐỎ, không phải đạt.
+ * Vi phạm mang `unchecked: true` nói về chính LUẬT (phạm vi rỗng, glob chết, hết giờ), không phải về code.
+ */
+export function runRules(config, root, { limitMs = 120000 } = {}) {
+  const deadline = Date.now() + limitMs
   const allFiles = listFiles(root)
   const results = []
   for (const rule of config.rules ?? []) {
-    results.push({ rule, ...checkRule(rule, allFiles, root) })
+    const run = withLimit(deadline - Date.now(), () => checkRule(rule, allFiles, root))
+    results.push({
+      rule,
+      ...(run.done
+        ? run.value
+        : {
+            violations: [{
+              rule: rule.id,
+              unchecked: true,
+              file: (rule.files ?? ['(cả kho)']).join(' , '),
+              message:
+                'CHƯA kiểm xong vì hết giờ. Thường do mẫu dò có lặp lồng lặp, kiểu (a+)+ hay (.*)* - viết lại mẫu. ' +
+                'Kho rất lớn thì thu hẹp `files`.',
+            }],
+            skipped: [], filesChecked: 0, commentUnknown: [],
+          }),
+    })
   }
   const violations = results.flatMap((r) => r.violations)
   return { results, violations, totalFiles: allFiles.length }
+}
+
+/* -------------------------------------------------------- tìm rules.json cho hook */
+
+/**
+ * Thư mục chứa `rules.json` cho một hook đang đứng ở `cwd`.
+ *
+ * Bản trước hook chỉ nhìn đúng `cwd`: mở phiên ở `src/` hay `packages/a/` là cả hai hook im, và im trông y hệt
+ * "không có vi phạm".
+ *
+ * Chỉ đi ngược lên TỚI GỐC KHO GIT. Ngoài kho git thì chỉ xem `cwd`: đi tiếp là nhặt nhầm rules.json của một
+ * dự án khác, hay một file nằm quên trong thư mục nhà, và hook nói chuyện không ai mời.
+ */
+export function findRulesRoot(cwd) {
+  if (existsSync(join(cwd, 'rules.json'))) return cwd
+  let found = null
+  for (let dir = cwd; ; dir = dirname(dir)) {
+    if (found === null && existsSync(join(dir, 'rules.json'))) found = dir
+    if (existsSync(join(dir, '.git'))) return found
+    if (dirname(dir) === dir) return null
+  }
 }
 
 /* ------------------------------------------------------------------ hợp đồng file */
@@ -703,6 +802,9 @@ function unknownKeys(obj, known) {
 
 export function validateConfig(config) {
   const problems = []
+  if (config === null || typeof config !== 'object' || Array.isArray(config)) {
+    return ['rules.json phải là một đối tượng { "contract": …, "rules": [ … ] }']
+  }
   const contract = checkContract(config.contract)
   if (!contract.ok) return [contract.message]
   if (!Array.isArray(config.rules)) return ['rules.json phải có mảng "rules"']
@@ -835,7 +937,7 @@ function main() {
   }
 
   /* Hợp đồng file (docs/interop.md): thiếu khai thì NHẮC rồi chạy tiếp, khai LẠ thì dừng hẳn. */
-  const contract = checkContract(config.contract)
+  const contract = checkContract(config?.contract)
   if (contract.level === 'nhac') console.log(`  NHẮC      ${contract.message}`)
 
   const problems = validateConfig(config)

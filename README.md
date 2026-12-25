@@ -210,7 +210,8 @@ need nothing — and they catch a class of mistake people forget often.
 
 ## What the hooks do, and how to turn them off
 
-Two hooks. Both only speak when the working directory has a `rules.json` and something violates it:
+Two hooks. Both look for `rules.json` in the working directory, then upwards to the root of the git repo, and only speak
+when something violates it. A broken `rules.json` is reported once per session, because silence would look like a pass:
 
 | | After Claude writes a file (`PostToolUse`) | At the end of a turn (`Stop`) |
 |---|---|---|
