@@ -733,7 +733,12 @@ export function validateConfig(config) {
        ĐẠT mãi (bài thi bug nội bộ 2026-12-24). Khoá sai kiểu (không phải mảng) để phần kiểm kiểu dưới đây báo. */
     const checks = (v) => (Array.isArray(v) ? v.length > 0 : v !== undefined)
     if (!checks(rule.forbid) && !checks(rule.require) && !checks(rule.identical) && rule.maxLines === undefined) {
-      problems.push(`${where}: luật không kiểm gì cả`)
+      /* Nói cách sửa: người dùng thử (vòng người ngoài v0.4) đọc câu trần "luật không kiểm gì cả" mà không biết khoá nào
+         rỗng, thêm gì vào. */
+      problems.push(
+        `${where}: luật không kiểm gì cả - forbid, require, identical đều rỗng hoặc không có, và không có maxLines. ` +
+          'Thêm ít nhất một mẫu dò, ví dụ "forbid": [{ "pattern": "<mẫu>" }], hoặc xoá luật'
+      )
     }
 
     /*

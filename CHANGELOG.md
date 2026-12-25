@@ -29,6 +29,10 @@ Luật xanh giờ phải kèm bằng chứng. Lý do và các phương án đã 
   luật không khai `files` mà `exclude` nuốt hết thì "ĐẠT (0 file)"; `new-rule-test` nhận mẫu rỗng (`--require ""`
   sinh bài kiểm không bao giờ đỏ). Nay cả ba đều ĐỎ / bị từ chối. Lỗi vừa và nhẹ cùng đợt: `docs/known-issues.md`
   K10-K12.
+- Vòng "người ngoài" trước phát hành: câu báo "luật không kiểm gì cả" nói khoá nào phải có và kèm ví dụ thêm mẫu; câu
+  `LỌT` / `ĐỎ OAN` của `rule-proof` nói khai `accept` ở đúng chỗ nào trong `rules.proof.json`; mẫu CI không bỏ qua PR chỉ
+  sửa `.md` nữa (luật DOC-01 trong chính mẫu luật canh `CLAUDE.md`) và có bước chặn "0 bài kiểm đơn vị" trước khi chạy
+  `node --test`; huy hiệu số bản trong README.vi. Lỗi nhỏ cùng vòng: `docs/known-issues.md` K13-K16.
 
 ### Bên trong
 

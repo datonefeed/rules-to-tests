@@ -913,3 +913,22 @@ test('phạm vi quét RỖNG vì exclude phủ hết - luật KHÔNG khai files 
   /* Cố ý thì vẫn khai được. */
   assert.deepEqual(runRules({ rules: [{ ...rule, allowEmpty: true }] }, dir).violations, [])
 })
+
+test('câu báo "luật không kiểm gì cả" nói cách sửa - vòng người ngoài v0.4', () => {
+  /* Người dùng thử với một rules.json dài: "CẤU HÌNH EMPTY-01: luật không kiểm gì cả" không nói khoá nào rỗng, cần thêm
+     gì - đọc xong không biết sửa. */
+  const [p] = validateConfig({ rules: [{ id: 'A', title: 'x', why: 'y - 2026-01-01', files: ['src/**'], forbid: [], require: [] }] })
+  assert.match(p, /không kiểm gì cả/)
+  assert.match(p, /forbid.*require.*identical.*maxLines/, 'phải nêu bốn khoá làm luật kiểm được')
+  assert.match(p, /"forbid": \[\{ "pattern": /, 'phải có một ví dụ thêm mẫu')
+})
+
+test('mẫu CI cho người dùng: luật về file .md vẫn chạy, và bước bài kiểm đơn vị không xanh khi không có bài nào', () => {
+  /* Vòng người ngoài v0.4: mẫu bỏ qua mọi PR chỉ sửa `**\/*.md`, nên luật DOC-01 (CLAUDE.md dài quá 10 dòng) trong chính
+     rules.template.json không bao giờ chạy đúng lúc nó có thể đỏ; và `node --test "tests/unit/*.test.mjs"` không khớp
+     file nào thì in "tests 0" rồi thoát 0 - xanh mà không kiểm gì. */
+  const ci = readFileSync(join(ROOT, 'templates', 'ci.template.yml'), 'utf8')
+  assert.doesNotMatch(ci, /paths-ignore:[^\n]*\*\*\/\*\.md/, 'không bỏ qua file .md: luật có thể canh chính chúng')
+  const guard = ci.indexOf('Phải có ít nhất một bài kiểm đơn vị')
+  assert.ok(guard > 0 && guard < ci.indexOf('node --test "tests/unit/*.test.mjs"'), 'bước chặn "0 bài kiểm" phải đứng trước bước chạy bài kiểm')
+})

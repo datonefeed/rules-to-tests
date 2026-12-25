@@ -50,6 +50,18 @@ hành: luật cấm của bản mới không được xanh hơn bản đã phát
 
 K10-K12 tìm ra trong bài thi bug nội bộ (2026-12-24); các lỗi nặng cùng đợt đã sửa - xem CHANGELOG.
 
+- **K13 (nhẹ).** `new-rule-test --help` nói đặt bài kiểm ở `tests/unit/` thì phải truyền `--root ../..`; thực tế công cụ
+  tự suy gốc từ độ sâu của `--out` (như `skills/new/SKILL.md` nói). Lời giúp đã cũ.
+- **K14 (nhẹ).** Lệnh mẫu trong README (`--title "…" --why "…" --forbid "…"`) chạy nguyên văn vẫn "thành công": nhận dấu
+  `…` làm tiêu đề, lý do, mẫu dò, và in cả bài kiểm ra màn hình vì lệnh mẫu không có `--out`.
+- **K15 (nhẹ).** Ví dụ `loyalty-service`: luật A cấm cả câu ghi thô nhắc tên bảng, nhưng mẫu dò ví dụ trong skill `new`
+  chỉ bắt `.table(...).insert/update/delete` - làm theo ví dụ thì nửa luật không được canh (skill `lint` có nói điều
+  này; `rule-proof` không có cách viết lại sang SQL thô nên vẫn ĐẠT).
+- **K16 (nhẹ).** README.md còn khối "Demo GIF - not recorded yet", và nói phạm vi quét rỗng là "red at config load";
+  thật ra nó được báo ĐỎ ở kết quả của luật, không ở bước đọc cấu hình.
+
+K13-K16 tìm ra trong vòng "người ngoài" trước v0.4.0 (2026-12-25).
+
 K3 (mẫu viết tay bỏ `dist/`, `build/`…), K4 (UTF-16 không BOM) và K6 (mốc không bị đòi là thẻ mới nhất) đã sửa - xem CHANGELOG.
 
 ## Giới hạn có chủ ý

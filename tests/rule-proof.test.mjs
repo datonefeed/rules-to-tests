@@ -96,6 +96,14 @@ test('mẫu dò viết khít một cách viết: báo LỌT từng cách bình t
   }
 })
 
+test('câu LỌT / ĐỎ OAN nói khai accept Ở ĐÂU - đúng đường dẫn trong rules.proof.json (vòng người ngoài v0.4)', () => {
+  /* Người dùng thử phải ĐOÁN chỗ đặt `accept`: câu cũ chỉ ghi `khai accept: "lot:tach-bien": …`, mẫu
+     rules.proof.template.json chỉ nhắc accept trong $comment. */
+  const r = run([NARROW], withProofs({ [NARROW.id]: { red: [RED], green: [GREEN] } }))
+  assert.equal(r.code, 1, r.out)
+  assert.match(r.out, /rules\.proof\.json, ở proofs\["ARCH-01"\]\.accept: \{ "lot:tach-bien": "<lý do> - <ngày>" \}/, r.out)
+})
+
 test('ĐỎ OAN: code đúng mà chỉ đổi khoảng trắng là đỏ', () => {
   /* Đúng mẫu dò của HOOK-01 trước khi có công cụ này: `\s*` lùi lại nên phép nhìn trước trượt. */
   const rule = { ...RULE, forbid: [{ pattern: 'process\\.exit\\(\\s*(?!0\\s*\\))' }] }

@@ -22,7 +22,7 @@
  * MÃ THOÁT: 0 mọi luật đã chứng minh · 1 có luật chưa chứng minh, lọt, hay đỏ oan · 2 lỗi cấu hình.
  */
 import { existsSync, readFileSync, realpathSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { checkContent, inScope, validateConfig, HAS_DATE } from './rule-lint.mjs'
@@ -263,7 +263,11 @@ function main() {
     for (const f of r.findings) {
       console.log(`          ${f.kind === LEAK ? 'LỌT' : 'ĐỎ OAN'} ở ${f.at} khi ${f.title}:`)
       for (const line of f.code.split('\n')) console.log(`            | ${line}`)
-      console.log(`            sửa mẫu dò, hoặc khai accept: "${f.key}": "<lý do> - <ngày>"`)
+      /* Nói Ở ĐÂU khai: người dùng thử (vòng người ngoài v0.4) phải đoán chỗ đặt `accept`. */
+      console.log(
+        `            sửa mẫu dò, hoặc chấp nhận cách viết này: khai trong ${basename(proofPath)}, ` +
+          `ở proofs[${JSON.stringify(r.id)}].accept: { "${f.key}": "<lý do> - <ngày>" }`
+      )
     }
     if (r.accepted.length > 0) console.log(`          chấp nhận: ${r.accepted.join(', ')}`)
     for (const k of r.stale) console.log(`          NHẮC accept "${k}" không còn cần - mẫu dò đã xử lý được, gỡ đi`)

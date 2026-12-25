@@ -9,12 +9,12 @@
 # lớp lỗi người hay quên nhất. Để nó chạy tay nghĩa là nó không chạy.
 name: CI
 
+# KHÔNG bỏ qua PR chỉ sửa file `.md` / `docs/`: luật có thể canh chính chúng (DOC-01 trong rules.template.json đỏ khi
+# CLAUDE.md dài quá 10 dòng). Bỏ qua chúng thì luật đó không bao giờ chạy đúng lúc nó có thể đỏ.
 on:
   push:
     branches: [main, dev]
-    paths-ignore: ['docs/**', '**/*.md']
   pull_request:
-    paths-ignore: ['docs/**', '**/*.md']
 
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
@@ -38,6 +38,17 @@ jobs:
       # từng luật ĐỎ. Dự án đã có nhiều luật cũ thì thêm --allow-missing lúc đầu, đủ bằng chứng rồi gỡ.
       - name: Từng luật đỏ được
         run: node scripts/rule-proof.mjs
+
+      # Không có bài kiểm nào thì KHÔNG coi là đạt: `node --test` với mẫu không khớp file nào in "tests 0" rồi
+      # thoát 0 - xanh mà không kiểm gì. Chưa có bài kiểm đơn vị thì gỡ hai bước này, đừng để chúng xanh suông.
+      - name: Phải có ít nhất một bài kiểm đơn vị
+        run: |
+          shopt -s nullglob
+          files=(tests/unit/*.test.mjs)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "Không có tests/unit/*.test.mjs nào - bước bài kiểm đơn vị sẽ xanh mà không kiểm gì."
+            exit 1
+          fi
 
       - name: Bài kiểm đơn vị
         run: node --test "tests/unit/*.test.mjs"
