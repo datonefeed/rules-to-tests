@@ -2,7 +2,7 @@
 
 Theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), đánh số theo [SemVer](https://semver.org/lang/vi/).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-25
 
 Luật xanh giờ phải kèm bằng chứng. Lý do và các phương án đã bỏ:
 [docs/decisions/0004](docs/decisions/0004-bang-chung-canh-luat.md).
