@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { renderTest } from '../scripts/new-rule-test.mjs'
+import { globToRegExp } from '../scripts/rule-lint.mjs'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const CLI = join(ROOT, 'scripts', 'new-rule-test.mjs')
@@ -359,4 +360,15 @@ test('HỒI QUY (bài thi bug 2026-12-24): mẫu RỖNG ở --forbid hay --requi
     assert.equal(r.status, 2, `${flag} "": phải thoát 2\n${r.out}`)
     assert.equal(existsSync(out), false, `${flag} "": không được ghi file`)
   }
+})
+
+test('bài kiểm sinh ra: glob chết nấp sau glob sống thì ĐỎ, và {ts,tsx} được hiểu - cùng hàm với rule-lint', () => {
+  const files = { 'src/ok.js': 'let a = 1\n', 'src/bad.ts': "db.table('points_ledger')\n" }
+  const caught = runGeneratedTest(files, { ...BASE, files: ['src/**/*.js', './src/**/*.{ts,tsx}'] })
+  assert.equal(caught.code, 1)
+  assert.match(caught.out, /src\/bad\.ts/)
+  const dead = runGeneratedTest({ 'src/ok.js': 'let a = 1\n' }, { ...BASE, files: ['src/**/*.js', 'lib-cu/**'] })
+  assert.equal(dead.code, 1)
+  assert.match(dead.out, /lib-cu/)
+  assert.ok(renderTest(BASE).includes(globToRegExp.toString()))
 })

@@ -221,8 +221,9 @@ Gói đăng ký **hai** hook. Cả hai chỉ báo, không bao giờ chặn:
 | Chặn gì | **không bao giờ** - luôn thoát 0, kể cả khi hỏng. File đã ghi xong rồi, hook chỉ báo |
 | Ghi gì | **không ghi gì vào dự án của bạn**. Mỗi hook ghi đúng một file nhỏ NGOÀI dự án (thư mục dữ liệu của plugin, không có thì thư mục tạm) để khỏi nhắc lại y nguyên một câu |
 | Gọi mạng | không. `plugin.json` khai `network.hosts: []` - gói không chạm tới host nào |
-| Bật thế nào | tự bật khi thư mục làm việc **có `rules.json`**. Không có thì im, không in gì |
+| Bật thế nào | tự bật khi thư mục làm việc, hoặc một thư mục cha **trong cùng kho git**, có `rules.json`. Không có thì im |
 | Khi không có vi phạm | im luôn |
+| Khi `rules.json` hỏng | hook cuối lượt nói một lần mỗi phiên: im thì trông y hệt "không có vi phạm" |
 | Tắt thế nào | đổi tên `rules.json`, hoặc tắt cả plugin bằng `/plugin disable` |
 
 Một hook chặn lượt trả lời vì một luật kiến trúc là một hook dễ bị gỡ sớm. Nhắc ngay lúc

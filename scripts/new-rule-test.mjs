@@ -23,7 +23,7 @@
 import { writeFileSync, mkdirSync, existsSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import { dirname, join } from 'node:path'
-import { stripComments, stripCommentsLexed, decodeSource, forbidViews, SKIP_DIRS } from './rule-lint.mjs'
+import { globToRegExp, stripComments, stripCommentsLexed, decodeSource, forbidViews, SKIP_DIRS } from './rule-lint.mjs'
 
 /*
  * `--exit-zero` phải được tôn trọng KỂ CẢ ở nhánh lỗi đối số.
@@ -174,26 +174,8 @@ const ALLOW = {
 /* Đúng danh sách của rule-lint.mjs, chèn lúc sinh file: chỉ bỏ thứ không bao giờ là mã của dự án. */
 const SKIP_DIRS = new Set(${JSON.stringify([...SKIP_DIRS])})
 
-function globToRegExp(pattern) {
-  let out = ''
-  for (let i = 0; i < pattern.length; i += 1) {
-    const c = pattern[i]
-    if (c === '*') {
-      if (pattern[i + 1] === '*') {
-        if (pattern[i + 2] === '/') {
-          out += '(?:.*/)?'
-          i += 2
-        } else {
-          out += '.*'
-          i += 1
-        }
-      } else out += '[^/]*'
-    } else if (c === '?') out += '[^/]'
-    else if ('.+^\${}()|[]\\\\'.includes(c)) out += '\\\\' + c
-    else out += c
-  }
-  return new RegExp(\`^\${out}$\`)
-}
+/* Glob: đúng hàm của rule-lint.mjs - hiểu {a,b} và bỏ ./ ở đầu. */
+${globToRegExp.toString()}
 
 /* Đi theo cả thư mục liên kết (symlink, junction) như rule-lint.mjs. Chặn vòng bằng TỔ TIÊN trên
    đường đang duyệt: hai đường dẫn tới cùng một thư mục là hai cái tên glob nhìn khác nhau. */
@@ -274,7 +256,11 @@ test(${jsString(args.id + ': mọi ngoại lệ đều có lý do kèm ngày')},
 
 test(${jsString(args.id + ': luật còn quét được file nào đó')}, () => {
   // Đổi cấu trúc thư mục làm glob trượt hết -> bài kiểm xanh mà không kiểm gì. Chặn ngay tại đây.
-  assert.ok(targetFiles().length > 0, 'phạm vi quét rỗng - luật đang không canh gì cả')
+  const files = targetFiles()
+  assert.ok(files.length > 0, 'phạm vi quét rỗng - luật đang không canh gì cả')
+  // Từng glob một: glob gõ sai nấp sau một glob còn sống thì phần nó định canh không ai canh.
+  const dead = INCLUDE.filter((g) => !files.some(({ rel }) => globToRegExp(g).test(rel)))
+  assert.deepEqual(dead, [], 'glob không khớp file nào - sửa hoặc xoá nó khỏi INCLUDE')
 })
 `
 }

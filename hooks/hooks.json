@@ -1,5 +1,5 @@
 {
-  "description": "Ngay sau khi Claude ghi một file: báo cho Claude nếu file đó vi phạm rules.json. Cuối mỗi lượt: nhắc người dùng nếu mã nguồn đang vi phạm. Cả hai chỉ cảnh báo, không bao giờ chặn, không ghi gì vào dự án, và im lặng khi thư mục làm việc chưa có rules.json hoặc không có vi phạm.",
+  "description": "Ngay sau khi Claude ghi một file: báo cho Claude nếu file đó vi phạm rules.json. Cuối mỗi lượt: nhắc người dùng nếu mã nguồn đang vi phạm. Cả hai chỉ cảnh báo, không bao giờ chặn, không ghi gì vào dự án, và im lặng khi dự án chưa có rules.json hoặc không có vi phạm; rules.json hỏng thì nói một lần mỗi phiên.",
   "hooks": {
     "Stop": [
       {
